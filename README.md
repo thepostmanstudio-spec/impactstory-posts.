@@ -144,6 +144,7 @@ Public media URL pattern (repo name ends with a dot):
 Warm Gold `#E8B04B` · Deep Teal `#005B50` · Icon Teal `#086654` · White. Poppins. Logos, highlight covers, profile pictures and the Facebook cover are in `assets/`.
 
 ## Lessons log (newest first — every daily run adds at most one dated lesson and applies all of them)
+- 2026-12-01: The sandbox cannot reach `elevenlabsusercontent.com` (ElevenLabs audio files) or `images.unsplash.com` (403). Generate VO only if a download test passes first (`curl -I` the take URL); otherwise build a captions-carry-the-story Reel with the piano bed. Pexels/Pixabay photos and videos download fine; owner can allowlist the ElevenLabs host to restore VO.
 - 2026-11-30: Metricool paused (free plan hit its 20-posts/month cap on 27 Nov). From now on: no scheduling — build files + POST_GUIDE.md for manual posting. No Metricool analytics either; ask the owner for Instagram Insights screenshots if a report needs numbers.
 - 2026-11-28: Metricool returned "account limit" errors for every post after 12:30 on 27 Nov. Each run must first check yesterday's posts with getScheduledPosts (ERROR status) and alert the owner at the top of the notification before building anything.
 - 2026-11-27: Adobe Stock search returns India-specific free photos with an `isGenTech` AI flag — use it to find honest, non-AI photos (see "Adobe" section); file handoff still needs the owner's domain allowlist.
