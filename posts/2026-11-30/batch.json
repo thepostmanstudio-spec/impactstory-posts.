@@ -1,0 +1,35 @@
+{
+ "date": "2026-11-30",
+ "posting": "manual (Metricool paused)",
+ "posts": [
+  {
+   "id": "p1",
+   "time": "19:30",
+   "format": "hero",
+   "pillar": "unsung hero",
+   "tag": "Citizen hero",
+   "headline": "He reported 300+ scam numbers. *18,000 connections cut*",
+   "body": "Himanshu Singh of Pune flagged suspicious numbers on the government's Sanchar Saathi portal. Over the past year, his reports helped cancel about 18,000 connections.",
+   "source": "PIB press release PRID 2343387 (English rendering of Mann Ki Baat, 29 Nov 2026)",
+   "source_urls": [
+    "https://pib.gov.in/PressReleaseIframePage.aspx?PRID=2343387",
+    "https://asiadaily.org/news/21634/"
+   ],
+   "caption": "He reported 300+ scam numbers. 18,000 connections got cut. 📵🙌\n\nHimanshu Singh from Pune spotted suspicious calls and reported them on the government's Sanchar Saathi portal, more than 300 numbers. Over the past year, his reports helped cancel about 18,000 mobile connections.\n\nHe's not alone: Vivek Alhari from Nellore, Andhra Pradesh, shared 900+ fraudulent numbers, helping disconnect about 17,000 connections. 👏\n\nSanchar Saathi has also helped return more than 14 lakh lost phones to their owners. Lost your phone? File a police complaint and block its IMEI on sancharsaathi.gov.in 📱\n\nOne report from you can save someone's life savings. Save this 🔖 and share it with your family.\n\nSource: PIB (Mann Ki Baat, 29 Nov 2026)\nRepresentative photo, not of the people named.\n\n#TheImpactStory #SancharSaathi #Pune #CyberSafety #StopScams #CitizenHeroes #GoodNews",
+   "canva_id": "DAHcX1G1gvA",
+   "files": [
+    "p1.png",
+    "p1_story.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "source": "Pixabay 6872640 'Men India'",
+     "page_url": "https://pixabay.com/photos/men-india-culture-indian-culture-6872640/",
+     "repo_copy": "posts/2026-11-30/photo_p1.jpg",
+     "canva_asset_id": "MAHcX26B8is"
+    }
+   ]
+  }
+ ]
+}
