@@ -1,0 +1,277 @@
+{
+ "date": "2026-12-01",
+ "posting": "manual (Metricool paused)",
+ "posts": [
+  {
+   "id": "p1",
+   "time": "08:30",
+   "format": "hero",
+   "pillar": "unsung hero / good news",
+   "tag": "Good news",
+   "icon": "leaf",
+   "headline": "Bihar's tea pioneer helped grow *25,000 acres of tea*",
+   "body": "Raj Karan Daftari, called the \"father of tea plantations in Bihar\", helped tea cultivation grow to nearly 25,000 acres, benefiting 8,500+ farmers and creating work for nearly 25,000 people. On 28 Nov, he was honoured at Kisan of India Samman 2026.",
+   "source": "The Pioneer (29 Nov 2026); ANI via Asianet Newsable (28 Nov 2026) and The News Mill (28 Nov 2026)",
+   "source_urls": [
+    "https://dailypioneer.com/india/kisan-of-india-samman-2026-honours-agricultural-innovators",
+    "https://newsable.asianetnews.com/india/innovation-and-women-leadership-shine-at-kisan-of-india-samman-2026-articleshow-4ll2t47",
+    "https://thenewsmill.com/2026/11/seven-farmers-awarded-at-kisan-of-india-samman-2026/"
+   ],
+   "caption": "Tea from Bihar? Yes, and it's thriving 🍃\n\nRaj Karan Daftari, known as the \"father of tea plantations in Bihar\", helped tea cultivation in the state grow to nearly 25,000 acres. The work has benefited more than 8,500 farmers and created jobs for nearly 25,000 people.\n\nOn 28 November in New Delhi, he was among seven farmers honoured at the Kisan of India Samman 2026. 👏\n\nDid you know Bihar grows tea? Tell us in the comments 👇\n\nSources: The Pioneer; ANI via Asianet Newsable and The News Mill\nRepresentative photo, not of the person named.\n\n#TheImpactStory #Bihar #TeaFarmers #Farmers #Agriculture #KisanOfIndia #GoodNews",
+   "canva_id": "DAHca_Yh9DY",
+   "files": [
+    "p1.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p1.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "page_url": "https://www.pexels.com/photo/2321839/",
+     "direct_url": "https://images.pexels.com/photos/2321839/pexels-photo-2321839.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbN9f0Og",
+     "description": "Pexels 2321839 by Kelly, woman plucking tea leaves, India"
+    }
+   ]
+  },
+  {
+   "id": "p2",
+   "time": "12:30",
+   "format": "carousel",
+   "pillar": "companies doing good",
+   "tag": "Companies doing good",
+   "icon": "sun",
+   "headline": "346 homes now glow *with solar power*",
+   "sub": "With Netcracker's support, Aahwahan Foundation lit up every home in Bogase village, Chikkamagaluru (Karnataka).",
+   "slides": [
+    {
+     "kicker": "The village",
+     "title": "Bogase steps into *brighter evenings*",
+     "body": "About 1,250 people live in Bogase. Now all 346 households have solar power at home."
+    },
+    {
+     "kicker": "Every home",
+     "title": "4 lights, a fan, *a charging point*",
+     "body": "Each home got four solar lights, a ceiling fan and a DC socket. Solar streetlights now light shared spaces."
+    },
+    {
+     "kicker": "The ripple",
+     "stat": "141st",
+     "stat_label": "solar village under CHIRAG",
+     "title": "Brighter nights ahead",
+     "body": "The aim: less kerosene, more study time after sunset, safer evenings and longer hours for small shops."
+    }
+   ],
+   "takeaway": "Light is hope. When a village glows, *dreams glow too.*",
+   "source": "Aahwahan Foundation release via Prittle Prattle News and MENAFN (30 Nov 2026); CSRBOX listing (30 Nov 2026)",
+   "source_urls": [
+    "https://www.prittleprattlenews.com/social-awareness/aahwahan-foundation-netcracker-chirag-141st-solar-village-bogase-karnataka-346-households/",
+    "https://menafn.com/1112041284/Aahwahan-Foundation-With-Netcrackers-Support-Electrifies-346-Households-In-Bogase-Village"
+   ],
+   "caption": "346 homes, one village, all lit by the sun ☀️\n\nIn Bogase village, Chikkamagaluru (Karnataka), all 346 households, about 1,250 people, now have solar power at home. Aahwahan Foundation set it up with support from Netcracker, making Bogase the 141st solar village under its CHIRAG initiative.\n\nEach home got four solar lights, a ceiling fan and a DC charging socket, and solar streetlights now light up shared spaces. The aim: less kerosene, more study time after dark and safer evenings. 💡\n\nSave this 🔖 and tag someone who loves clean energy.\n\nSources: Aahwahan Foundation release (30 Nov 2026) via Prittle Prattle News and MENAFN; CSRBOX\nRepresentative photos.\n\n#TheImpactStory #SolarVillage #Karnataka #Chikkamagaluru #CleanEnergy #SocialGood #GoodNews",
+   "reel": false,
+   "reel_note": "No carousel Reel (README). Daily Reel = 19:30 own topic.",
+   "canva_id": "DAHca5MqPrs",
+   "files": [
+    "p2_1.png",
+    "p2_2.png",
+    "p2_3.png",
+    "p2_4.png",
+    "p2_5.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p2_1.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p2_2.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p2_3.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p2_4.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p2_5.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "page_url": "https://www.pexels.com/photo/14404222/",
+     "direct_url": "https://images.pexels.com/photos/14404222/pexels-photo-14404222.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbI57UAM",
+     "description": "Pexels 14404222 by Jishan Khan, family in a lit thatched hut at night, Bhagwantnagar, Uttar Pradesh"
+    },
+    {
+     "page": 2,
+     "page_url": "https://www.pexels.com/photo/30609934/",
+     "direct_url": "https://images.pexels.com/photos/30609934/pexels-photo-30609934.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbE71CSA",
+     "description": "Pexels 30609934 by (Pexels contributor), village houses among green hills, Wayanad, Kerala"
+    },
+    {
+     "page": 3,
+     "page_url": "https://pixabay.com/photos/solar-panels-renewable-energy-384165/",
+     "direct_url": "https://cdn.pixabay.com/photo/2014/07/04/18/56/solar-panels-384165_1280.jpg",
+     "canva_asset_id": "MAHcbCzWbqI",
+     "description": "Pixabay 384165 by sarangib, solar panels, Bharatpur, Rajasthan"
+    },
+    {
+     "page": 4,
+     "page_url": "https://www.pexels.com/photo/13897200/",
+     "direct_url": "https://images.pexels.com/photos/13897200/pexels-photo-13897200.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbEaPN2Y",
+     "description": "Pexels 13897200 by Kuntal Biswas, children in a colourful village home at night, Canning, West Bengal"
+    },
+    {
+     "page": 5,
+     "note": "Warm Gold takeaway page, no photo"
+    }
+   ]
+  },
+  {
+   "id": "p3",
+   "time": "17:30",
+   "format": "data",
+   "pillar": "by the numbers",
+   "tag": "By the numbers",
+   "icon": "star",
+   "stat": "7.9%",
+   "stat_label": "India's real GDP growth in July–September 2026",
+   "headline": "India's economy is *growing strong*",
+   "points": [
+    "Manufacturing up 9.3%, construction up 9.8%",
+    "Exports up 15.3%, investment up 10.4%",
+    "April–September growth: 7.9%, up from 7.5% a year ago"
+   ],
+   "source": "MoSPI press note on Q2 2026-27 GDP (30 Nov 2026); News On AIR (30 Nov 2026)",
+   "source_urls": [
+    "https://www.mospi.gov.in/uploads/latestReleases/latest_release_1796034726977_7aa38d5e-44ef-4eda-9a1c-43e6f4666502_Press_Note_on_GDP_Estimates_for_Q2_2026-27.pdf",
+    "https://newsonair.gov.in/indias-economy-registers-growth-of-7-9-in-july-september-quarter-of-fy-2026-27/"
+   ],
+   "caption": "India's economy grew 7.9% in July–September 📈\n\nNew government data (MoSPI, 30 November) shows:\n🏭 Manufacturing up 9.3%\n🏗️ Construction up 9.8%\n🚢 Exports up 15.3%, investment up 10.4%\n📊 April–September growth of 7.9%, up from 7.5% a year ago\n\nBehind these numbers are millions of workers, makers and small businesses. 🙏\n\nSave this 🔖 and share it with someone who loves good news.\n\nSources: Ministry of Statistics and Programme Implementation (MoSPI) press note, 30 Nov 2026; News On AIR\nRepresentative photo.\n\n#TheImpactStory #IndianEconomy #GDP #MakeInIndia #ByTheNumbers #India #GoodNews",
+   "canva_id": "DAHcayXqsDQ",
+   "files": [
+    "p3.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p3.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "page_url": "https://www.pexels.com/photo/31031031/",
+     "direct_url": "https://images.pexels.com/photos/31031031/pexels-photo-31031031.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbDlfO7w",
+     "description": "Pexels 31031031 by EqualStock IN, worker at a sewing machine in a garment factory, India"
+    }
+   ]
+  },
+  {
+   "id": "p4",
+   "time": "20:45",
+   "format": "carousel",
+   "pillar": "changemaker (Maharashtra)",
+   "tag": "Maharashtra",
+   "icon": "drop",
+   "headline": "The Water Cup is back, set to unite *20,000 villages*",
+   "sub": "Paani Foundation's water-saving contest returns, its first edition since 2019. About 20,000 villages are expected.",
+   "slides": [
+    {
+     "kicker": "The comeback",
+     "title": "A people's *water movement*",
+     "body": "The Satyamev Jayate Water Cup ran from 2016 to 2019. It was relaunched in Mumbai on 28 November."
+    },
+    {
+     "kicker": "Training",
+     "stat": "~80,000",
+     "stat_label": "villagers to be trained, 4+ per village",
+     "title": "Training starts in January",
+     "body": "Paani Foundation master trainers will coach them at 40 centres, from 15 Jan to 31 Mar 2027."
+    },
+    {
+     "kicker": "The contest",
+     "title": "Then villages compete *in April–May 2027* to save every drop.",
+     "body": "After training, villages take on water-conservation work together in the Water Cup competition."
+    }
+   ],
+   "takeaway": "When a village owns its water, *drought loses its grip.*",
+   "source": "Navarashtra (28 Nov 2026), Prahaar (28 Nov 2026), Paani Foundation website",
+   "source_urls": [
+    "https://www.navarashtra.com/maharashtra/maharashtra-water-cup-2027-launch",
+    "https://www.prahaar.in/2026/11/28/cm-devendra-fadnavis-a-peoples-movement-for-water-conservation-in-every-village/",
+    "https://www.paanifoundation.in/"
+   ],
+   "caption": "The Water Cup is back 💧🙌\n\nPaani Foundation's Satyamev Jayate Water Cup, the people-powered water-conservation contest for Maharashtra's villages, was relaunched in Mumbai on 28 November. It is the first edition since 2019.\n\nAbout 20,000 villages are expected to take part. Around 80,000 villagers, at least four from each village, will be trained at 40 centres from 15 January to 31 March 2027, and the competition runs in April and May 2027. 🌱\n\nWill your village join? Tag a friend from Maharashtra 👇\n\nSources: Navarashtra (28 Nov 2026), Prahaar (28 Nov 2026), Paani Foundation\nRepresentative photos.\n\n#TheImpactStory #WaterCup #PaaniFoundation #Maharashtra #WaterConservation #Changemakers #GoodNews",
+   "reel": false,
+   "story": true,
+   "story_time": "21:05",
+   "canva_id": "DAHca2wDE8s",
+   "files": [
+    "p4_1.png",
+    "p4_2.png",
+    "p4_3.png",
+    "p4_4.png",
+    "p4_5.png",
+    "p4_story.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p4_1.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p4_2.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p4_3.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p4_4.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/p4_5.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "page_url": "https://www.pexels.com/photo/20445232/",
+     "direct_url": "https://images.pexels.com/photos/20445232/pexels-photo-20445232.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbEQzHyg",
+     "description": "Pexels 20445232 by EqualStock IN, woman working with a shovel, India"
+    },
+    {
+     "page": 2,
+     "page_url": "https://www.pexels.com/photo/37495850/",
+     "direct_url": "https://images.pexels.com/photos/37495850/pexels-photo-37495850.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbLz0J0o",
+     "description": "Pexels 37495850 by Mr. Rabindra Bagh, villagers gathered under a tree, India"
+    },
+    {
+     "page": 3,
+     "page_url": "https://www.pexels.com/photo/20356942/",
+     "direct_url": "https://images.pexels.com/photos/20356942/pexels-photo-20356942.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbLz4oVs",
+     "description": "Pexels 20356942 by EqualStock IN, community meeting, rural Nagpur, Maharashtra"
+    },
+    {
+     "page": 4,
+     "page_url": "https://www.pexels.com/photo/39449814/",
+     "direct_url": "https://images.pexels.com/photos/39449814/pexels-photo-39449814.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHcbLXqZ4c",
+     "description": "Pexels 39449814 by Mustafa Fatemi, aerial view of a village pond in green farmland, India"
+    },
+    {
+     "page": 5,
+     "note": "Warm Gold takeaway page, brand texture, no photo"
+    }
+   ]
+  }
+ ],
+ "reel_today": {
+  "time": "19:30",
+  "file": "reel.mp4",
+  "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-01/reel.mp4",
+  "topic": "India win the World Cup of Snooker, Muscat (29 Nov 2026)",
+  "caption": "India are snooker world champions! 🇮🇳🏆\n\nAt the World Cup of Snooker in Muscat, Oman, Pankaj Advani and Aditya Mehta (India 'A') raced to a 2–0 lead, with Mehta making a century break of 104. The rivals fought back to 2–2, but Mehta held his nerve in the deciding frame. India won the final 3–2 on 29 November.\n\nDrop a 🏆 for the champions!\n\nSources: Telangana Today, Pakistan Today, The Hans India\nRepresentative footage, not of the players or the event.\n\n#TheImpactStory #Snooker #PankajAdvani #TeamIndia #WorldChampions #IndianSports #GoodNews",
+  "voiceover": "none: ElevenLabs takes generated (Ruhaan, eleven_v4) but elevenlabsusercontent.com is blocked from the build sandbox, so the Reel has captions + baked piano music only",
+  "engine": "engine/reel1201.py",
+  "footage": [
+   "Pexels 35805171 Indian flag (portrait)",
+   "Pixabay 308588 billiard balls",
+   "Pexels 6253878 cue strike",
+   "Pixabay 122511 cue ball close-up (8-ball cropped out)",
+   "Pexels 12714600 fireworks",
+   "Pexels 12122571 Indian flag"
+  ],
+  "source_urls": [
+   "https://telanganatoday.com/india-avenge-last-years-defeat-beat-pakistan-to-win-snooker-world-cup",
+   "https://www.pakistantoday.com.pk/2026/11/30/india-beat-pakistan-in-five-frame-thriller-to-clinch-snooker-world-cup",
+   "https://www.thehansindia.com/sports/we-had-some-unfinished-business-pankaj-advani-after-world-team-snooker-cup-win-1147208"
+  ]
+ },
+ "status": "built; manual posting kit in POST_GUIDE.md"
+}
