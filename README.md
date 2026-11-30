@@ -1,13 +1,25 @@
 # The Impact Story — daily posts engine
 
-> **For the daily scheduled run — read first. Where the task prompt and this README disagree, this README wins (it holds the owner's newest rules, 27 Nov 2026).**
-> 1. **Reels:** ONE Reel a day at 19:30 on its own fresh topic (see "Reel" below). Do NOT export p2/p4 carousels as mp4 and do NOT schedule 13:30 or carousel Reels. If `posts/<date>/reel_plan.md` says STATUS: SCHEDULED or Metricool already has a 19:30 Reel, the Reel is done.
-> 2. **Media hosting:** download every Canva PNG into `posts/<date>/`, push, and give Metricool the raw GitHub URLs (Canva links expire before most post times).
+> **For the daily scheduled run — read first. Where the task prompt and this README disagree, this README wins (it holds the owner's newest rules, 30 Nov 2026).**
+> 0. **NO METRICOOL (owner, 30 Nov 2026).** The Metricool subscription is paused and the connector is disconnected. Never call any Metricool tool, never schedule anything. The owner downloads the files from this repo and posts **manually**. Every day: build everything into `posts/<date>/`, then write `posts/<date>/POST_GUIDE.md` (see "Manual posting kit" below), commit and push. Ignore every Metricool step anywhere else in this README (scheduling, getScheduledPosts, analytics, blogId).
+> 1. **Reels:** ONE Reel a day for 19:30 on its own fresh topic (see "Reel" below), built with the VO-first pattern. Do NOT turn carousels into Reels. If `posts/<date>/reel_plan.md` says STATUS: DONE, the Reel is done.
+> 2. **Media:** download every Canva PNG into `posts/<date>/` (Canva links expire). File names: `p1.png`, `p2_1..5.png`, `p3.png`, `p4_1..5.png`, `p4_story.png`, `reel.mp4`.
 > 3. **Freshness:** news from the last 48 h (72 h max), not "last 7 days".
 > 4. **Speed:** research with 4 parallel sub-agents (one per slot) plus 1 photo sub-agent.
 > 5. **Upgrade loop:** before finishing, add at most ONE dated lesson to the top of "Lessons log" (from analytics or anything that went wrong/slow), keep the 15 most useful, apply all of them, and include the new lesson in the push notification. Lessons never weaken the owner's rules (real photos, accuracy, tone, no AI images).
 
-Instagram + Facebook page **@theimpactstory** — inspiring stories of India's changemakers, companies doing good and good news. Owner: Mogli Media. Auto-published every day through Metricool (brand "The Impact Story", **blogId 8316520**, timezone Asia/Calcutta).
+Instagram + Facebook page **@theimpactstory** — inspiring stories of India's changemakers, companies doing good and good news. Owner: Mogli Media. **Posted manually by the owner** from the files in this repo (Metricool paused 30 Nov 2026). Times are IST.
+
+## Manual posting kit — `posts/<date>/POST_GUIDE.md` (every day)
+The owner opens this one file on his phone and posts in order. For each item, in posting-time order:
+- **Time (IST)** and platform: Instagram + Facebook (Story: Instagram only).
+- **Type:** Post / Carousel (n images) / Reel / Story.
+- **Files:** clickable raw links, in upload order, e.g. `https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/<date>/p2_1.png` (check each returns 200 after pushing).
+- **Caption:** in its own ```text block, ready to copy (with hashtags).
+- **Reel extras:** cover frame suggestion (second, e.g. 1.0 s), "Add music in the app: NO (music is baked in)".
+- **Settings reminders:** "AI label: OFF" (real photos/footage) — or "AI label: ON" for any AI-visual post; collaborators/tags only if confirmed handles.
+- **Engagement list** (10 accounts, top 3 first) at the bottom.
+Also put a one-tap link to the guide in the push notification: `https://github.com/thepostmanstudio-spec/impactstory-posts./blob/main/posts/<date>/POST_GUIDE.md`.
 
 ## Tone — read this first
 Warm, inspiring and celebratory, like The Better India. Companies must see us as a friend who showcases their good work, never as a watchdog.
@@ -79,7 +91,7 @@ Call `adobe_mandatory_init` once before any Adobe tool.
 
 **Handoff (tested 27 Nov, works):** license → `curl` the licensed URL into the sandbox scratch folder (NOT into the repo — the repo is public and Stock licences don't allow redistributing the file) → `mcp__Canva__create-upload-url` → `curl -X POST -H "Content-Type: application/octet-stream" --data-binary @photo.jpg <uploadUrl>` → returns `mediaId` to use in `insert_fill`. Photoshop edits (auto-tone etc.) return a `photoshop-api.adobe.io` short URL that redirects to `cis-utils-storage-prod.s3-accelerate.amazonaws.com`; that host is allowed (tested 27 Nov, 200): follow the 302 and curl the PNG, then upload it to Canva the same way. If it ever returns 403 again, upload the licensed original instead. Never commit Adobe Stock files to the repo; only the finished post PNGs go there.
 
-## Accuracy (posts go out with no human review)
+## Accuracy (the owner posts without re-checking facts)
 - Every name, number, place and date must be confirmed in a source you actually read: the primary source (company / NGO / government release, PIB, Parliament reply, csr.gov.in) or **two** independent reliable publications. If you can't confirm it, drop it — don't soften it.
 - Never invent quotes, numbers or rankings. Quotes only word-for-word from a reliable source.
 - Mention an Instagram handle only if confirmed from the person's/company's official page; otherwise plain names.
@@ -132,6 +144,7 @@ Public media URL pattern (repo name ends with a dot):
 Warm Gold `#E8B04B` · Deep Teal `#005B50` · Icon Teal `#086654` · White. Poppins. Logos, highlight covers, profile pictures and the Facebook cover are in `assets/`.
 
 ## Lessons log (newest first — every daily run adds at most one dated lesson and applies all of them)
+- 2026-11-30: Metricool paused (free plan hit its 20-posts/month cap on 27 Nov). From now on: no scheduling — build files + POST_GUIDE.md for manual posting. No Metricool analytics either; ask the owner for Instagram Insights screenshots if a report needs numbers.
 - 2026-11-28: Metricool returned "account limit" errors for every post after 12:30 on 27 Nov. Each run must first check yesterday's posts with getScheduledPosts (ERROR status) and alert the owner at the top of the notification before building anything.
 - 2026-11-27: Adobe Stock search returns India-specific free photos with an `isGenTech` AI flag — use it to find honest, non-AI photos (see "Adobe" section); file handoff still needs the owner's domain allowlist.
 - 2026-11-27: Pexels pages state location and pixel size, so Pexels finds verified Indian photos faster than Unsplash (many Unsplash India results are paid Unsplash+). Check every thumbnail for screens, TV bezels, banners and shirts with text or brand names; crop them out or swap the photo. Prefer photos whose page says the location is India.
