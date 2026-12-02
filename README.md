@@ -181,6 +181,7 @@ Public media URL pattern (repo name ends with a dot):
 Warm Gold `#E8B04B` · Deep Teal `#005B50` · Icon Teal `#086654` · White. Poppins. Logos, highlight covers, profile pictures and the Facebook cover are in `assets/`.
 
 ## Lessons log (newest first — every daily run adds at most one dated lesson and applies all of them)
+- 2026-12-03: ElevenLabs (api + file hosts) still unreachable from the sandbox, so the Reel ran captions-only; generated a new note-by-note music bed per mood (`engine/anthem_bed.py`, proud/sport) so beds are not reused within 7 days. Source photos at 640 px (e.g. The Hitavada) still look fine in the photo-top hero layout; for longer series names, replace the tag-pill image with a gold rounded shape (corner 35) so it never crops.
 - 2026-12-02: Owner approved auto-publishing with day-before review; Composio connected to @theimpactstory and The Impact Story Page only (page lock in README).
 - 2026-12-02: Switched to ₹0 weekly batches (Sun = Mon–Thu, Wed = Fri–Sun); owner schedules in Meta Business Suite + YouTube Studio. ElevenLabs upgraded to Starter (40k credits/month): two VO takes per Reel again.
 - 2026-12-02: When Pexels has no video of a region or event (e.g. Nagaland/Hornbill), build the Reel from real Pexels photos with a slow push-in: `engine/reel1202.py` takes `ph_<id>` shots (jpg) next to `px_<id>` clips. The datameet map shapefile (`/home/claude/reel27/map`) is not kept between runs and `pyshp` is not installed, so the map step needs both re-fetched first or gets skipped.

@@ -1,0 +1,65 @@
+{
+ "date": "2026-12-03",
+ "timezone": "Asia/Kolkata",
+ "rule": "Publisher posts items whose status is 'planned' at their slot (09:03, 19:03, 21:03 IST). 'hold' = do not post.",
+ "page_lock": {
+  "instagram_user_id": "30356690913932651",
+  "facebook_page_id": "1537359822783407"
+ },
+ "items": [
+  {
+   "id": "p1",
+   "slot": "09:00",
+   "publish_at": "09:03",
+   "type": "image",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/p1.png"
+   ],
+   "caption": "At 87, he has read more than 2,000 books in five years 📚\n\nMeet Atmaram Baliram Bhoyar of Surkandi village in Washim, Maharashtra. He is a regular reader at the village's Shambhuraje Public Library, which Gajanan Dhamane started about 20 years ago.\n\n\"Books have enriched my life, and they have even made it longer,\" he says. He has been felicitated at a district library convention, and teachers of the Zilla Parishad school in Surkandi have honoured him too. 💛\n\nWho is the biggest reader in your family? Tag them below 👇\n\nSource & photo: The Hitavada (2 Dec 2026)\n\n#TheImpactStory #MaharashtraChangemaker #Washim #Maharashtra #Reading #Libraries #GoodNews",
+   "canva_edit_url": "https://www.canva.com/d/STS2eUBmjeB-AjM",
+   "ai_generated": false,
+   "status": "planned"
+  },
+  {
+   "id": "reel",
+   "slot": "19:00",
+   "publish_at": "19:03",
+   "type": "reel",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/reel.mp4"
+   ],
+   "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/reel_cover.png",
+   "cover_offset_ms": 1000,
+   "share_to_feed": true,
+   "caption": "12 medals. 4 gold fights. 🥊🇮🇳\n\nAt the World Boxing Cup Finals 2026 in Tashkent, Uzbekistan, Indian boxers have made sure of 12 medals: 8 bronze, and 4 women in the gold-medal bouts.\n\n🥊 Jyoti Gulia (48 kg)\n🥊 Poonam (54 kg)\n🥊 Saneh (65 kg)\n🥊 Alfiya Pathan (80+ kg)\n\nJyoti, Poonam and Alfiya won their semi-finals 5-0, and Saneh won hers 3-2. The finals are on 3 December.\n\nDrop a 🥊 to cheer them on!\n\nSources: PTI via ThePrint (1 Dec 2026), The Hitavada (2 Dec 2026), RevSportz (1 Dec 2026)\nRepresentative footage, not of the boxers named.\n\n#TheImpactStory #Boxing #WorldBoxingCup #TeamIndia #WomenInSport #India #GoodNews",
+   "canva_edit_url": null,
+   "ai_generated": false,
+   "status": "planned"
+  },
+  {
+   "id": "story",
+   "slot": "21:00",
+   "publish_at": "21:03",
+   "type": "story",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/story.png"
+   ],
+   "caption": "",
+   "canva_edit_url": null,
+   "ai_generated": false,
+   "status": "planned"
+  }
+ ]
+}

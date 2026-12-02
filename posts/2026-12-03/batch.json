@@ -1,0 +1,83 @@
+{
+ "date": "2026-12-03",
+ "weekday": "Thursday",
+ "series": "Maharashtra Changemaker",
+ "posting": "auto-publish via Composio at 09:03 / 19:03 / 21:03 IST unless the owner objects (see publish.json)",
+ "status": "kit ready",
+ "posts": [
+  {
+   "id": "p1",
+   "time": "09:00",
+   "format": "hero",
+   "pillar": "changemaker (Maharashtra)",
+   "tag": "Maharashtra Changemaker",
+   "icon": "book",
+   "headline": "At 87, he has read *2,000+ books in 5 years*",
+   "body": "Atmaram Baliram Bhoyar of Surkandi village in Washim is a regular reader at the Shambhuraje Public Library, started by Gajanan Dhamane about 20 years ago. \"Books have enriched my life, and they have even made it longer,\" he says.",
+   "person": "Atmaram Baliram Bhoyar (87)",
+   "place": "Surkandi village, Washim district, Maharashtra",
+   "programme": "Shambhuraje Public Library (founder/president Gajanan Dhamane)",
+   "source": "The Hitavada, Ram Dhangar (2 Dec 2026). Single original report with byline; no second outlet found. Quote verbatim from the article.",
+   "source_urls": [
+    "https://www.thehitavada.com/Encyc/2026/12/2/at-87-bhoyar-stays-glued-to-the-written-word-one-book-at-a-time.html"
+   ],
+   "caption": "At 87, he has read more than 2,000 books in five years 📚\n\nMeet Atmaram Baliram Bhoyar of Surkandi village in Washim, Maharashtra. He is a regular reader at the village's Shambhuraje Public Library, which Gajanan Dhamane started about 20 years ago.\n\n\"Books have enriched my life, and they have even made it longer,\" he says. He has been felicitated at a district library convention, and teachers of the Zilla Parishad school in Surkandi have honoured him too. 💛\n\nWho is the biggest reader in your family? Tag them below 👇\n\nSource & photo: The Hitavada (2 Dec 2026)\n\n#TheImpactStory #MaharashtraChangemaker #Washim #Maharashtra #Reading #Libraries #GoodNews",
+   "canva_id": "DAHckzFPn8Y",
+   "canva_edit_url": "https://www.canva.com/d/STS2eUBmjeB-AjM",
+   "files": [
+    "p1.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/p1.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "direct_url": "https://www.thehitavada.com/Encyc/2026/12/2/At-87-Bhoyar-stays-glued-to-the-written-word-one-book-at-a-time_202612021124304883.jpg",
+     "canva_asset_id": "MAHck94-IsY",
+     "description": "The Hitavada's own photo of Atmaram Bhoyar reading (640x360, real photo of the person). Credited on design and caption."
+    }
+   ]
+  }
+ ],
+ "reel_today": {
+  "time": "19:00",
+  "file": "reel.mp4",
+  "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/reel.mp4",
+  "cover": "reel_cover.png (= frame at 1.0 s)",
+  "duration_s": 23.5,
+  "engine": "engine/reel1203.py",
+  "topic": "India at the World Boxing Cup Finals 2026, Tashkent: 12 medals sure; Jyoti Gulia (48kg), Poonam (54kg), Saneh (65kg), Alfiya Pathan (80+kg) in the 3 Dec gold bouts",
+  "hook": "12 MEDALS. 4 GOLD FIGHTS.",
+  "facts": [
+   "Semi-finals 1 Dec: Jyoti Gulia bt Fatima Herrera (MEX) 5-0; Poonam bt Yunman Gan (CHN) 5-0; Saneh bt Kinga Krowka (POL) 3-2; Alfiya Pathan bt Dina Islambekova (KAZ) 5-0 (ThePrint/PTI, Hitavada, RevSportz)",
+   "Bronze: Minakshi Hooda, Rishi Singh, Jugnoo, Sanamacha Chanu, Akash, Malsawmtluanga (30 Nov; ThePrint, Hitavada) + Naina, Harsh Choudhary (1 Dec; Hitavada, RevSportz) = 8",
+   "12 medals = 8 bronze + 4 finalists (our count from the reports; no outlet states the total)",
+   "Finals on 3 December (RevSportz; World Boxing schedule)"
+  ],
+  "source_urls": [
+   "https://theprint.in/sport/4-indian-women-boxers-sail-into-finals-of-world-boxing-cup-finals/3114294/",
+   "https://www.thehitavada.com/Encyc/2026/12/2/4-indians-enter-title-bouts-.html",
+   "https://www.revsportz.in/four-indian-women-boxers-reach-world-boxing-cup-finals-in-tashkent-naina-and-harsh-win-bronze/"
+  ],
+  "voiceover": "none — ElevenLabs hosts (api/elevenlabs.io and file hosts) unreachable from the build sandbox; captions carry the story; no credits spent",
+  "music": "engine/anthem_bed.py — new 'proud' D-major 112 bpm piano stabs + kick/clap + pad (generated note by note, not AI); first use 3 Dec 2026",
+  "map": "skipped (venue is abroad; datameet/pyshp not in container)",
+  "footage": [
+   "Pexels video 15890622 (tricolour on flagpole, portrait)",
+   "Pexels video 4761716 (boxer's shadow on wall, no face)",
+   "Pexels video 7986046 (gloves on gym floor)",
+   "Pexels video 9945087 (glove over ring floor, 0.2–3.4 s only)",
+   "Pexels video 6120373 (gold medal on ribbon)",
+   "Pexels video 15157907 (schoolboys waving the tricolour, India)"
+  ],
+  "caption": "12 medals. 4 gold fights. 🥊🇮🇳\n\nAt the World Boxing Cup Finals 2026 in Tashkent, Uzbekistan, Indian boxers have made sure of 12 medals: 8 bronze, and 4 women in the gold-medal bouts.\n\n🥊 Jyoti Gulia (48 kg)\n🥊 Poonam (54 kg)\n🥊 Saneh (65 kg)\n🥊 Alfiya Pathan (80+ kg)\n\nJyoti, Poonam and Alfiya won their semi-finals 5-0, and Saneh won hers 3-2. The finals are on 3 December.\n\nDrop a 🥊 to cheer them on!\n\nSources: PTI via ThePrint (1 Dec 2026), The Hitavada (2 Dec 2026), RevSportz (1 Dec 2026)\nRepresentative footage, not of the boxers named.\n\n#TheImpactStory #Boxing #WorldBoxingCup #TeamIndia #WomenInSport #India #GoodNews",
+  "results_note": "Finals are on 3 Dec in Tashkent (IST +0:30). If any finalist wins gold before 19:00, the owner can ask for an updated hook/caption."
+ },
+ "story": {
+  "time": "21:00",
+  "file": "story.png",
+  "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/story.png",
+  "what": "Reel cover on teal with NEW REEL pill"
+ }
+}
