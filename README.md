@@ -10,6 +10,15 @@
 
 Instagram + Facebook page **@theimpactstory** — inspiring stories of India's changemakers, companies doing good and good news. Owner: Mogli Media. **Posted manually by the owner** from the files in this repo (Metricool paused 30 Nov 2026). Times are IST.
 
+## Auto-publishing (owner, 2 Dec 2026) — this overrides "manual posting" wherever they differ
+Owner's rule: he reviews each day's content the day before; **if he raises no objection, everything is published as planned.** Objections come in chat; the assistant then fixes the item or writes `HOLD` for it.
+Connections (Composio): Instagram account **@theimpactstory** (ig user id 30356690913932651) and Facebook Page **The Impact Story** (page id **1537359822783407**) only. YouTube: not connected yet (channel not created) — skip Shorts until it is.
+**PAGE LOCK:** never read from, post to or change any other Facebook Page or Instagram account, even if a connection lists one. If a call ever returns another Page, stop and report.
+Daily flow:
+1. **Builder (every day ~17:10 IST)** builds TOMORROW's kit in `posts/<tomorrow>/` (same slots: 09:00 feed post, 19:00 Reel, 21:00 Story), writes `POST_GUIDE.md` + `publish.json` (one entry per item: slot time, type, network list, file raw URLs, caption, Canva edit link, status "planned"), pushes, and sends the owner a notification: "Tomorrow's posts — review by 08:30, reply in chat to change anything" + guide link + Canva edit links.
+2. **Publisher (09:03, 19:03, 21:03 IST)** opens today's `publish.json`, takes the items for the current slot whose status is "planned" (never "hold" or "published"), and publishes them: Instagram via INSTAGRAM_POST_IG_USER_MEDIA (+ carousel container for multi-image) then INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH; Facebook Page via the Facebook photo/video post tools on page id 1537359822783407. Stories: Instagram story publish if the tool supports it, else skip and say so. Media = raw.githubusercontent.com URLs from the repo (direct, no query strings). Then sets status "published" with the permalinks, commits, pushes, and sends a short notification.
+3. A slot whose files are missing is skipped and reported — never publish anything not in `publish.json`.
+
 ## Weekly batches (from 6 Dec 2026) — supersedes the daily mix and daily kit
 Run days: **Sunday 05:40 IST → Batch A (Mon–Thu, 4 days)**; **Wednesday 05:40 IST → Batch B (Fri–Sun, 3 days)**. Folder: `weeks/<Monday YYYY-MM-DD>-A/` or `-B/`, one subfolder per day `d1-mon/`, `d2-tue/`… holding that day's files.
 Per day, always 4 slots (IST): **09:00 feed post (IG+FB)** · **19:30 Reel (IG+FB)** · **20:00 YouTube Short (same reel.mp4)** · **21:00 Story (IG, image)**.
@@ -155,6 +164,7 @@ Public media URL pattern (repo name ends with a dot):
 Warm Gold `#E8B04B` · Deep Teal `#005B50` · Icon Teal `#086654` · White. Poppins. Logos, highlight covers, profile pictures and the Facebook cover are in `assets/`.
 
 ## Lessons log (newest first — every daily run adds at most one dated lesson and applies all of them)
+- 2026-12-02: Owner approved auto-publishing with day-before review; Composio connected to @theimpactstory and The Impact Story Page only (page lock in README).
 - 2026-12-02: Switched to ₹0 weekly batches (Sun = Mon–Thu, Wed = Fri–Sun); owner schedules in Meta Business Suite + YouTube Studio. ElevenLabs upgraded to Starter (40k credits/month): two VO takes per Reel again.
 - 2026-12-02: When Pexels has no video of a region or event (e.g. Nagaland/Hornbill), build the Reel from real Pexels photos with a slow push-in: `engine/reel1202.py` takes `ph_<id>` shots (jpg) next to `px_<id>` clips. The datameet map shapefile (`/home/claude/reel27/map`) is not kept between runs and `pyshp` is not installed, so the map step needs both re-fetched first or gets skipped.
 - 2026-12-01: The sandbox cannot reach `elevenlabsusercontent.com` (ElevenLabs audio files) or `images.unsplash.com` (403). Generate VO only if a download test passes first (`curl -I` the take URL); otherwise build a captions-carry-the-story Reel with the piano bed. Pexels/Pixabay photos and videos download fine; owner can allowlist the ElevenLabs host to restore VO.
