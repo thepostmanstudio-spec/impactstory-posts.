@@ -16,7 +16,7 @@ Everything goes live automatically on Instagram @theimpactstory and the Facebook
 
 ## 3 Dec items
 
-## 1) 09:00 · Instagram + Facebook · Post (1 image) — Maharashtra Changemaker
+## 1) 09:00 · Instagram + Facebook · Post (1 image) — Grassroots Changemaker
 **File:** [p1.png](https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/p1.png) · **Edit in Canva:** https://www.canva.com/d/STS2eUBmjeB-AjM
 
 **Caption:**
@@ -31,7 +31,7 @@ Who is the biggest reader in your family? Tag them below 👇
 
 Source & photo: The Hitavada (2 Dec 2026)
 
-#TheImpactStory #MaharashtraChangemaker #Washim #Maharashtra #Reading #Libraries #GoodNews
+#TheImpactStory #GrassrootsChangemaker #Washim #Maharashtra #Reading #Libraries #GoodNews
 ```
 **Settings:** AI label **OFF** (real photo of Mr Bhoyar, from The Hitavada, credited). No tags (no confirmed handles).
 **Note:** single source (The Hitavada's own bylined report, 2 Dec); no second outlet carried it.

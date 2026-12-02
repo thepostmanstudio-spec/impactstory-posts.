@@ -19,11 +19,11 @@ Instagram + Facebook page **@theimpactstory** — inspiring stories of India's c
    - **Viraj** `CN3wrf4wja2qO5yPhs0E` (male, dramatic, expressive) → emotional unsung-hero / struggle-to-success stories, rescues, sacrifice.
    - **Ahmed** `k7nOSUCadIEwB6fdJmbw` (male, mature, confident, professional) → Company Doing Good / CSR, awards and national honours, government achievements, big-scale impact.
    - **Ruhaan – Soft** `as3rPQuJO7zbm6EL5msD` (male, warm, gentle, explainer) → India in Numbers, how-to / public-service tips (e.g. Sanchar Saathi), calm education stories.
-   - **Monika Sogam** `2zRM7PkgwBPiau2jvVXc` (female, pleasant, warm) → women-led change, children, health, community and Maharashtra changemaker human-interest stories.
+   - **Monika Sogam** `2zRM7PkgwBPiau2jvVXc` (female, pleasant, warm) → women-led change, children, health, community and grassroots changemaker human-interest stories.
    - **Monika Sogam – Fun & Expressive** `UYoWPkHjaRgjWccloxC5` (female, young, upbeat) → young achievers, innovation, sports wins, celebrations, Sunday "Good News This Week".
    The old "Ruhaan – Clean narration" voice is retired.
    **Music:** a different track for every Reel, matched to the story's mood (uplifting, emotional, proud, calm). Never reuse the same bed within 7 days; log the track used in batch.json. Generate with ElevenLabs music or use a free-licence library track; keep it under the voice.
-5. **Series (one per weekday, feed post):** Mon **Monday Hero** · Tue **Company Doing Good** · Wed **India in Numbers** · Thu **Maharashtra Changemaker** · Fri **Monday Hero**-style unsung hero · Sat changemaker/company · Sun **Good News This Week**. Series name in the tag pill. Series colours/packaging: owner to decide — until then all use Warm Gold pill on Deep Teal.
+5. **Series (one per weekday, feed post):** Mon **Monday Hero** · Tue **Company Doing Good** · Wed **India in Numbers** · Thu **Grassroots Changemaker** (any state, village or small-town people; owner, 3 Dec 2026: never limit the page to one state) · Fri **Monday Hero**-style unsung hero · Sat changemaker/company · Sun **Good News This Week**. Series name in the tag pill. Series colours/packaging: owner to decide — until then all use Warm Gold pill on Deep Teal.
 6. **Quality check before the 5:10 PM notification:** every fact against its source; nothing important in Instagram's UI zones (top 250 px, bottom 400 px of a Reel); voice level consistent (loudnorm I=-15) and music under it; no photo/clip reused from the last 30 days; captions spell-checked; frames checked every 0.5 s.
 7. **Steer by data:** read the owner's Sunday Insights screenshots in reports/ and note what to repeat or drop.
 
