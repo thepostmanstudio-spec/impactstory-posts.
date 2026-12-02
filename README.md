@@ -23,7 +23,14 @@ Instagram + Facebook page **@theimpactstory** — inspiring stories of India's c
    - **Monika Sogam – Fun & Expressive** `UYoWPkHjaRgjWccloxC5` (female, young, upbeat) → young achievers, innovation, sports wins, celebrations, Sunday "Good News This Week".
    The old "Ruhaan – Clean narration" voice is retired.
    **Music:** a different track for every Reel, matched to the story's mood (uplifting, emotional, proud, calm). Never reuse the same bed within 7 days; log the track used in batch.json. Generate with ElevenLabs music or use a free-licence library track; keep it under the voice.
-5. **Series (one per weekday, feed post):** Mon **Monday Hero** · Tue **Company Doing Good** · Wed **India in Numbers** · Thu **Grassroots Changemaker** (any state, village or small-town people; owner, 3 Dec 2026: never limit the page to one state) · Fri **Monday Hero**-style unsung hero · Sat changemaker/company · Sun **Good News This Week**. Series name in the tag pill. Series colours/packaging: owner to decide — until then all use Warm Gold pill on Deep Teal.
+5. **Series (one per weekday, feed post):** Mon **Monday Hero** · Tue **Company Doing Good** · Wed **India in Numbers** · Thu **Grassroots Changemaker** (any state, village or small-town people; owner, 3 Dec 2026: never limit the page to one state) · Fri **Monday Hero**-style unsung hero · Sat changemaker/company · Sun **Good News This Week**. Series name in the tag pill. Series colours (owner approved 3 Dec 2026, from Fri 4 Dec). Logo, Poppins and layout never change; only the panel/background colour, the tag pill and the highlight word change. Reel cover, caption highlights and end card take the same series colours.
+   | Series | Days | Panel / background | Pill + highlight | Pill text |
+   |---|---|---|---|---|
+   | Monday Hero (unsung hero) | Mon, Fri | Deep Teal #005B50 | Warm Gold #E8B04B | #0F3333 |
+   | Company Doing Good | Tue, Sat | Navy #1E3A5F | Sky Blue #7CC4FA | #0C2440 |
+   | India in Numbers | Wed | Charcoal #22302F | Saffron #F28C28 | #3A1C02 |
+   | Grassroots Changemaker (all India) | Thu | Paithani Maroon #6B1E2E | Warm Gold #E8B04B | #3D0F18 |
+   | Good News This Week | Sun | Warm Gold #E8B04B | Deep Teal #005B50 (pill), white highlight | #FFFFFF; headline #063F39 |
 6. **Quality check before the 5:10 PM notification:** every fact against its source; nothing important in Instagram's UI zones (top 250 px, bottom 400 px of a Reel); voice level consistent (loudnorm I=-15) and music under it; no photo/clip reused from the last 30 days; captions spell-checked; frames checked every 0.5 s.
 7. **Steer by data:** read the owner's Sunday Insights screenshots in reports/ and note what to repeat or drop.
 
