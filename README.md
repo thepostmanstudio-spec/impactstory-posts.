@@ -1,7 +1,7 @@
 # The Impact Story — daily posts engine
 
 > **For the daily scheduled run — read first. Where the task prompt and this README disagree, this README wins (it holds the owner's newest rules, 30 Nov 2026).**
-> 0. **NO METRICOOL (owner, 30 Nov 2026).** The Metricool subscription is paused and the connector is disconnected. Never call any Metricool tool, never schedule anything. The owner downloads the files from this repo and posts **manually**. Every day: build everything into `posts/<date>/`, then write `posts/<date>/POST_GUIDE.md` (see "Manual posting kit" below), commit and push. Ignore every Metricool step anywhere else in this README (scheduling, getScheduledPosts, analytics, blogId).
+> 0. **NO METRICOOL — WEEKLY BATCHES, ₹0 (owner, 2 Dec 2026).** Never call any Metricool tool and never schedule anything yourself. The owner schedules by hand in Meta Business Suite (Instagram + Facebook posts, Reels, Stories) and YouTube Studio (Shorts). The pipeline runs **twice a week**: Sunday builds **Batch A = Mon–Thu**, Wednesday builds **Batch B = Fri–Sun** (see "Weekly batches" below). Ignore every Metricool step anywhere else in this README.
 > 1. **Reels:** ONE Reel a day for 19:30 on its own fresh topic (see "Reel" below), built with the VO-first pattern. Do NOT turn carousels into Reels. If `posts/<date>/reel_plan.md` says STATUS: DONE, the Reel is done.
 > 2. **Media:** download every Canva PNG into `posts/<date>/` (Canva links expire). File names: `p1.png`, `p2_1..5.png`, `p3.png`, `p4_1..5.png`, `p4_story.png`, `reel.mp4`.
 > 3. **Freshness:** news from the last 48 h (72 h max), not "last 7 days".
@@ -10,7 +10,18 @@
 
 Instagram + Facebook page **@theimpactstory** — inspiring stories of India's changemakers, companies doing good and good news. Owner: Mogli Media. **Posted manually by the owner** from the files in this repo (Metricool paused 30 Nov 2026). Times are IST.
 
-## Manual posting kit — `posts/<date>/POST_GUIDE.md` (every day)
+## Weekly batches (from 6 Dec 2026) — supersedes the daily mix and daily kit
+Run days: **Sunday 05:40 IST → Batch A (Mon–Thu, 4 days)**; **Wednesday 05:40 IST → Batch B (Fri–Sun, 3 days)**. Folder: `weeks/<Monday YYYY-MM-DD>-A/` or `-B/`, one subfolder per day `d1-mon/`, `d2-tue/`… holding that day's files.
+Per day, always 4 slots (IST): **09:00 feed post (IG+FB)** · **19:30 Reel (IG+FB)** · **20:00 YouTube Short (same reel.mp4)** · **21:00 Story (IG, image)**.
+Feed formats by weekday: Mon hero (freshest unsung hero) · Tue carousel (company doing good) · Wed data explainer · Thu carousel (changemaker, Maharashtra first) · Fri hero (freshest) · Sat carousel (changemaker or company) · Sun carousel "Good news this week" roundup.
+Freshness in a batch: the first day of each batch (Mon / Fri) gets the most time-sensitive story; later days get stories that stay true all week (awards, changemakers, data). Nothing older than 7 days at its posting date.
+Reels: one per day, own topic, README "Reel" pattern; ElevenLabs VO **one take** (`generations_count: 1`). Each Reel also needs a YouTube Shorts title (≤100 chars, ends "#Shorts") and description (2–3 lines + source + "Representative footage." when stock is used).
+Story: 1080x1920 PNG per day — the day's post cover or Reel cover on teal with "New post"/"New Reel" text; never a sticker that needs scheduling.
+`WEEK_GUIDE.md` (one per batch) = the owner's scheduling sheet, in posting order, grouped by tool: (1) Meta Business Suite feed posts, (2) Meta Business Suite Reels, (3) Meta Business Suite app Stories, (4) YouTube Studio Shorts. Each item: date + time, raw file links in upload order (check 200), caption in a copy block, cover frame (Reels), settings reminders (AI label off for real photos/footage; Shorts: Made for kids No, Altered content No). End with the 10-account engagement list (top 3 first) and a one-line "photos/clips that would make this better" request. Push notification links to it: `https://github.com/thepostmanstudio-spec/impactstory-posts./blob/main/weeks/<Monday>-<A|B>/WEEK_GUIDE.md`.
+Performance: if the owner dropped Insights screenshots in `reports/` or chat, the Sunday batch reads them and notes one lesson; never estimate numbers.
+Owner's plan doc: https://claude.ai/artifact/4AZYBtnA5PAh5W8STf1Euh
+
+## Manual posting kit — `posts/<date>/POST_GUIDE.md` (old daily format, kept for one-off posts)
 The owner opens this one file on his phone and posts in order. For each item, in posting-time order:
 - **Time (IST)** and platform: Instagram + Facebook (Story: Instagram only).
 - **Type:** Post / Carousel (n images) / Reel / Story.
@@ -144,6 +155,7 @@ Public media URL pattern (repo name ends with a dot):
 Warm Gold `#E8B04B` · Deep Teal `#005B50` · Icon Teal `#086654` · White. Poppins. Logos, highlight covers, profile pictures and the Facebook cover are in `assets/`.
 
 ## Lessons log (newest first — every daily run adds at most one dated lesson and applies all of them)
+- 2026-12-02: Switched to ₹0 weekly batches (Sun = Mon–Thu, Wed = Fri–Sun); owner schedules in Meta Business Suite + YouTube Studio. One VO take per Reel to save ElevenLabs credits.
 - 2026-12-02: When Pexels has no video of a region or event (e.g. Nagaland/Hornbill), build the Reel from real Pexels photos with a slow push-in: `engine/reel1202.py` takes `ph_<id>` shots (jpg) next to `px_<id>` clips. The datameet map shapefile (`/home/claude/reel27/map`) is not kept between runs and `pyshp` is not installed, so the map step needs both re-fetched first or gets skipped.
 - 2026-12-01: The sandbox cannot reach `elevenlabsusercontent.com` (ElevenLabs audio files) or `images.unsplash.com` (403). Generate VO only if a download test passes first (`curl -I` the take URL); otherwise build a captions-carry-the-story Reel with the piano bed. Pexels/Pixabay photos and videos download fine; owner can allowlist the ElevenLabs host to restore VO.
 - 2026-11-30: Metricool paused (free plan hit its 20-posts/month cap on 27 Nov). From now on: no scheduling — build files + POST_GUIDE.md for manual posting. No Metricool analytics either; ask the owner for Instagram Insights screenshots if a report needs numbers.
