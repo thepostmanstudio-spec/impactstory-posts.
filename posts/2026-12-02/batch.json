@@ -1,0 +1,197 @@
+{
+ "date": "2026-12-02",
+ "posting": "manual (Metricool paused)",
+ "status": "kit ready",
+ "skipped": [
+  {
+   "slot": "12:30 companies doing good",
+   "reason": "No company/foundation programme with results announced 30 Nov–2 Dec 2026 could be confirmed by a primary release or two sources. Only candidate (Vedanta Pink City Half Marathon, 2 million meals) is a pledge, single source."
+  }
+ ],
+ "posts": [
+  {
+   "id": "p1",
+   "time": "08:30",
+   "format": "hero",
+   "pillar": "unsung hero / good news",
+   "tag": "Good news",
+   "icon": "heart",
+   "headline": "Two Lucknow friends want to keep *750 children warm*",
+   "body": "Since 2013, Harshit Singh and Vishal Kannojiya's Innovation for Change has taught children at its Innovative Pathshala centres in Lucknow. This winter, 750 students need sweaters at ₹500 each, and over ₹1.5 lakh is already raised.",
+   "source": "The Better India (1 Dec 2026, 18:35 IST; campaign co-run by The Better India and Innovation for Change)",
+   "source_urls": [
+    "https://thebetterindia.com/changemakers/lucknow-children-sweater-drive-innovation-for-change-12856744"
+   ],
+   "caption": "750 children. One winter. A ₹500 sweater each 🧶\n\nIn Lucknow, Harshit Singh and Vishal Kannojiya founded Innovation for Change in 2013 to teach children at their Innovative Pathshala centres.\n\nThis December, 750 of their students, from Class 1 to 12, need a warm sweater. More than ₹1.5 lakh has already come in, enough for about 300 sweaters. 💛\n\nWho kept you warm when you were little? Tell us below 👇\n\nSource: The Better India (1 Dec 2026)\nRepresentative photo, not of the people named.\n\n#TheImpactStory #Lucknow #UttarPradesh #Education #WinterDrive #Changemakers #GoodNews",
+   "canva_id": "DAHciIDsmUE",
+   "files": [
+    "p1.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p1.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "page_url": "https://www.pexels.com/photo/35558791/",
+     "direct_url": "https://images.pexels.com/photos/35558791/pexels-photo-35558791.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHciG3p0gg",
+     "description": "Pexels 35558791: children writing on slates in a village school, Melghat, India"
+    }
+   ]
+  },
+  {
+   "id": "p3",
+   "time": "17:30",
+   "format": "data",
+   "pillar": "by the numbers",
+   "tag": "By the numbers",
+   "icon": "star",
+   "stat": "82.4 crore",
+   "stat_label": "UPI payments a day in November 2026, a new daily high",
+   "headline": "UPI just set *a new daily record*",
+   "points": [
+    "2,472 crore payments in November, up 21%",
+    "₹31.13 lakh crore paid, up 18% on last year",
+    "Over ₹1 lakh crore paid every single day"
+   ],
+   "source": "NPCI data released 1 Dec 2026, via Business Today (1 Dec 2026) and Punekar News (1 Dec 2026)",
+   "source_urls": [
+    "https://www.businesstoday.in/latest/trends/photo/upi-in-november-about-9500-payments-every-second-and-a-record-824-million-a-day-570538-2026-12-01",
+    "https://www.punekarnews.in/upi-transactions-rise-21-to-24-72-billion-in-november-2026/"
+   ],
+   "caption": "India just set a new daily record for UPI payments 📲\n\nIn November, UPI handled an average of 82.4 crore (824 million) payments every day, a new daily high.\n\n✅ 2,472 crore (24.72 billion) payments in the month, up 21% on November 2025\n✅ ₹31.13 lakh crore paid in total, up 18%\n✅ More than ₹1 lakh crore paid every single day\n\nNovember has one day fewer than October, so the monthly total sits just below October's festive peak. Per day, November beat it. One scan, one tap, a whole country paying. 🇮🇳\n\nSave this 🔖 and share it with someone who still carries a fat wallet!\n\nSources: NPCI data (1 Dec 2026), via Business Today and Punekar News\nRepresentative photo.\n\n#TheImpactStory #UPI #DigitalIndia #ByTheNumbers #Fintech #India #GoodNews",
+   "canva_id": "DAHciIHfGFI",
+   "files": [
+    "p3.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p3.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "page_url": "https://www.pexels.com/photo/17595469/",
+     "direct_url": "https://images.pexels.com/photos/17595469/pexels-photo-17595469.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHciHwTyrc",
+     "description": "Pexels 17595469: woman in a saree looking at her phone against a pink wall"
+    }
+   ]
+  },
+  {
+   "id": "p4",
+   "time": "20:45",
+   "format": "carousel",
+   "pillar": "changemaker (Maharashtra)",
+   "tag": "Maharashtra",
+   "icon": "people",
+   "headline": "A filmmaker helped a Konkan village *welcome 1,700 guests*",
+   "sub": "Seven years ago, Vilas Arvind Kane opened Jambhrun Trails in Ratnagiri. Village families host, cook and earn.",
+   "slides": [
+    {
+     "kicker": "The idea",
+     "title": "Treasure in *everyday heritage*",
+     "body": "In Jambhrun, water still flows to homes through 400-year-old channels called pats. Nearby rock carvings are believed to be 20,000 years old.",
+     "icon": "star"
+    },
+    {
+     "kicker": "The model",
+     "title": "No staff from outside",
+     "body": "Four families host guests while local women cook and care for the cottages. Four more supply cashews, curd, shrikhand and fruit syrups.",
+     "stat": "8",
+     "stat_label": "village families take part"
+    },
+    {
+     "kicker": "The impact",
+     "title": "About 1,700 guests *since 2019*, and new pride.",
+     "body": "The family that cooks earns about ₹12,000–15,000 a month in profit. Women working at the centre earn about ₹5,700 a month.",
+     "icon": "heart"
+    }
+   ],
+   "takeaway": "Every village has something worth sharing. When heritage pays, villages treasure it.",
+   "source": "The Better India, Raajwrita Dutta (published 29/30 Nov 2026; interview with Vilas Kane). Earlier TBI feature 27 Mar 2026. Freshness peg: 7th anniversary, 1 Dec 2026.",
+   "source_urls": [
+    "https://thebetterindia.com/sustainability/how-to-start-rural-homestay-india-investment-cost-profit-konkan-jambhrun-trails-12846273",
+    "https://thebetterindia.com/travel/jambhrun-trails-ratnagiri-konkan-women-empowerment-rural-tourism-vilas-kane-filmmaker-11187226"
+   ],
+   "caption": "Seven years ago this week, a quiet Konkan village opened its doors to travellers 🌿\n\nIn Jambhrun, Ratnagiri (Maharashtra), documentary filmmaker Vilas Arvind Kane started Jambhrun Trails on 1 December 2019, with no staff from outside the village. Village families host the guests, local women cook and look after the cottages, and neighbours supply cashews, curd and shrikhand.\n\nAbout 1,700 travellers have since come to see the 400-year-old water channels and rock carvings believed to be 20,000 years old. 💛\n\nWhat's one treasure in your village or hometown you wish more people knew about? Tell us below, or tag a friend who loves slow travel 👇\n\nSource: The Better India (Nov 2026)\nRepresentative photos, not of the people named.\n\n#TheImpactStory #Konkan #Ratnagiri #Maharashtra #RuralTourism #Changemakers #GoodNews",
+   "canva_id": "DAHciHiaQi4",
+   "files": [
+    "p4_1.png",
+    "p4_2.png",
+    "p4_3.png",
+    "p4_4.png",
+    "p4_5.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_1.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_2.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_3.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_4.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_5.png"
+   ],
+   "story": true,
+   "story_time": "21:05",
+   "story_file": "p4_story.png",
+   "photos": [
+    {
+     "page": 1,
+     "page_url": "https://www.pexels.com/photo/35775956/",
+     "direct_url": "https://images.pexels.com/photos/35775956/pexels-photo-35775956.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHciEO--po",
+     "description": "Pexels 35775956: monsoon view of Ratnagiri coast"
+    },
+    {
+     "page": 2,
+     "page_url": "https://www.pexels.com/photo/30487936/",
+     "direct_url": "https://images.pexels.com/photos/30487936/pexels-photo-30487936.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHciAroWq8",
+     "description": "Pexels 30487936: green pathway, Guhagar village, Ratnagiri"
+    },
+    {
+     "page": 3,
+     "page_url": "https://www.pexels.com/photo/32276417/",
+     "direct_url": "https://images.pexels.com/photos/32276417/pexels-photo-32276417.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHciDjgTzc",
+     "description": "Pexels 32276417: traditional cooking, Ratnagiri"
+    },
+    {
+     "page": 4,
+     "page_url": "https://www.pexels.com/photo/32707321/",
+     "direct_url": "https://images.pexels.com/photos/32707321/pexels-photo-32707321.jpeg?auto=compress&cs=tinysrgb&w=1600",
+     "canva_asset_id": "MAHciA_frN8",
+     "description": "Pexels 32707321: rustic hut, Murud village, Maharashtra"
+    },
+    {
+     "page": 5,
+     "description": "Gold takeaway page (brand background, no photo)"
+    }
+   ]
+  }
+ ],
+ "reel_today": {
+  "time": "19:30",
+  "file": "reel.mp4",
+  "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/reel.mp4",
+  "duration_s": 22.5,
+  "engine": "engine/reel1202.py",
+  "topic": "27th Hornbill Festival, Nagaland (1–10 Dec 2026, Naga Heritage Village, Kisama)",
+  "title": "NAGALAND'S FESTIVAL OF FESTIVALS",
+  "voiceover": "none (ElevenLabs file host blocked from sandbox; captions carry the story)",
+  "map": "skipped (datameet shapefile not in this container)",
+  "source_urls": [
+   "https://www.sentinelassam.com/north-east-india-news/nagaland-news/nagaland-prepares-for-27th-hornbill-festival-showcasing-rich-cultural-heritage",
+   "https://www.timeout.com/india/news/everything-you-need-to-know-about-hornbill-festival-2026-at-kisama-in-nagaland-091626"
+  ],
+  "caption": "Nagaland's Festival of Festivals is on! 🥁🇮🇳\n\nThe 27th Hornbill Festival runs from 1 to 10 December at the Naga Heritage Village in Kisama, about 12 km from Kohima. It opens on Nagaland's Statehood Day, 1 December, and has been held every December since 2000.\n\nHave you been? Tell us below, or tag a friend who must go 👇\n\nSources: The Sentinel (15 Oct 2026), Time Out India (16 Sep 2026)\nRepresentative photos and footage, not of this year's festival.\n\n#TheImpactStory #HornbillFestival #Nagaland #Kohima #NortheastIndia #IncredibleIndia #GoodNews",
+  "footage": [
+   "Pexels video 9593798 (Indian flag, portrait)",
+   "Pexels video 3134907 (fog over Northeast India hills)",
+   "Pexels photo 30952346 (Naga women in traditional attire, pengraphy, Kohima)",
+   "Pexels photo 30952348 (man in Naga headgear, pengraphy)",
+   "Pexels photo 30952514 (Naga elders, pengraphy)",
+   "Pexels photo 32089672 (Dzukou valley)",
+   "Pexels photo 32060854 (Dzukou meadows)"
+  ]
+ }
+}
