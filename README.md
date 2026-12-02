@@ -10,6 +10,17 @@
 
 Instagram + Facebook page **@theimpactstory** — inspiring stories of India's changemakers, companies doing good and good news. Owner: Mogli Media. **Posted manually by the owner** from the files in this repo (Metricool paused 30 Nov 2026). Times are IST.
 
+## Quality rules (owner, 2 Dec 2026) — apply to every kit from 3 Dec
+1. **Real visuals first.** For every story, look for real photos/footage the source itself published: government releases (PIB, ministries, state govts, DD/AIR), company newsrooms/press kits, NGO/foundation pages and their official social posts. Use them directly (owner's decision: no permission requests; he handles any copyright claim). Upload to Canva with upload-asset-from-url (the source's public image URL). Credit on the design and in the caption: "Photo: <source>". Prefer these over stock; stock only fills gaps, labelled "Representative".
+   Exception: skip any image in which a public figure (politician, minister, official, film/sports star) is identifiable — the owner adds those himself if he wants them.
+2. **Own B-roll library:** later (owner has no assets yet).
+3. **Reel opening:** first second = the real person's face or the story's biggest number, with a 5–7 word hook on screen. Length 20–30 s. Each Reel gets a designed cover frame (headline + photo, series colour) set as the cover.
+4. **Voice:** ElevenLabs voice Ruhaan until the owner names his chosen signature voice; then always that voice.
+   **Music:** a different track for every Reel, matched to the story's mood (uplifting, emotional, proud, calm). Never reuse the same bed within 7 days; log the track used in batch.json. Generate with ElevenLabs music or use a free-licence library track; keep it under the voice.
+5. **Series (one per weekday, feed post):** Mon **Monday Hero** · Tue **Company Doing Good** · Wed **India in Numbers** · Thu **Maharashtra Changemaker** · Fri **Monday Hero**-style unsung hero · Sat changemaker/company · Sun **Good News This Week**. Series name in the tag pill. Series colours/packaging: owner to decide — until then all use Warm Gold pill on Deep Teal.
+6. **Quality check before the 5:10 PM notification:** every fact against its source; nothing important in Instagram's UI zones (top 250 px, bottom 400 px of a Reel); voice level consistent (loudnorm I=-15) and music under it; no photo/clip reused from the last 30 days; captions spell-checked; frames checked every 0.5 s.
+7. **Steer by data:** read the owner's Sunday Insights screenshots in reports/ and note what to repeat or drop.
+
 ## Auto-publishing (owner, 2 Dec 2026) — this overrides "manual posting" wherever they differ
 Owner's rule: he reviews each day's content the day before; **if he raises no objection, everything is published as planned.** Objections come in chat; the assistant then fixes the item or writes `HOLD` for it.
 Connections (Composio): Instagram account **@theimpactstory** (ig user id 30356690913932651) and Facebook Page **The Impact Story** (page id **1537359822783407**) only. YouTube: not connected yet (channel not created) — skip Shorts until it is.
