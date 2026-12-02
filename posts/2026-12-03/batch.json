@@ -64,20 +64,46 @@
   "music": "engine/anthem_bed.py — new 'proud' D-major 112 bpm piano stabs + kick/clap + pad (generated note by note, not AI); first use 3 Dec 2026",
   "map": "skipped (venue is abroad; datameet/pyshp not in container)",
   "footage": [
-   "Pexels video 15890622 (tricolour on flagpole, portrait)",
-   "Pexels video 4761716 (boxer's shadow on wall, no face)",
+   "Pexels video 15890622 (tricolour on flagpole, portrait; 0.5–3.3 s and 5.5–8.7 s)",
+   "Pexels video 9944602 (white glove dropped by ring corner; 1.0–3.6 s only, framed to exclude a branded shoe; a face appears after 6 s and is not used)",
    "Pexels video 7986046 (gloves on gym floor)",
-   "Pexels video 9945087 (glove over ring floor, 0.2–3.4 s only)",
-   "Pexels video 6120373 (gold medal on ribbon)",
+   "Pexels video 9945087 (gloves on blue ring floor; 0.2–3.4 s and 8.5–11.7 s, shoe at ~5 s not used)",
    "Pexels video 15157907 (schoolboys waving the tricolour, India)"
   ],
   "caption": "12 medals. 4 gold fights. 🥊🇮🇳\n\nAt the World Boxing Cup Finals 2026 in Tashkent, Uzbekistan, Indian boxers have made sure of 12 medals: 8 bronze, and 4 women in the gold-medal bouts.\n\n🥊 Jyoti Gulia (48 kg)\n🥊 Poonam (54 kg)\n🥊 Saneh (65 kg)\n🥊 Alfiya Pathan (80+ kg)\n\nJyoti, Poonam and Alfiya won their semi-finals 5-0, and Saneh won hers 3-2. The finals are on 3 December.\n\nDrop a 🥊 to cheer them on!\n\nSources: PTI via ThePrint (1 Dec 2026), The Hitavada (2 Dec 2026), RevSportz (1 Dec 2026)\nRepresentative footage, not of the boxers named.\n\n#TheImpactStory #Boxing #WorldBoxingCup #TeamIndia #WomenInSport #India #GoodNews",
-  "results_note": "Finals are on 3 Dec in Tashkent (IST +0:30). If any finalist wins gold before 19:00, the owner can ask for an updated hook/caption."
+  "results_note": "Finals are on 3 Dec in Tashkent (IST +0:30). If any finalist wins gold before 19:00, the owner can ask for an updated hook/caption.",
+  "dropped_in_qc": [
+   "Pexels 4761716 shadow boxer: frame brightness 5–13/255 and strobes every 0.5 s; red scoreboard in frame",
+   "Pexels 6120373 gold medal: beads spell 'POSSIBLE' and medal reads 'YOU'RE A WINNER' — implies a gold already won"
+  ]
  },
  "story": {
   "time": "21:00",
   "file": "story.png",
   "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/story.png",
   "what": "Reel cover on teal with NEW REEL pill"
+ },
+ "qc": {
+  "done": "2026-12-02 ~18:30 IST, on owner's request",
+  "p1": [
+   "Removed 14 fade strips (visible banding across the book); smooth fade baked into the photo, dithered",
+   "Photo lightly de-blocked + sharpened (640 px source); face checked side by side, natural",
+   "Curly quotes in the quote; Poppins on every text box; label pill not cropped; logo white on teal"
+  ],
+  "reel": [
+   "Every 0.5 s checked (47 frames); no faces, no brand logos, no misleading props",
+   "Caption backing boxes added for legibility on light shots",
+   "Nothing important in top 250 px / bottom 400 px; end-card credit moved up to 1440",
+   "Dim ring shots lifted (gamma 1.35 / 1.2)",
+   "Audio -15.3 LUFS, true peak -1.7 dBFS, 48 kHz AAC (was +0.3 dBFS at 96 kHz)",
+   "1080x1920, 30 fps, H.264, 23.5 s"
+  ],
+  "story": [
+   "Rebuilt from final Reel cover; text moved off the video frame; 1080x1920"
+  ],
+  "facts": [
+   "All names, weights and scores re-matched against ThePrint/PTI, Hitavada, RevSportz; 12 = 6 + 2 bronze + 4 finalists",
+   "p1 facts and quote verbatim against The Hitavada (2 Dec 2026)"
+  ]
  }
 }

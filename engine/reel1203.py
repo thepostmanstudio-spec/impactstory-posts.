@@ -24,13 +24,15 @@ END_START, TOTAL = 19.6, 23.5
 # [clip, source start, reel start, reel end, focus x 0..1, pan dx]
 SHOTS = [
     ["px_15890622", 0.5, 0.0, 2.8, 0.50, 0.0],     # tricolour on a tall flagpole, portrait
-    ["px_4761716", 0.5, 2.8, 5.4, 0.45, 0.0],      # boxer's shadow on a wall behind ring ropes
+    ["px_9944602", 1.0, 2.8, 5.4, 0.35, 0.0],      # glove dropped by the ring corner (framed to exclude branded shoe; face appears only after 6 s)
     ["px_7986046", 0.5, 5.4, 8.2, 0.50, 0.0],      # gloves on gym floor
     ["px_9945087", 0.2, 8.2, 11.4, 0.45, 0.02],    # glove over a blue ring floor (stop before the shoe at ~4 s)
-    ["px_4761716", 5.5, 11.4, 14.6, 0.45, 0.0],    # shadow boxer, more punches
-    ["px_6120373", 0.3, 14.6, 17.8, 0.50, 0.0],    # gold medal on ribbon, portrait
+    ["px_15890622", 5.5, 11.4, 14.6, 0.50, 0.0],   # tricolour, later section
+    ["px_9945087", 8.5, 14.6, 17.8, 0.50, 0.0],    # gloves at rest on the ring floor
     ["px_15157907", 9.0, 17.8, TOTAL, 0.50, 0.0],  # schoolboys waving the tricolour (end card wipes over)
 ]
+
+GAMMA = {"px_9944602": 1.35, "px_9945087": 1.2}  # lift murky ring shots
 
 # text chunks: (words, start, end, gold words)
 PHRASES = [
@@ -75,8 +77,9 @@ def render_shots():
             run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS), "-t", f"{dur:.3f}",
                  "-i", f"{RAW}/{clip}.jpg", "-vf", vf, *ENC, "-t", f"{dur:.3f}", out])
         else:
+            g = GAMMA.get(clip, 1.0)
             vf = (f"fps={FPS},scale=1134:2016:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H}:'{xexpr}':(ih-{H})/2,"
-                  f"eq=saturation=1.08:contrast=1.03,setsar=1,format=yuv420p")
+                  f"eq=saturation=1.08:contrast=1.03:gamma={g},setsar=1,format=yuv420p")
             run(["ffmpeg", "-v", "error", "-y", "-ss", str(ss), "-t", f"{dur:.3f}", "-i", f"{RAW}/{clip}.mp4", "-an",
                  "-vf", vf, *ENC, "-t", f"{dur:.3f}", out])
         files.append(out)
@@ -148,6 +151,9 @@ def caption(t, words, a, b, gold):
     lines.append(cur)
     lh = int(f.size * 1.2)
     y0 = 1260 - (len(lines) - 1) * lh // 2 + int(20 * (1 - p))
+    bw = max(d.textlength(" ".join(ln), font=f) for ln in lines) + 80
+    d.rounded_rectangle(((W - bw) / 2, y0 - 22, (W + bw) / 2, y0 + len(lines) * lh + 14), radius=28,
+                        fill=(0, 60, 52, int(al * 0.72)))
     draws = []
     for li, ln in enumerate(lines):
         x = (W - d.textlength(" ".join(ln), font=f)) / 2
@@ -267,7 +273,7 @@ def end_frame(t, bg):
     if p > 0:
         f = font("Light", 28)
         txt = "Footage: Pexels · representative, not of the boxers named"
-        d.text(((W - d.textlength(txt, font=f)) / 2, 1560), txt, font=f, fill=(190, 222, 215, int(255 * p)))
+        d.text(((W - d.textlength(txt, font=f)) / 2, 1440), txt, font=f, fill=(190, 222, 215, int(255 * p)))
     return img
 
 
@@ -303,7 +309,7 @@ def overlay_stream():
 def mix_audio():
     subprocess.run(["python3", f"{REPO}/engine/anthem_bed.py", str(TOTAL + 1)], cwd=R, check=True)
     run(["ffmpeg", "-v", "error", "-y", "-i", f"{R}/anthem.wav", "-af",
-         f"volume=0.9,loudnorm=I=-15:TP=-1.5,afade=t=in:d=0.4,atrim=0:{TOTAL:.2f},"
+         f"volume=0.9,loudnorm=I=-15:TP=-1.5,alimiter=limit=0.7:level=false,aresample=48000,afade=t=in:d=0.4,atrim=0:{TOTAL:.2f},"
          f"afade=t=out:st={TOTAL - 1.6:.2f}:d=1.6", "-c:a", "aac", "-b:a", "192k", f"{R}/audio.m4a"])
 
 

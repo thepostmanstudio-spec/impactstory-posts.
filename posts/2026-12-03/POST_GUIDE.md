@@ -53,5 +53,11 @@ Representative footage, not of the boxers named.
 ## 3) 21:00 · Instagram (+ FB) · Story
 **File:** [story.png](https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-03/story.png) — Reel cover on teal, "NEW REEL". If the Story API is unavailable it is skipped and reported.
 
+## QC done (2 Dec, ~18:30 IST)
+- **Post:** fixed banding in the photo fade, cleaned the 640 px source photo (natural, checked face-by-face), curly quotes, fonts, label, logo.
+- **Reel:** checked every 0.5 s. Dropped a too-dark, flickering shadow clip and a medal prop reading "YOU'RE A WINNER" (it would imply gold before the finals). Added caption backing for legibility, brightened dim shots, kept the safe zones clear. Audio is now -15.3 LUFS, peak -1.7 dBFS, 48 kHz.
+- **Story:** rebuilt from the final Reel cover.
+- **Facts:** re-matched against every source.
+
 ## Engagement list (search by name, comment warmly; top 3 first)
 1. The Better India 2. The Logical Indian 3. Boxing Federation of India 4. YourStory 5. The Hitavada 6. Sportstar 7. RevSportz 8. Olympics/Team India sports pages 9. Washim district library and reading groups 10. Indian women-in-sport pages
