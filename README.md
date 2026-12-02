@@ -15,7 +15,13 @@ Instagram + Facebook page **@theimpactstory** — inspiring stories of India's c
    Exception: skip any image in which a public figure (politician, minister, official, film/sports star) is identifiable — the owner adds those himself if he wants them.
 2. **Own B-roll library:** later (owner has no assets yet).
 3. **Reel opening:** first second = the real person's face or the story's biggest number, with a 5–7 word hook on screen. Length 20–30 s. Each Reel gets a designed cover frame (headline + photo, series colour) set as the cover.
-4. **Voice:** ElevenLabs voice Ruhaan until the owner names his chosen signature voice; then always that voice.
+4. **Voice — owner's 5-voice pool (2 Dec 2026). Pick by the story's emotion, never at random; note the choice + reason in batch.json.** Model `eleven_v4`, English script, 2 takes.
+   - **Viraj** `CN3wrf4wja2qO5yPhs0E` (male, dramatic, expressive) → emotional unsung-hero / struggle-to-success stories, rescues, sacrifice.
+   - **Ahmed** `k7nOSUCadIEwB6fdJmbw` (male, mature, confident, professional) → Company Doing Good / CSR, awards and national honours, government achievements, big-scale impact.
+   - **Ruhaan – Soft** `as3rPQuJO7zbm6EL5msD` (male, warm, gentle, explainer) → India in Numbers, how-to / public-service tips (e.g. Sanchar Saathi), calm education stories.
+   - **Monika Sogam** `2zRM7PkgwBPiau2jvVXc` (female, pleasant, warm) → women-led change, children, health, community and Maharashtra changemaker human-interest stories.
+   - **Monika Sogam – Fun & Expressive** `UYoWPkHjaRgjWccloxC5` (female, young, upbeat) → young achievers, innovation, sports wins, celebrations, Sunday "Good News This Week".
+   The old "Ruhaan – Clean narration" voice is retired.
    **Music:** a different track for every Reel, matched to the story's mood (uplifting, emotional, proud, calm). Never reuse the same bed within 7 days; log the track used in batch.json. Generate with ElevenLabs music or use a free-licence library track; keep it under the voice.
 5. **Series (one per weekday, feed post):** Mon **Monday Hero** · Tue **Company Doing Good** · Wed **India in Numbers** · Thu **Maharashtra Changemaker** · Fri **Monday Hero**-style unsung hero · Sat changemaker/company · Sun **Good News This Week**. Series name in the tag pill. Series colours/packaging: owner to decide — until then all use Warm Gold pill on Deep Teal.
 6. **Quality check before the 5:10 PM notification:** every fact against its source; nothing important in Instagram's UI zones (top 250 px, bottom 400 px of a Reel); voice level consistent (loudnorm I=-15) and music under it; no photo/clip reused from the last 30 days; captions spell-checked; frames checked every 0.5 s.
