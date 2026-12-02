@@ -1,7 +1,7 @@
 {
  "date": "2026-12-03",
  "timezone": "Asia/Kolkata",
- "rule": "Publisher posts items whose status is 'planned' at their slot (09:03, 19:03, 21:03 IST). 'hold' = do not post.",
+ "rule": "Publisher runs at HH:03 IST for 09, 12, 13, 15, 17, 19, 21 and posts items whose 'slot' hour equals the current hour and status is 'planned'. 'hold' = do not post.",
  "page_lock": {
   "instagram_user_id": "30356690913932651",
   "facebook_page_id": "1537359822783407"
@@ -21,6 +21,103 @@
    ],
    "caption": "At 87, he has read more than 2,000 books in five years 📚\n\nMeet Atmaram Baliram Bhoyar of Surkandi village in Washim, Maharashtra. He is a regular reader at the village's Shambhuraje Public Library, which Gajanan Dhamane started about 20 years ago.\n\n\"Books have enriched my life, and they have even made it longer,\" he says. He has been felicitated at a district library convention, and teachers of the Zilla Parishad school in Surkandi have honoured him too. 💛\n\nWho is the biggest reader in your family? Tag them below 👇\n\nSource & photo: The Hitavada (2 Dec 2026)\n\n#TheImpactStory #MaharashtraChangemaker #Washim #Maharashtra #Reading #Libraries #GoodNews",
    "canva_edit_url": "https://www.canva.com/d/STS2eUBmjeB-AjM",
+   "ai_generated": false,
+   "status": "planned"
+  },
+  {
+   "id": "d2_p4_konkan",
+   "from": "2026-12-02",
+   "slot": "12:00",
+   "publish_at": "12:03",
+   "type": "carousel",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_1.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_2.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_3.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_4.png",
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_5.png"
+   ],
+   "caption": "Seven years ago this week, a quiet Konkan village opened its doors to travellers 🌿\n\nIn Jambhrun, Ratnagiri (Maharashtra), documentary filmmaker Vilas Arvind Kane started Jambhrun Trails on 1 December 2019, with no staff from outside the village. Village families host the guests, local women cook and look after the cottages, and neighbours supply cashews, curd and shrikhand.\n\nAbout 1,700 travellers have since come to see the 400-year-old water channels and rock carvings believed to be 20,000 years old. 💛\n\nWhat's one treasure in your village or hometown you wish more people knew about? Tell us below, or tag a friend who loves slow travel 👇\n\nSource: The Better India (Nov 2026)\nRepresentative photos, not of the people named.\n\n#TheImpactStory #Konkan #Ratnagiri #Maharashtra #RuralTourism #Changemakers #GoodNews",
+   "canva_edit_url": "https://www.canva.com/design/DAHciHiaQi4/edit",
+   "ai_generated": false,
+   "status": "planned"
+  },
+  {
+   "id": "d2_p4_story",
+   "from": "2026-12-02",
+   "slot": "12:00",
+   "publish_at": "12:05",
+   "type": "story",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p4_story.png"
+   ],
+   "caption": "",
+   "canva_edit_url": null,
+   "ai_generated": false,
+   "status": "planned",
+   "note": "post right after the Konkan carousel"
+  },
+  {
+   "id": "d2_reel_hornbill",
+   "from": "2026-12-02",
+   "slot": "13:00",
+   "publish_at": "13:03",
+   "type": "reel",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/reel.mp4"
+   ],
+   "cover_offset_ms": 1000,
+   "share_to_feed": true,
+   "caption": "Nagaland's Festival of Festivals is on! 🥁🇮🇳\n\nThe 27th Hornbill Festival runs from 1 to 10 December at the Naga Heritage Village in Kisama, about 12 km from Kohima. It opens on Nagaland's Statehood Day, 1 December, and has been held every December since 2000.\n\nHave you been? Tell us below, or tag a friend who must go 👇\n\nSources: The Sentinel (15 Oct 2026), Time Out India (16 Sep 2026)\nRepresentative photos and footage, not of this year's festival.\n\n#TheImpactStory #HornbillFestival #Nagaland #Kohima #NortheastIndia #IncredibleIndia #GoodNews",
+   "canva_edit_url": null,
+   "ai_generated": false,
+   "status": "planned"
+  },
+  {
+   "id": "d2_p1_lucknow",
+   "from": "2026-12-02",
+   "slot": "15:00",
+   "publish_at": "15:03",
+   "type": "image",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p1.png"
+   ],
+   "caption": "750 children. One winter. A ₹500 sweater each 🧶\n\nIn Lucknow, Harshit Singh and Vishal Kannojiya founded Innovation for Change in 2013 to teach children at their Innovative Pathshala centres.\n\nThis December, 750 of their students, from Class 1 to 12, need a warm sweater. More than ₹1.5 lakh has already come in, enough for about 300 sweaters. 💛\n\nWho kept you warm when you were little? Tell us below 👇\n\nSource: The Better India (1 Dec 2026)\nRepresentative photo, not of the people named.\n\n#TheImpactStory #Lucknow #UttarPradesh #Education #WinterDrive #Changemakers #GoodNews",
+   "canva_edit_url": "https://www.canva.com/d/-9f-ecYu8N3-KHO",
+   "ai_generated": false,
+   "status": "planned"
+  },
+  {
+   "id": "d2_p3_upi",
+   "from": "2026-12-02",
+   "slot": "17:00",
+   "publish_at": "17:03",
+   "type": "image",
+   "networks": [
+    "instagram",
+    "facebook"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-02/p3.png"
+   ],
+   "caption": "India just set a new daily record for UPI payments 📲\n\nIn November, UPI handled an average of 82.4 crore (824 million) payments every day, a new daily high.\n\n✅ 2,472 crore (24.72 billion) payments in the month, up 21% on November 2025\n✅ ₹31.13 lakh crore paid in total, up 18%\n✅ More than ₹1 lakh crore paid every single day\n\nNovember has one day fewer than October, so the monthly total sits just below October's festive peak. Per day, November beat it. One scan, one tap, a whole country paying. 🇮🇳\n\nSave this 🔖 and share it with someone who still carries a fat wallet!\n\nSources: NPCI data (1 Dec 2026), via Business Today and Punekar News\nRepresentative photo.\n\n#TheImpactStory #UPI #DigitalIndia #ByTheNumbers #Fintech #India #GoodNews",
+   "canva_edit_url": "https://www.canva.com/design/DAHciIHfGFI/edit",
    "ai_generated": false,
    "status": "planned"
   },
@@ -61,5 +158,6 @@
    "ai_generated": false,
    "status": "planned"
   }
- ]
+ ],
+ "note": "Owner (2 Dec, chat): today's 2 Dec kit was not posted; plan all of it together with 3 Dec's items. d2_* items use files in posts/2026-12-02/."
 }
