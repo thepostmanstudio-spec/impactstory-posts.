@@ -2,7 +2,7 @@
 
 > **For the daily scheduled run — read first. Where the task prompt and this README disagree, this README wins (it holds the owner's newest rules, 30 Nov 2026).**
 > 0. **NO METRICOOL — WEEKLY BATCHES, ₹0 (owner, 2 Dec 2026).** Never call any Metricool tool and never schedule anything yourself. The owner schedules by hand in Meta Business Suite (Instagram + Facebook posts, Reels, Stories) and YouTube Studio (Shorts). The pipeline runs **twice a week**: Sunday builds **Batch A = Mon–Thu**, Wednesday builds **Batch B = Fri–Sun** (see "Weekly batches" below). Ignore every Metricool step anywhere else in this README.
-> 1. **Reels:** ONE Reel a day for 19:30 on its own fresh topic (see "Reel" below), built with the VO-first pattern. Do NOT turn carousels into Reels. If `posts/<date>/reel_plan.md` says STATUS: DONE, the Reel is done.
+> 1. **Reels:** ONE Reel a day for 19:00 on its own fresh topic (see "Reel" below), built with the VO-first pattern. Do NOT turn carousels into Reels. If `posts/<date>/reel_plan.md` says STATUS: DONE, the Reel is done.
 > 2. **Media:** download every Canva PNG into `posts/<date>/` (Canva links expire). File names: `p1.png`, `p2_1..5.png`, `p3.png`, `p4_1..5.png`, `p4_story.png`, `reel.mp4`.
 > 3. **Freshness:** news from the last 48 h (72 h max), not "last 7 days".
 > 4. **Speed:** research with 4 parallel sub-agents (one per slot) plus 1 photo sub-agent.
@@ -41,11 +41,12 @@ Connections (Composio): Instagram account **@theimpactstory** (ig user id 303566
 Daily flow:
 1. **Builder (every day ~17:10 IST)** builds TOMORROW's kit in `posts/<tomorrow>/` (same slots: 09:00 feed post, 19:00 Reel, 21:00 Story), writes `POST_GUIDE.md` + `publish.json` (one entry per item: slot time, type, network list, file raw URLs, caption, Canva edit link, status "planned"), pushes, and sends the owner a notification: "Tomorrow's posts — review by 08:30, reply in chat to change anything" + guide link + Canva edit links.
 2. **Publisher (every hour at HH:03 IST, 09:03–21:03; changed 3 Dec 2026 after the 12:00/13:00 items were missed)** opens today's `publish.json`, takes every item whose slot time is now or earlier today and whose status is "planned" (never "hold" or "published"), and publishes them: Instagram via INSTAGRAM_POST_IG_USER_MEDIA (+ carousel container for multi-image) then INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH; Facebook Page via the Facebook photo/video post tools on page id 1537359822783407. Stories: Instagram story publish if the tool supports it, else skip and say so. Media = raw.githubusercontent.com URLs from the repo (direct, no query strings). Then sets status "published" with the permalinks, commits, pushes, and sends a short notification.
-3. A slot whose files are missing is skipped and reported — never publish anything not in `publish.json`.
+3. **Consistency rule (owner, 3 Dec 2026): every slot time in a kit is ON THE HOUR (09:00, 19:00, 20:00, 21:00 …), never :30 or :45**, because the publisher runs at HH:03 — so each item goes live within 3 minutes of its listed time, every day.
+4. A slot whose files are missing is skipped and reported — never publish anything not in `publish.json`.
 
 ## Weekly batches (from 6 Dec 2026) — supersedes the daily mix and daily kit
 Run days: **Sunday 05:40 IST → Batch A (Mon–Thu, 4 days)**; **Wednesday 05:40 IST → Batch B (Fri–Sun, 3 days)**. Folder: `weeks/<Monday YYYY-MM-DD>-A/` or `-B/`, one subfolder per day `d1-mon/`, `d2-tue/`… holding that day's files.
-Per day, always 4 slots (IST): **09:00 feed post (IG+FB)** · **19:30 Reel (IG+FB)** · **20:00 YouTube Short (same reel.mp4)** · **21:00 Story (IG, image)**.
+Per day, always 4 slots (IST): **09:00 feed post (IG+FB)** · **19:00 Reel (IG+FB)** · **20:00 YouTube Short (same reel.mp4)** · **21:00 Story (IG, image)**.
 Feed formats by weekday: Mon hero (freshest unsung hero) · Tue carousel (company doing good) · Wed data explainer · Thu carousel (changemaker, Maharashtra first) · Fri hero (freshest) · Sat carousel (changemaker or company) · Sun carousel "Good news this week" roundup.
 Freshness in a batch: the first day of each batch (Mon / Fri) gets the most time-sensitive story; later days get stories that stay true all week (awards, changemakers, data). Nothing older than 7 days at its posting date.
 Reels: one per day, own topic, README "Reel" pattern; ElevenLabs VO **two takes** (`generations_count: 2`), transcribe both and keep the one whose words match the script exactly (owner upgraded to ElevenLabs Starter, 40,000 credits/month, 2 Dec 2026; ~30 Reels × 2 takes fits). Each Reel also needs a YouTube Shorts title (≤100 chars, ends "#Shorts") and description (2–3 lines + source + "Representative footage." when stock is used).
@@ -99,7 +100,7 @@ Start from the previous day's design (`copy-design` / same structure) or a blank
 - `export-design` PNG width 1080, then **download every PNG with curl into `posts/<date>/` (p1.png, p2_1..5.png, p3.png, p4_1..5.png, p4_story.png), commit + push, check the raw URL returns 200, and schedule Metricool with the raw.githubusercontent.com URLs** (Canva export links expire within hours, sometimes before the first post time).
 - Metricool `instagramData.isAiGenerated: false`. No "AI image" label. Caption line: "Representative photo(s), not of the people named." (or "Representative photos." when no person is named).
 - Reel: **Never turn a carousel or static post into a Reel/slideshow (owner, 26 Nov 2026).** Plan approved 27 Nov 2026:
-  - **1 Reel per day, 19:30 IST**, on its OWN topic (not a feed-post topic): the freshest, most trending India-positive story of the last 48 h.
+  - **1 Reel per day, 19:00 IST**, on its OWN topic (not a feed-post topic): the freshest, most trending India-positive story of the last 48 h.
   - **Format by content:** A = "BREAKING" news Reel (20–30 s) built from real stock video of India that matches the story (Pexels/Pixabay; check every clip at full size: no foreign-looking places, no readable brand/shop signs in other languages, no AI-looking clips). B = real-people/event Reel from the actual clips: write a clip list with direct links in `posts/<date>/reel_clips.md`, tell the owner in the daily report, and build it once he drops the files in `media/<date>/` (he handles rights). If his clips are not there by 15:00 IST, switch to format A.
   - **Language: English. Voiceover: YES (owner approved the 27 Nov pattern).** ElevenLabs connector, voice **Ruhaan** (`siw1N9V8LmYeEWKyWBxv`, Indian English narrator), model `eleven_v4`, 2 takes. Script text uses punctuation only for pauses (no "[0.2s]" marks); numbers spelled out ("one thousand, five hundred and eighty-three", "five lakh rupees"). Download the take, transcribe it with Descript (push mp3 to the repo, use the raw URL) and pick the take whose words match the script exactly.
   - **Order of work (always):** script → VO → VO timings (Descript + ffmpeg silencedetect) → pick footage per line → cut shots on the VO pauses → supers/titles timed to the words → music under the VO (sidechain-ducked) → check frames every 0.5 s → schedule.
@@ -141,7 +142,7 @@ Call `adobe_mandatory_init` once before any Adobe tool.
 - Mention an Instagram handle only if confirmed from the person's/company's official page; otherwise plain names.
 - Rewrite in your own words. Never copy sentences, layouts or photos from other pages. Photos: free-licence Unsplash/Pexels only, always labelled representative in the caption.
 
-## Daily mix (4 feed posts + 1 Reel at 19:30 on its own topic + 1 Story)
+## Daily mix — OLD Metricool-era mix, superseded by "Auto-publishing" / "Weekly batches" slots (kept for reference)
 | Time (IST) | What | Format |
 |---|---|---|
 | 08:30 | Unsung hero or good-news card | `hero` |
