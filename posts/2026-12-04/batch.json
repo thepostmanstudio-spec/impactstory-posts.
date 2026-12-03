@@ -1,0 +1,124 @@
+{
+ "date": "2026-12-04",
+ "weekday": "Friday",
+ "series": "Monday Hero-style unsung hero (Deep Teal #005B50 / Warm Gold #E8B04B)",
+ "posting": "auto-publish at 09:03 / 19:03 / 21:03 IST unless the owner objects (see publish.json)",
+ "status": "kit ready",
+ "posts": [
+  {
+   "id": "p1",
+   "time": "09:00",
+   "format": "hero",
+   "pillar": "unsung heroes (Maharashtra)",
+   "tag": "Unsung Heroes",
+   "icon": "leaf",
+   "headline": "719 retired soldiers planted one tree each. *Today: 43,720 trees*",
+   "body": "About 10 years ago, 719 retired Armymen from Agran Dhulgaon in Sangli, Maharashtra, each planted one tree. The whole village joined in. Today its 3,517 residents share their home with 43,720 trees, and their wells stayed full through this year's drought.",
+   "person": "719 retired Armymen of Agran Dhulgaon (group)",
+   "place": "Agran Dhulgaon, Kavathe Mahankal taluka, Sangli district, Maharashtra",
+   "programme": "village tree plantation + Agrani river rejuvenation (Agrani Pani Foundation)",
+   "facts": [
+    "719 retired Armymen, about 10 years ago, one tree each; returned every year",
+    "3,517 residents; 43,720 trees; 143 species",
+    "sand mining banned along 2.5 km of the Agrani; river flows steadily",
+    "Kavathe Mahankal taluka: 259 mm rain (69% of normal), declared drought-hit",
+    "village does not need water tankers; wells full"
+   ],
+   "source": "The Times of India (TOI Nashik/Kolhapur), 1 Dec 2026. SINGLE SOURCE: no second independent outlet found (Marathi press checked); flagged to the owner. Sarpanch (elected official) not featured.",
+   "source_urls": [
+    "https://timesofindia.indiatimes.com/city/nashik/maharashtra-villages-plant-43720-trees-revive-abandoned-wells-and-build-percolation-tanks-through-voluntary-labour-to-conserve-rainwater-agran-dhulgaon-sawargaon-ghule-and-nimon-remain-free-of-water-tankers-despite-drought-and-poor-monsoon-rainfall/articleshow/136322297.cms"
+   ],
+   "caption": "One tree each. That's how 719 retired soldiers began 🌳\n\nAbout 10 years ago, 719 retired Armymen from Agran Dhulgaon in Sangli district, Maharashtra, each planted one tree, and came back to plant every year. Soon the whole village joined in.\n\nToday its 3,517 residents share their home with 43,720 trees of 143 species. They banned sand mining along the Agrani river, which now flows steadily through the village. This year, with Kavathe Mahankal taluka declared drought-hit, Agran Dhulgaon still has not needed water tankers. 💚\n\nWhat's one small green habit your village or colony could start this year? Tell us below 👇\n\nSource: The Times of India (1 Dec 2026)\nRepresentative photo, not of the village.\n\n#TheImpactStory #UnsungHeroes #AgranDhulgaon #Sangli #Maharashtra #TreePlantation #WaterConservation #GoodNews",
+   "canva_id": "DAHcrMrRxDc",
+   "canva_edit_url": "https://www.canva.com/d/HcKC_aKUc6kLQAd",
+   "files": [
+    "p1.png"
+   ],
+   "media": [
+    "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-04/p1.png"
+   ],
+   "photos": [
+    {
+     "page": 1,
+     "source": "Pexels 36151356 (hands planting a sapling)",
+     "url": "https://www.pexels.com/photo/close-up-of-hands-planting-a-seedling-36151356/",
+     "canva_asset_id": "MAHcrG13wEs",
+     "note": "representative; smooth teal fade baked into the photo; TOI's own photo not reachable from the sandbox (static.toiimg.com blocked)"
+    }
+   ]
+  }
+ ],
+ "reel_today": {
+  "time": "19:00",
+  "file": "reel.mp4",
+  "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-04/reel.mp4",
+  "cover": "reel_cover.png (= frame at 1.0 s)",
+  "duration_s": 30.0,
+  "engine": "engine/reel1204.py",
+  "topic": "India enters UNDP's High Human Development category for the first time (HDR 2026, released 1 Dec 2026): rank 127 of 193, HDI 0.700",
+  "hook": "RANK 127. A FIRST FOR INDIA.",
+  "facts": [
+   "First time in the High Human Development category (ThePrint, Deccan Herald/PTI, The Better India)",
+   "127th of 193 countries; HDI 0.700",
+   "Life expectancy 72.5 years (69.3 in 2015)",
+   "Expected years of schooling 13; mean years of schooling 7.3",
+   "Report released 1 Dec 2026"
+  ],
+  "source_urls": [
+   "https://theprint.in/india/india-enters-high-human-development-club-for-first-time-ranks-127th-in-undps-2026-report/3115437/",
+   "https://www.deccanherald.com/india/india-enters-high-human-development-category-of-undp-for-first-time-4238177",
+   "https://thebetterindia.com/governance/india-human-development-index-ranking-high-category-undp-2026-12862209"
+  ],
+  "voiceover": {
+   "voice": "Ruhaan - Soft (as3rPQuJO7zbm6EL5msD), eleven_v4, 2 takes",
+   "why": "README pool: Ruhaan - Soft for India in Numbers / calm explainer stories",
+   "picked": "take 2 (SEzshmSd86QC4lyZJZYX, 27.4 s): words match script exactly (ElevenLabs word timings); slightly cleaner pauses than take 1",
+   "files": [
+    "media/2026-12-04/vo1_ruhaan_soft.mp3",
+    "media/2026-12-04/vo2_ruhaan_soft.mp3"
+   ],
+   "route": "ElevenLabs files fetched in the Composio sandbox and committed to the repo via the GitHub connector (sandbox cannot reach elevenlabsusercontent.com)",
+   "script": "For the first time ever, India has entered the United Nations' High Human Development category. The new report, released on December first, ranks India one hundred and twenty-seventh, out of one hundred and ninety-three countries. Life expectancy has reached seventy-two and a half years. And a child starting school today can expect thirteen years of education. Longer lives. More learning. A brighter India."
+  },
+  "music": "engine/hope_bed.py — new 'hopeful' G-major 84 bpm piano arpeggios + pad + soft shaker, written note by note (not AI); first use 4 Dec 2026; sidechain-ducked under the VO",
+  "map": "none (national story, no state or city named)",
+  "footage": [
+   "Pexels video 12122576 (tricolour close-up)",
+   "Pexels video 15455650 (drone over a village, Goa)",
+   "Pexels video 20602695 (Mumbai skyline at dusk, portrait)",
+   "Pexels photo 14707128 (smiling elderly man in a turban, push-in)",
+   "Pexels video 12851353 (schoolchildren in uniform)",
+   "Pexels video 8499740 (girl studying in a library)"
+  ],
+  "dropped_in_qc": [
+   "Pexels 5488126 village drone: pagoda-style temple looks foreign",
+   "Pexels 6130024 / 8970842 / 5642769 / 7279102: people and settings not Indian",
+   "Pexels 14292922: CGI flag",
+   "Pexels 30573590: brand logo on shirt"
+  ],
+  "caption": "Rank 127. A first for India 🇮🇳\n\nFor the first time, India has entered the UN's High Human Development category. UNDP's Human Development Report 2026, released on 1 December, ranks India 127th of 193 countries.\n\n📈 Life expectancy: 72.5 years (69.3 in 2015)\n🎒 Years of school a child can expect: 13\n📚 Average years of schooling for adults: 7.3\n\nLonger lives, more learning. Share this with someone who'd smile at it 💛\n\nSources: UNDP Human Development Report 2026, via ThePrint (2 Dec 2026), PTI in Deccan Herald (1 Dec 2026) and The Better India (3 Dec 2026)\nRepresentative footage.\n\n#TheImpactStory #IndiaInNumbers #HumanDevelopment #UNDP #India #GoodNews #ProudIndian"
+ },
+ "story": {
+  "time": "21:00",
+  "file": "story.png",
+  "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-04/story.png",
+  "what": "Reel cover on teal with NEW REEL pill"
+ },
+ "qc": {
+  "reel": [
+   "Frames checked every 0.5 s (60 frames)",
+   "Counter boxes moved so they never cover a face; elderly-man photo reframed",
+   "Name card text fits the frame",
+   "Audio -15.3 LUFS integrated, peak -4.3 dBFS, 48 kHz AAC; music ducked under VO",
+   "1080x1920, 30 fps, H.264, 30.0 s; nothing important in top 250 px / bottom 400 px"
+  ],
+  "p1": [
+   "Photo fade baked (no strips); teal panel starts where the fade ends (no hard edge)",
+   "Poppins on every text box; tag pill visible; white logo on teal",
+   "Every number re-matched against the TOI text (scraped 3 Dec)"
+  ],
+  "story": [
+   "Built from the final Reel cover, 1080x1920"
+  ]
+ }
+}
