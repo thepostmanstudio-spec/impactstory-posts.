@@ -222,7 +222,16 @@
    "caption": "",
    "canva_edit_url": null,
    "ai_generated": false,
-   "status": "planned"
+   "status": "published",
+   "published_at": "2026-12-03T21:06:30+05:30",
+   "permalinks": {
+    "instagram": "story (no permalink)",
+    "facebook": "story (no permalink)"
+   },
+   "post_ids": {
+    "instagram": "18138075355779071",
+    "facebook": "1611844974322148"
+   }
   }
  ],
  "note": "Owner (2 Dec, chat): today's 2 Dec kit was not posted; plan all of it together with 3 Dec's items. d2_* items use files in posts/2026-12-02/."
