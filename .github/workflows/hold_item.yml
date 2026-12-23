@@ -1,0 +1,81 @@
+name: Hold or Resume Post
+
+on:
+  workflow_dispatch:
+    inputs:
+      item:
+        description: "Which slot to hold or resume?"
+        type: choice
+        required: true
+        default: "p1"
+        options:
+          - p1
+          - reel
+          - story
+          - all
+      status:
+        description: "Set status to"
+        type: choice
+        required: true
+        default: "hold"
+        options:
+          - hold
+          - planned
+      date:
+        description: "Target date YYYY-MM-DD (blank = tomorrow IST after 17:00, else today IST)"
+        required: false
+        default: ""
+      reason:
+        description: "Optional note (e.g. 'swapping photo')"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: impactstory-repo-write
+  cancel-in-progress: false
+
+jobs:
+  toggle-hold:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Update publish.json status
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          ARGS="--item ${{ inputs.item }} --status ${{ inputs.status }}"
+          if [ -n "${{ inputs.date }}" ]; then
+            ARGS="$ARGS --date ${{ inputs.date }}"
+          fi
+          if [ -n "${{ inputs.reason }}" ]; then
+            ARGS="$ARGS --reason \"${{ inputs.reason }}\""
+          fi
+          eval python3 -m automation.hold $ARGS
+
+      - name: Commit and push change
+        run: |
+          git config user.name "The Impact Story Bot"
+          git config user.email "bot@theimpactstory.local"
+          git add posts/
+          if git diff --cached --quiet; then
+            echo "Nothing changed."
+            exit 0
+          fi
+          git commit -m "Set ${{ inputs.item }} to ${{ inputs.status }}"
+          git pull --rebase origin main
+          git push origin main

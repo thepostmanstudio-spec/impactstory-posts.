@@ -1,0 +1,366 @@
+"""Hourly auto-publisher for @theimpactstory (Instagram + Facebook Page via Meta Graph API).
+
+Strictly enforces README.md rules:
+- PAGE LOCK: only publishes to IG user 30356690913932651 (@theimpactstory) and FB Page 1537359822783407.
+- Verifies target IG username and FB Page ID via Graph API before posting.
+- Runs at HH:03 IST (09:03..21:03 IST), publishing items with status == 'planned' and slot <= now (IST).
+- Never posts items with status 'hold' or 'published', and skips any item whose media URLs do not return 200.
+- Partial-failure safe: tracks published networks individually so retries never double-post.
+
+Usage:
+    python3 -m automation.publish                    # today IST
+    python3 -m automation.publish --dry-run          # validate plan & media URLs without posting
+    python3 -m automation.publish --date 2026-12-24
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+import requests
+
+from automation.config import (
+    IST,
+    LOCKED_FB_PAGE_ID,
+    LOCKED_IG_USER_ID,
+    LOCKED_IG_USERNAME,
+    POSTS_DIR,
+)
+from automation.notify import send_notification
+
+GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "v22.0")
+GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
+
+
+class MetaGraphError(RuntimeError):
+    pass
+
+
+class MetaPublisher:
+    def __init__(self, access_token: str, page_access_token: str | None = None):
+        if not access_token:
+            raise MetaGraphError("Missing META_ACCESS_TOKEN environment variable.")
+        self.ig_token = access_token
+        self.fb_token = page_access_token or access_token
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": "TheImpactStoryPublisher/1.0"})
+
+    def _request(self, method: str, endpoint: str, token: str, params: dict[str, Any] | None = None, data: dict[str, Any] | None = None) -> dict[str, Any]:
+        url = f"{GRAPH_BASE}/{endpoint.lstrip('/')}"
+        req_params = dict(params or {})
+        req_data = dict(data or {})
+        if method.upper() == "GET":
+            req_params["access_token"] = token
+        else:
+            req_data["access_token"] = token
+        resp = self.session.request(method, url, params=req_params, data=req_data, timeout=60)
+        try:
+            payload = resp.json()
+        except Exception as exc:
+            raise MetaGraphError(f"Non-JSON response from Graph API ({resp.status_code}): {resp.text[:300]}") from exc
+        if not resp.ok or "error" in payload:
+            err = payload.get("error", {})
+            raise MetaGraphError(
+                f"Graph API error on {method} /{endpoint} ({resp.status_code}): "
+                f"{err.get('message') or payload}"
+            )
+        return payload
+
+    def verify_page_lock(self) -> None:
+        """Hard safety check: confirm token resolves to @theimpactstory and The Impact Story Page."""
+        ig_info = self._request("GET", LOCKED_IG_USER_ID, self.ig_token, params={"fields": "id,username"})
+        if str(ig_info.get("id")) != LOCKED_IG_USER_ID:
+            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG id {LOCKED_IG_USER_ID}, got {ig_info}")
+        username = str(ig_info.get("username", "")).lower()
+        if username and username != LOCKED_IG_USERNAME:
+            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG @{LOCKED_IG_USERNAME}, got @{username}")
+
+        fb_info = self._request("GET", LOCKED_FB_PAGE_ID, self.fb_token, params={"fields": "id,name"})
+        if str(fb_info.get("id")) != LOCKED_FB_PAGE_ID:
+            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected FB Page {LOCKED_FB_PAGE_ID}, got {fb_info}")
+
+    def _wait_ig_container(self, creation_id: str, timeout_s: int = 180) -> None:
+        deadline = time.time() + timeout_s
+        while time.time() < deadline:
+            st = self._request("GET", creation_id, self.ig_token, params={"fields": "status_code,status"})
+            code = str(st.get("status_code", "")).upper()
+            if code in ("FINISHED", "PUBLISHED"):
+                return
+            if code in ("ERROR", "EXPIRED"):
+                raise MetaGraphError(f"IG container {creation_id} failed: {st}")
+            time.sleep(5)
+        raise MetaGraphError(f"Timed out waiting for IG container {creation_id} to finish processing.")
+
+    def _fetch_ig_permalink(self, media_id: str, fallback: str = "") -> str:
+        try:
+            info = self._request("GET", media_id, self.ig_token, params={"fields": "permalink"})
+            return str(info.get("permalink") or fallback)
+        except Exception:
+            return fallback
+
+    def publish_instagram(self, item: dict[str, Any]) -> tuple[str, str]:
+        itype = item["type"]
+        media: list[str] = item["media"]
+        caption: str = item.get("caption", "")
+
+        if itype == "image":
+            c = self._request(
+                "POST", f"{LOCKED_IG_USER_ID}/media", self.ig_token,
+                data={"image_url": media[0], "caption": caption},
+            )
+            cid = c["id"]
+            self._wait_ig_container(cid, timeout_s=90)
+            pub = self._request("POST", f"{LOCKED_IG_USER_ID}/media_publish", self.ig_token, data={"creation_id": cid})
+            mid = pub["id"]
+            return mid, self._fetch_ig_permalink(mid)
+
+        if itype == "carousel":
+            child_ids: list[str] = []
+            for url in media:
+                c = self._request(
+                    "POST", f"{LOCKED_IG_USER_ID}/media", self.ig_token,
+                    data={"image_url": url, "is_carousel_item": "true"},
+                )
+                child_ids.append(c["id"])
+            for cid in child_ids:
+                self._wait_ig_container(cid, timeout_s=90)
+            parent = self._request(
+                "POST", f"{LOCKED_IG_USER_ID}/media", self.ig_token,
+                data={"media_type": "CAROUSEL", "children": ",".join(child_ids), "caption": caption},
+            )
+            pid = parent["id"]
+            self._wait_ig_container(pid, timeout_s=90)
+            pub = self._request("POST", f"{LOCKED_IG_USER_ID}/media_publish", self.ig_token, data={"creation_id": pid})
+            mid = pub["id"]
+            return mid, self._fetch_ig_permalink(mid)
+
+        if itype == "reel":
+            data: dict[str, Any] = {
+                "media_type": "REELS",
+                "video_url": media[0],
+                "caption": caption,
+                "share_to_feed": "true" if item.get("share_to_feed", True) else "false",
+            }
+            if item.get("cover"):
+                data["cover_url"] = item["cover"]
+            elif item.get("cover_offset_ms") is not None:
+                data["thumb_offset"] = str(int(item["cover_offset_ms"]))
+            c = self._request("POST", f"{LOCKED_IG_USER_ID}/media", self.ig_token, data=data)
+            cid = c["id"]
+            self._wait_ig_container(cid, timeout_s=240)
+            pub = self._request("POST", f"{LOCKED_IG_USER_ID}/media_publish", self.ig_token, data={"creation_id": cid})
+            mid = pub["id"]
+            return mid, self._fetch_ig_permalink(mid)
+
+        if itype == "story":
+            c = self._request(
+                "POST", f"{LOCKED_IG_USER_ID}/media", self.ig_token,
+                data={"media_type": "STORIES", "image_url": media[0]},
+            )
+            cid = c["id"]
+            self._wait_ig_container(cid, timeout_s=90)
+            pub = self._request("POST", f"{LOCKED_IG_USER_ID}/media_publish", self.ig_token, data={"creation_id": cid})
+            return pub["id"], "story (no permalink)"
+
+        raise MetaGraphError(f"Unsupported Instagram item type: {itype}")
+
+    def publish_facebook(self, item: dict[str, Any]) -> tuple[str, str]:
+        itype = item["type"]
+        media: list[str] = item["media"]
+        caption: str = item.get("caption", "")
+
+        if itype == "image":
+            res = self._request(
+                "POST", f"{LOCKED_FB_PAGE_ID}/photos", self.fb_token,
+                data={"url": media[0], "caption": caption, "published": "true"},
+            )
+            pid = str(res.get("post_id") or res.get("id"))
+            return pid, f"https://www.facebook.com/{pid}"
+
+        if itype == "carousel":
+            fbids: list[str] = []
+            for url in media:
+                up = self._request(
+                    "POST", f"{LOCKED_FB_PAGE_ID}/photos", self.fb_token,
+                    data={"url": url, "published": "false"},
+                )
+                fbids.append(str(up["id"]))
+            feed_data: dict[str, Any] = {"message": caption}
+            for i, fbid in enumerate(fbids):
+                feed_data[f"attached_media[{i}]"] = json.dumps({"media_fbid": fbid})
+            res = self._request("POST", f"{LOCKED_FB_PAGE_ID}/feed", self.fb_token, data=feed_data)
+            pid = str(res["id"])
+            return pid, f"https://www.facebook.com/{pid}"
+
+        if itype == "reel":
+            res = self._request(
+                "POST", f"{LOCKED_FB_PAGE_ID}/videos", self.fb_token,
+                data={"file_url": media[0], "description": caption, "published": "true"},
+            )
+            vid = str(res["id"])
+            return vid, f"https://www.facebook.com/{LOCKED_FB_PAGE_ID}/videos/{vid}/"
+
+        if itype == "story":
+            up = self._request(
+                "POST", f"{LOCKED_FB_PAGE_ID}/photos", self.fb_token,
+                data={"url": media[0], "published": "false"},
+            )
+            st = self._request(
+                "POST", f"{LOCKED_FB_PAGE_ID}/photo_stories", self.fb_token,
+                data={"photo_id": str(up["id"])},
+            )
+            sid = str(st.get("post_id") or st.get("id") or up["id"])
+            return sid, "story (no permalink)"
+
+        raise MetaGraphError(f"Unsupported Facebook item type: {itype}")
+
+
+def check_media_urls(urls: list[str]) -> list[str]:
+    """Verify every media URL is publicly reachable (HTTP 200). Returns list of missing URLs."""
+    missing: list[str] = []
+    for url in urls:
+        try:
+            r = requests.head(url, allow_redirects=True, timeout=15)
+            if r.status_code != 200:
+                r2 = requests.get(url, headers={"Range": "bytes=0-1024"}, timeout=20)
+                if r2.status_code not in (200, 206):
+                    missing.append(f"{url} (HTTP {r2.status_code})")
+        except Exception as exc:
+            missing.append(f"{url} ({exc})")
+    return missing
+
+
+def slot_is_due(slot_hhmm: str, now_ist: dt.datetime, target_date: dt.date) -> bool:
+    """Return True if target_date + slot_hhmm is now or earlier in IST."""
+    hour, minute = [int(x) for x in slot_hhmm.split(":", 1)]
+    slot_dt = dt.datetime(target_date.year, target_date.month, target_date.day, hour, minute, tzinfo=IST)
+    return now_ist >= slot_dt
+
+
+def run_publisher(
+    target_date: dt.date,
+    dry_run: bool = False,
+    force_item_id: str | None = None,
+    ignore_clock: bool = False,
+) -> bool:
+    pub_file = POSTS_DIR / target_date.isoformat() / "publish.json"
+    if not pub_file.exists():
+        print(f"No publish.json found for {target_date.isoformat()} ({pub_file}) — nothing to do.")
+        return False
+
+    doc = json.loads(pub_file.read_text(encoding="utf-8"))
+
+    # Strict page lock validation on publish.json itself
+    lock = doc.get("page_lock") or {}
+    if str(lock.get("instagram_user_id")) != LOCKED_IG_USER_ID or str(lock.get("facebook_page_id")) != LOCKED_FB_PAGE_ID:
+        raise MetaGraphError(
+            f"PAGE LOCK MISMATCH in {pub_file}: expected IG={LOCKED_IG_USER_ID}, FB={LOCKED_FB_PAGE_ID}, got {lock}"
+        )
+
+    now_ist = dt.datetime.now(IST)
+    due_items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        if force_item_id and item.get("id") != force_item_id:
+            continue
+        if item.get("status") != "planned":
+            continue
+        if ignore_clock or force_item_id or slot_is_due(item["slot"], now_ist, target_date):
+            due_items.append(item)
+
+    if not due_items:
+        print(f"No due 'planned' items for {target_date.isoformat()} at {now_ist.strftime('%H:%M IST')}.")
+        return False
+
+    publisher: MetaPublisher | None = None
+    if not dry_run:
+        token = os.getenv("META_ACCESS_TOKEN", "")
+        page_token = os.getenv("META_PAGE_ACCESS_TOKEN") or token
+        publisher = MetaPublisher(token, page_token)
+        publisher.verify_page_lock()
+
+    changed = False
+    summary_lines: list[str] = []
+
+    for item in due_items:
+        item_id = item["id"]
+        urls = list(item.get("media", []))
+        if item.get("cover"):
+            urls.append(item["cover"])
+
+        missing = check_media_urls(urls)
+        if missing:
+            msg = f"SKIPPED {item_id} ({item['slot']}): missing media URLs: {', '.join(missing)}"
+            print(msg)
+            summary_lines.append(msg)
+            continue
+
+        if dry_run:
+            msg = f"[DRY-RUN] Would publish {item_id} ({item['slot']} {item['type']}) to {item['networks']} using {len(urls)} reachable media URL(s)."
+            print(msg)
+            summary_lines.append(msg)
+            continue
+
+        assert publisher is not None
+        post_ids: dict[str, str] = dict(item.get("post_ids") or {})
+        permalinks: dict[str, str] = dict(item.get("permalinks") or {})
+        errors: dict[str, str] = {}
+
+        for net in item.get("networks", []):
+            if net in post_ids:
+                continue  # already published on an earlier retry
+            try:
+                if net == "instagram":
+                    pid, link = publisher.publish_instagram(item)
+                elif net == "facebook":
+                    pid, link = publisher.publish_facebook(item)
+                else:
+                    continue
+                post_ids[net] = pid
+                permalinks[net] = link
+                changed = True
+                summary_lines.append(f"Published {item_id} ({item['slot']} {item['type']}) on {net}: {link}")
+            except Exception as exc:
+                errors[net] = str(exc)
+                summary_lines.append(f"FAILED {item_id} ({item['slot']}) on {net}: {exc}")
+
+        item["post_ids"] = post_ids
+        item["permalinks"] = permalinks
+        if errors:
+            item["last_error"] = errors
+            changed = True
+        else:
+            item.pop("last_error", None)
+            item["status"] = "published"
+            item["published_at"] = dt.datetime.now(IST).isoformat(timespec="seconds")
+            changed = True
+
+    if changed and not dry_run:
+        pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    if summary_lines:
+        send_notification(
+            f"@theimpactstory publisher ({target_date.isoformat()} {now_ist.strftime('%H:%M IST')})",
+            summary_lines,
+        )
+    return changed
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Auto-publish due @theimpactstory items from publish.json")
+    parser.add_argument("--date", help="Date YYYY-MM-DD (default: today IST)")
+    parser.add_argument("--dry-run", action="store_true", help="Check schedule, page_lock, and media URLs without posting")
+    parser.add_argument("--item", help="Force-publish a single item id (e.g. p1, reel, story)")
+    parser.add_argument("--ignore-clock", action="store_true", help="Publish all 'planned' items regardless of IST clock")
+    args = parser.parse_args()
+
+    target = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(IST).date()
+    run_publisher(target, dry_run=args.dry_run, force_item_id=args.item, ignore_clock=args.ignore_clock)
+
+
+if __name__ == "__main__":
+    main()

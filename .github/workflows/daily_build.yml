@@ -1,0 +1,91 @@
+name: Daily Kit Builder (17:10 IST)
+
+on:
+  schedule:
+    # 17:10 IST = 11:40 UTC every day
+    - cron: "40 11 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Target posting date YYYY-MM-DD (blank = tomorrow IST)"
+        required: false
+        default: ""
+      skip_vo:
+        description: "Skip ElevenLabs voiceover (captions-only fallback)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: impactstory-repo-write
+  cancel-in-progress: false
+
+jobs:
+  build-kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Build daily kit (research, media, VO, post, Reel, Story)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ] || [ -z "$PEXELS_API_KEY" ]; then
+            echo "::notice::Automation awaiting secrets (GEMINI_API_KEY, PEXELS_API_KEY). See AUTOMATION_SETUP.md."
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              exit 0
+            fi
+            exit 1
+          fi
+          ARGS=""
+          if [ -n "${{ inputs.date }}" ]; then
+            ARGS="$ARGS --date ${{ inputs.date }}"
+          fi
+          if [ "${{ inputs.skip_vo }}" = "true" ]; then
+            ARGS="$ARGS --skip-vo"
+          fi
+          python3 -m automation.build_daily_kit $ARGS
+
+      - name: Commit and push generated kit
+        run: |
+          git config user.name "The Impact Story Bot"
+          git config user.email "bot@theimpactstory.local"
+          git add posts/ media/
+          if git diff --cached --quiet; then
+            echo "No new files to commit."
+            exit 0
+          fi
+          TARGET_DATE="${{ inputs.date }}"
+          if [ -z "$TARGET_DATE" ]; then
+            TARGET_DATE=$(TZ=Asia/Kolkata date -d "tomorrow" +%Y-%m-%d)
+          fi
+          git commit -m "Build daily kit for ${TARGET_DATE} (auto)"
+          git pull --rebase origin main
+          git push origin main

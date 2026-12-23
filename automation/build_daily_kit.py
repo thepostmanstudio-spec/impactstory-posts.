@@ -1,0 +1,505 @@
+"""Daily kit builder for @theimpactstory (runs at ~17:10 IST to prepare tomorrow's posts).
+
+Produces for posts/<YYYY-MM-DD>/:
+- p1.png          (09:00 Feed Post, 1080x1440 portrait, series-coloured)
+- reel.mp4        (19:00 VO-first Reel, 1080x1920 @ 30fps, -15 LUFS)
+- reel_cover.png  (19:00 Reel cover extracted at 1.0 s)
+- story.png       (21:00 Story framing the Reel cover, 1080x1920)
+- batch.json      (Full editorial + media + QC metadata for deduplication & audit)
+- publish.json    (Auto-publisher manifest with page_lock and hourly slots)
+- POST_GUIDE.md   (Owner review sheet with raw links & captions)
+
+Usage:
+    python3 -m automation.build_daily_kit                      # builds tomorrow (IST)
+    python3 -m automation.build_daily_kit --date 2026-12-24
+    python3 -m automation.build_daily_kit --date 2026-12-24 --plan-json /path/to/plan.json
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+
+from automation.config import (
+    IST,
+    LOCKED_FB_PAGE_ID,
+    LOCKED_IG_USER_ID,
+    MEDIA_DIR,
+    POSTS_DIR,
+    blob_github_url,
+    get_series_for_date,
+    load_recent_history,
+    raw_github_url,
+)
+from automation.media_fetcher import (
+    DownloadedMedia,
+    PexelsClient,
+    VoiceoverResult,
+    generate_voiceover,
+    try_download_primary_photo,
+)
+from automation.music_beds import pick_music_bed
+from automation.notify import send_notification
+from automation.post_renderer import render_photo_post, render_story_card
+from automation.reel_renderer import CounterSpec, PhraseSpec, ReelSpec, ShotSpec, probe_video_qc, render_reel
+from automation.research import DailyKitPlan, research_daily_kit
+
+
+def _align_phrases_and_shots(
+    plan: DailyKitPlan,
+    vo: VoiceoverResult,
+    clips: list[DownloadedMedia],
+    vo_offset: float = 0.3,
+) -> tuple[float, float, list[ShotSpec], list[PhraseSpec], list[CounterSpec], tuple[float, float]]:
+    """Compute crisp timings for shots, captions, counters, and name card aligned to VO."""
+    speech_dur = max(18.0, min(27.2, vo.duration_s))
+    end_card_start = round(vo_offset + speech_dur + 0.45, 2)
+    total_dur = round(min(30.0, max(22.0, end_card_start + 2.2)), 2)
+    end_card_start = round(total_dur - 2.2, 2)
+
+    # Phrase timings: distribute proportionally by word count across [vo_offset, end_card_start - 0.15]
+    raw_phrases = plan.reel.caption_phrases
+    phrase_specs: list[PhraseSpec] = []
+    if raw_phrases:
+        counts = [max(1, len(p.text.split())) for p in raw_phrases]
+        total_w = sum(counts)
+        usable_span = max(8.0, (end_card_start - 0.2) - vo_offset)
+        cur_t = vo_offset
+        for ph, wc in zip(raw_phrases, counts):
+            seg = usable_span * (wc / total_w)
+            phrase_specs.append(
+                PhraseSpec(
+                    text=ph.text.strip(),
+                    start=round(cur_t, 2),
+                    end=round(min(end_card_start - 0.1, cur_t + seg - 0.08), 2),
+                    highlight_words=list(ph.highlight_words),
+                )
+            )
+            cur_t += seg
+
+    # Shot timeline: cut every ~2.2-3.8 seconds across total_dur
+    shot_specs: list[ShotSpec] = []
+    num_shots = max(len(clips), 6)
+    shot_len = total_dur / num_shots
+    for i in range(num_shots):
+        media = clips[i % len(clips)]
+        st = round(i * shot_len, 2)
+        en = round(total_dur if i == num_shots - 1 else (i + 1) * shot_len, 2)
+        pan = 0.025 if (i % 2 == 0) else -0.025
+        shot_specs.append(
+            ShotSpec(
+                path=str(media.path),
+                is_photo=media.is_photo,
+                reel_start=st,
+                reel_end=en,
+                source_start=0.5 if not media.is_photo else 0.0,
+                focus_x=0.5,
+                pan_dx=pan if not media.is_photo else 0.0,
+            )
+        )
+
+    # Hook card: 0.0 .. 2.3s; Name card: 2.5 .. 5.6s; Counters spread from 6.0 .. end_card_start - 2.8s
+    name_window = (2.5, min(5.6, end_card_start - 3.5))
+    counters: list[CounterSpec] = []
+    if plan.reel.counters:
+        c_start = name_window[1] + 0.4
+        c_end_limit = max(c_start + 3.0, end_card_start - 2.6)
+        c_span = (c_end_limit - c_start) / len(plan.reel.counters)
+        for idx, c in enumerate(plan.reel.counters):
+            a = round(c_start + idx * c_span, 2)
+            b = round(min(c_end_limit, a + max(2.4, c_span - 0.25)), 2)
+            counters.append(CounterSpec(start=a, end=b, value=c.value, label=c.label))
+
+    return total_dur, end_card_start, shot_specs, phrase_specs, counters, name_window
+
+
+def _write_post_guide(
+    target_date: dt.date,
+    plan: DailyKitPlan,
+    pub_doc: dict[str, Any],
+    vo: VoiceoverResult,
+    bed_label: str,
+    qc_summary: dict[str, Any],
+    out_path: Path,
+) -> None:
+    d_str = target_date.isoformat()
+    nice_date = target_date.strftime("%a %-d %b %Y")
+    p1_url = raw_github_url(f"posts/{d_str}/p1.png")
+    reel_url = raw_github_url(f"posts/{d_str}/reel.mp4")
+    cover_url = raw_github_url(f"posts/{d_str}/reel_cover.png")
+    story_url = raw_github_url(f"posts/{d_str}/story.png")
+
+    single_note = (
+        "\n**Warning:** Single source only — reply or run the `Hold Item` workflow if you want to skip 09:00.\n"
+        if plan.feed_post.single_source_warning
+        else ""
+    )
+    eng_list = " · ".join(f"{i}. {acc}" for i, acc in enumerate(plan.engagement_accounts[:10], start=1))
+
+    md = f"""# Posting kit — {nice_date} (auto-publishes unless held)
+
+Everything goes live automatically on Instagram **@theimpactstory** and Facebook Page **The Impact Story** via GitHub Actions (`HH:03` IST). To stop any item before its slot, run the **Hold / Resume Post** workflow in GitHub Actions or set `"status": "hold"` in `posts/{d_str}/publish.json`.
+
+| Time (IST) | Type | Item |
+|---|---|---|
+| 09:00 | Post | {plan.feed_post.headline.replace('*', '')} |
+| 19:00 | Reel ({qc_summary['reel']['duration_s']} s) | {plan.reel.topic} |
+| 21:00 | Story | NEW REEL card |
+
+## 1) 09:00 · Instagram + Facebook · Post (1 image) — {plan.feed_post.tag}
+**File:** [p1.png]({p1_url})
+{single_note}
+**Caption:**
+```text
+{plan.feed_post.caption}
+```
+**Sources:** {', '.join(plan.feed_post.source_urls)}
+**Settings:** AI label **OFF** (real photo).
+
+## 2) 19:00 · Instagram + Facebook · Reel ({qc_summary['reel']['duration_s']} s)
+**File:** [reel.mp4]({reel_url}) · **Cover:** [reel_cover.png]({cover_url})
+**Voiceover:** {vo.voice_name} (`{vo.voice_id}`) — {vo.picked_note}
+**Music:** {bed_label} (non-AI, sidechain-ducked). Add music in app: **NO**.
+
+**Caption:**
+```text
+{plan.reel.caption}
+```
+**Sources:** {', '.join(plan.reel.source_urls)}
+**Settings:** AI label **OFF** (real footage). Share to feed: **ON**.
+
+## 3) 21:00 · Instagram + Facebook · Story
+**File:** [story.png]({story_url}) — Reel cover framed on series colour with `NEW REEL` pill.
+
+## Automated QC
+- **Post:** {qc_summary['p1']['width']}x{qc_summary['p1']['height']} PNG
+- **Reel:** {qc_summary['reel']['width']}x{qc_summary['reel']['height']} @ {qc_summary['reel']['fps']} fps, {qc_summary['reel']['duration_s']} s, {qc_summary['reel']['size_mb']} MB, audio={qc_summary['reel']['has_audio']}
+- **Story:** {qc_summary['story']['width']}x{qc_summary['story']['height']} PNG
+
+## Engagement list (top 3 first)
+{eng_list}
+
+**Photos/clips that would make this better:** {plan.photo_wishlist}
+"""
+    out_path.write_text(md, encoding="utf-8")
+
+
+def build_daily_kit(
+    target_date: dt.date,
+    plan_json_path: str | None = None,
+    local_photo_override: str | None = None,
+    local_reel_media_dir: str | None = None,
+    skip_voiceover: bool = False,
+    send_alerts: bool = True,
+) -> Path:
+    """Build all assets and metadata files for target_date inside posts/<YYYY-MM-DD>/."""
+    d_str = target_date.isoformat()
+    style = get_series_for_date(target_date)
+    history = load_recent_history(target_date)
+
+    # 1. Research or load plan
+    if plan_json_path:
+        plan = DailyKitPlan.model_validate_json(Path(plan_json_path).read_text(encoding="utf-8"))
+    else:
+        plan = research_daily_kit(target_date, history["topics"])
+
+    out_dir = POSTS_DIR / d_str
+    out_dir.mkdir(parents=True, exist_ok=True)
+    vo_dir = MEDIA_DIR / d_str
+
+    with tempfile.TemporaryDirectory(prefix=f"impactstory_build_{d_str}_") as td:
+        scratch = Path(td)
+        pexels = PexelsClient(excluded_ids=history["media_ids"])
+
+        # 2. Fetch real photo for 09:00 Feed Post
+        if local_photo_override:
+            post_media = DownloadedMedia(
+                path=Path(local_photo_override),
+                is_photo=True,
+                source_id="local",
+                source_label="Local photo override",
+                source_url="",
+                is_representative=True,
+            )
+        else:
+            post_media = try_download_primary_photo(
+                plan.feed_post.real_photo_url, scratch, plan.feed_post.real_photo_credit
+            )
+            if post_media is None:
+                post_media = pexels.fetch_photo(plan.feed_post.pexels_photo_queries, scratch)
+
+        photo_credit_tail = (
+            f" · {post_media.source_label}"
+            if not post_media.is_representative
+            else " · Representative photo (Pexels), not of the people named"
+        )
+        source_line = f"Source: {plan.feed_post.source_label}{photo_credit_tail}"
+        p1_path = render_photo_post(
+            photo_path=post_media.path,
+            headline=plan.feed_post.headline,
+            body=plan.feed_post.body,
+            source_line=source_line,
+            style=style,
+            out_path=out_dir / "p1.png",
+            tag=plan.feed_post.tag,
+        )
+
+        # 3. Fetch real video clips / photos for 19:00 Reel
+        if local_reel_media_dir:
+            reel_clips: list[DownloadedMedia] = []
+            for p in sorted(Path(local_reel_media_dir).iterdir()):
+                if p.suffix.lower() in (".mp4", ".mov", ".jpg", ".jpeg", ".png"):
+                    reel_clips.append(
+                        DownloadedMedia(
+                            path=p,
+                            is_photo=p.suffix.lower() in (".jpg", ".jpeg", ".png"),
+                            source_id=p.stem,
+                            source_label=p.name,
+                            source_url="",
+                            is_representative=True,
+                        )
+                    )
+            if not reel_clips:
+                raise RuntimeError(f"No media found in {local_reel_media_dir}")
+        else:
+            reel_clips = pexels.fetch_reel_clips(plan.reel.pexels_video_queries, scratch / "reel", count=6)
+
+        # 4. Generate VO (ElevenLabs eleven_v4, 2 takes) or fallback
+        if skip_voiceover:
+            vo = VoiceoverResult(
+                mp3_path=None,
+                duration_s=23.5,
+                word_timings=[],
+                voice_name=plan.reel.voice_key,
+                voice_id="",
+                takes_generated=0,
+                picked_note="Skipped VO by CLI flag (captions-only with music bed).",
+            )
+        else:
+            vo = generate_voiceover(plan.reel.vo_script, plan.reel.voice_key, vo_dir, takes=2)
+
+        # 5. Pick non-repeating music bed (7-day window) & render Reel
+        bed = pick_music_bed(plan.reel.music_mood, history["music_beds"])
+        bed_id = str(bed["id"])
+        bed_label = str(bed["label"])
+
+        total_dur, end_start, shots, phrases, counters, name_window = _align_phrases_and_shots(plan, vo, reel_clips)
+        any_rep = any(c.is_representative for c in reel_clips)
+        reel_spec = ReelSpec(
+            total_duration=total_dur,
+            end_card_start=end_start,
+            tag_pill=plan.reel.tag_pill,
+            representative_label="Representative footage" if any_rep else "",
+            hook_lines=plan.reel.hook_lines,
+            hook_end=2.3,
+            name_card_title=plan.reel.name_card_title,
+            name_card_subtitle=plan.reel.name_card_subtitle,
+            name_card_window=name_window,
+            counters=counters,
+            phrases=phrases,
+            shots=shots,
+            music_bed_id=bed_id,
+            end_credit="Footage & photo: Pexels · representative" if any_rep else f"Source: {plan.reel.source_label}",
+            vo_path=str(vo.mp3_path) if vo.mp3_path else None,
+            vo_offset=0.3,
+            cover_at=1.0,
+        )
+        reel_mp4, reel_cover = render_reel(reel_spec, style, out_dir / "reel.mp4", out_dir / "reel_cover.png")
+
+        # 6. Render 21:00 Story framing reel_cover.png
+        story_path = render_story_card(
+            preview_image_path=reel_cover,
+            style=style,
+            out_path=out_dir / "story.png",
+            pill_label="NEW REEL",
+            cta_text="Tap our profile to watch",
+        )
+
+    # 7. Automated QC verification
+    p1_im = Image.open(p1_path)
+    st_im = Image.open(story_path)
+    reel_qc = probe_video_qc(reel_mp4)
+    qc_summary = {
+        "p1": {"width": p1_im.width, "height": p1_im.height},
+        "story": {"width": st_im.width, "height": st_im.height},
+        "reel": reel_qc,
+    }
+
+    # 8. Write batch.json (preserves compatibility with 60d/30d/7d history deduplication)
+    batch_doc: dict[str, Any] = {
+        "date": d_str,
+        "weekday": target_date.strftime("%A"),
+        "series": f"{style.name} ({style.panel_hex} / {style.pill_hex})",
+        "posting": "auto-publish at 09:03 / 19:03 / 21:03 IST unless held (see publish.json)",
+        "status": "kit ready",
+        "posts": [
+            {
+                "id": "p1",
+                "time": "09:00",
+                "format": "hero",
+                "pillar": style.pillar,
+                "tag": plan.feed_post.tag,
+                "headline": plan.feed_post.headline,
+                "body": plan.feed_post.body,
+                "person": plan.feed_post.person,
+                "place": plan.feed_post.place,
+                "programme": plan.feed_post.programme,
+                "facts": plan.feed_post.facts,
+                "source": plan.feed_post.source_label,
+                "source_urls": plan.feed_post.source_urls,
+                "single_source_warning": plan.feed_post.single_source_warning,
+                "caption": plan.feed_post.caption,
+                "files": ["p1.png"],
+                "media": [raw_github_url(f"posts/{d_str}/p1.png")],
+                "photos": [
+                    {
+                        "page": 1,
+                        "source": post_media.source_label,
+                        "id": post_media.source_id,
+                        "url": post_media.source_url,
+                        "representative": post_media.is_representative,
+                    }
+                ],
+            }
+        ],
+        "reel_today": {
+            "time": "19:00",
+            "file": "reel.mp4",
+            "media": raw_github_url(f"posts/{d_str}/reel.mp4"),
+            "cover": "reel_cover.png",
+            "duration_s": reel_qc["duration_s"],
+            "engine": "automation/reel_renderer.py",
+            "topic": plan.reel.topic,
+            "hook": " ".join(plan.reel.hook_lines[:2]),
+            "facts": plan.reel.facts,
+            "source_urls": plan.reel.source_urls,
+            "voiceover": {
+                "voice": f"{vo.voice_name} ({vo.voice_id})",
+                "why": plan.reel.voice_reason,
+                "picked": vo.picked_note,
+                "file": str(vo.mp3_path.relative_to(MEDIA_DIR.parent)) if vo.mp3_path else None,
+                "script": plan.reel.vo_script,
+            },
+            "music_bed_id": bed_id,
+            "music": bed_label,
+            "footage": [c.source_label for c in reel_clips],
+            "caption": plan.reel.caption,
+        },
+        "story": {
+            "time": "21:00",
+            "file": "story.png",
+            "media": raw_github_url(f"posts/{d_str}/story.png"),
+            "what": "Reel cover framed on series colour with NEW REEL pill",
+        },
+        "qc": qc_summary,
+    }
+    (out_dir / "batch.json").write_text(json.dumps(batch_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    # 9. Write publish.json (exact schema consumed by automation/publish.py)
+    pub_doc: dict[str, Any] = {
+        "date": d_str,
+        "timezone": "Asia/Kolkata",
+        "rule": (
+            "Publisher runs at HH:03 IST and posts every item whose slot time is now or earlier today "
+            "and whose status is 'planned'. 'hold' = do not post. All slots are on the hour."
+        ),
+        "page_lock": {
+            "instagram_user_id": LOCKED_IG_USER_ID,
+            "facebook_page_id": LOCKED_FB_PAGE_ID,
+        },
+        "items": [
+            {
+                "id": "p1",
+                "slot": "09:00",
+                "publish_at": "09:03",
+                "type": "image",
+                "networks": ["instagram", "facebook"],
+                "media": [raw_github_url(f"posts/{d_str}/p1.png")],
+                "caption": plan.feed_post.caption,
+                "ai_generated": False,
+                "status": "planned",
+            },
+            {
+                "id": "reel",
+                "slot": "19:00",
+                "publish_at": "19:03",
+                "type": "reel",
+                "networks": ["instagram", "facebook"],
+                "media": [raw_github_url(f"posts/{d_str}/reel.mp4")],
+                "cover": raw_github_url(f"posts/{d_str}/reel_cover.png"),
+                "cover_offset_ms": 1000,
+                "share_to_feed": True,
+                "caption": plan.reel.caption,
+                "ai_generated": False,
+                "status": "planned",
+            },
+            {
+                "id": "story",
+                "slot": "21:00",
+                "publish_at": "21:03",
+                "type": "story",
+                "networks": ["instagram", "facebook"],
+                "media": [raw_github_url(f"posts/{d_str}/story.png")],
+                "caption": "",
+                "ai_generated": False,
+                "status": "planned",
+            },
+        ],
+    }
+    if plan.feed_post.single_source_warning:
+        pub_doc["note"] = "p1 rests on a single source; owner alerted in review guide and can hold 'p1'."
+
+    (out_dir / "publish.json").write_text(json.dumps(pub_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    # 10. Write POST_GUIDE.md
+    _write_post_guide(target_date, plan, pub_doc, vo, bed_label, qc_summary, out_dir / "POST_GUIDE.md")
+
+    # 11. Notify owner for review before 08:30 IST
+    if send_alerts:
+        guide_url = blob_github_url(f"posts/{d_str}/POST_GUIDE.md")
+        send_notification(
+            f"Tomorrow's @theimpactstory kit ready ({d_str}) — review by 08:30 IST",
+            [
+                f"09:00 Post ({plan.feed_post.tag}): {plan.feed_post.headline.replace('*', '')}",
+                f"19:00 Reel ({reel_qc['duration_s']} s, {vo.voice_name}): {plan.reel.topic}",
+                "21:00 Story: NEW REEL card",
+                f"Review guide: {guide_url}",
+                "To stop any post, run the 'Hold / Resume Post' GitHub Action or set status='hold' in publish.json.",
+            ],
+        )
+    return out_dir
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Build tomorrow's daily kit for @theimpactstory")
+    parser.add_argument("--date", help="Target posting date YYYY-MM-DD (default: tomorrow IST)")
+    parser.add_argument("--plan-json", help="Optional local DailyKitPlan JSON file (skips Gemini research)")
+    parser.add_argument("--local-photo", help="Optional local image path for p1.png (skips Pexels photo search)")
+    parser.add_argument("--local-reel-dir", help="Optional directory of local video/photo files for Reel")
+    parser.add_argument("--skip-vo", action="store_true", help="Skip ElevenLabs TTS and render captions-only Reel")
+    parser.add_argument("--no-notify", action="store_true", help="Suppress external notifications")
+    args = parser.parse_args()
+
+    if args.date:
+        target = dt.date.fromisoformat(args.date)
+    else:
+        target = dt.datetime.now(IST).date() + dt.timedelta(days=1)
+
+    out_dir = build_daily_kit(
+        target_date=target,
+        plan_json_path=args.plan_json,
+        local_photo_override=args.local_photo,
+        local_reel_media_dir=args.local_reel_dir,
+        skip_voiceover=args.skip_vo,
+        send_alerts=not args.no_notify,
+    )
+    print(f"Kit built successfully in {out_dir}")
+
+
+if __name__ == "__main__":
+    main()

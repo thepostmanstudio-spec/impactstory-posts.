@@ -1,0 +1,327 @@
+"""Real media fetcher (Pexels Photos & Videos + safe primary press photos) and ElevenLabs VO generator.
+
+Strictly enforces owner rules:
+- Real photos and footage ONLY (zero AI images)
+- 30-day deduplication on Pexels IDs
+- ElevenLabs eleven_v4 with word-level timestamps (/with-timestamps), 2 takes, automatic best-take selection
+"""
+from __future__ import annotations
+
+import base64
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import requests
+from PIL import Image
+
+from automation.config import VOICE_POOL
+
+USER_AGENT = "TheImpactStoryBot/1.0 (+https://github.com/thepostmanstudio-spec/impactstory-posts.)"
+
+
+@dataclass
+class DownloadedMedia:
+    path: Path
+    is_photo: bool
+    source_id: str
+    source_label: str
+    source_url: str
+    is_representative: bool = True
+
+
+@dataclass
+class VoiceoverResult:
+    mp3_path: Path | None
+    duration_s: float
+    word_timings: list[tuple[str, float, float]]  # (word, start_s, end_s)
+    voice_name: str
+    voice_id: str
+    takes_generated: int
+    picked_note: str
+
+
+class PexelsClient:
+    BASE = "https://api.pexels.com"
+
+    def __init__(self, api_key: str | None = None, excluded_ids: set[str] | None = None):
+        self.api_key = api_key or os.getenv("PEXELS_API_KEY", "")
+        self.excluded_ids = set(excluded_ids or set())
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": USER_AGENT})
+        if self.api_key:
+            self.session.headers["Authorization"] = self.api_key
+
+    def _ensure_key(self) -> None:
+        if not self.api_key:
+            raise RuntimeError("Missing PEXELS_API_KEY environment variable.")
+
+    def fetch_photo(self, queries: list[str], dest_dir: Path, filename: str = "post_photo.jpg") -> DownloadedMedia:
+        self._ensure_key()
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        for q in queries + ["india community smiling", "india nature sunrise"]:
+            resp = self.session.get(
+                f"{self.BASE}/v1/search",
+                params={"query": q, "per_page": 12, "orientation": "portrait"},
+                timeout=25,
+            )
+            if not resp.ok:
+                continue
+            for photo in resp.json().get("photos", []):
+                pid = str(photo.get("id", ""))
+                if not pid or pid in self.excluded_ids:
+                    continue
+                if photo.get("width", 0) < 900 or photo.get("height", 0) < 900:
+                    continue
+                img_url = photo.get("src", {}).get("large2x") or photo.get("src", {}).get("original")
+                if not img_url:
+                    continue
+                out = dest_dir / filename
+                r = self.session.get(img_url, timeout=30)
+                if r.ok and len(r.content) > 20_000:
+                    out.write_bytes(r.content)
+                    self.excluded_ids.add(pid)
+                    photographer = photo.get("photographer", "Pexels")
+                    return DownloadedMedia(
+                        path=out,
+                        is_photo=True,
+                        source_id=pid,
+                        source_label=f"Pexels {pid} ({photographer})",
+                        source_url=photo.get("url", f"https://www.pexels.com/photo/{pid}/"),
+                        is_representative=True,
+                    )
+        raise RuntimeError(f"Could not find a suitable Pexels photo for queries: {queries}")
+
+    def fetch_reel_clips(self, queries: list[str], dest_dir: Path, count: int = 6) -> list[DownloadedMedia]:
+        """Fetch real Pexels HD videos (falling back to Pexels photos with Ken Burns if needed)."""
+        self._ensure_key()
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        results: list[DownloadedMedia] = []
+        search_pool = list(queries) + [
+            "india village sunrise",
+            "indian students smiling",
+            "india city skyline",
+            "india nature green",
+        ]
+
+        for idx, q in enumerate(search_pool):
+            if len(results) >= count:
+                break
+            # Prefer portrait HD videos first, then landscape HD videos (we crop cleanly to 9:16)
+            found = self._try_fetch_video(q, dest_dir, idx, orientation="portrait") or self._try_fetch_video(
+                q, dest_dir, idx, orientation="landscape"
+            )
+            if found:
+                results.append(found)
+                continue
+            # Fallback to high-res Pexels photo for Ken Burns push-in (per README 2 Dec lesson)
+            try:
+                ph = self.fetch_photo([q], dest_dir, filename=f"ph_{idx:02d}.jpg")
+                results.append(ph)
+            except Exception:
+                continue
+
+        if not results:
+            raise RuntimeError("Failed to fetch any Pexels video clips or photos for Reel.")
+        return results
+
+    def _try_fetch_video(self, query: str, dest_dir: Path, idx: int, orientation: str) -> DownloadedMedia | None:
+        resp = self.session.get(
+            f"{self.BASE}/videos/search",
+            params={"query": query, "per_page": 10, "orientation": orientation},
+            timeout=25,
+        )
+        if not resp.ok:
+            return None
+
+        for vid in resp.json().get("videos", []):
+            vid_id = str(vid.get("id", ""))
+            if not vid_id or vid_id in self.excluded_ids:
+                continue
+            if int(vid.get("duration", 0)) < 3:
+                continue
+            files = [
+                f for f in vid.get("video_files", [])
+                if f.get("file_type") == "video/mp4" and int(f.get("width") or 0) >= 720
+            ]
+            if not files:
+                continue
+            # Prefer ~1080p HD MP4 (not 4K bloat)
+            files.sort(key=lambda f: abs(int(f.get("height") or 0) - 1080))
+            chosen = files[0]
+            url = chosen.get("link")
+            if not url:
+                continue
+            out = dest_dir / f"px_{idx:02d}_{vid_id}.mp4"
+            r = self.session.get(url, timeout=60, stream=True)
+            if not r.ok:
+                continue
+            with out.open("wb") as fh:
+                for chunk in r.iter_content(chunk_size=131072):
+                    if chunk:
+                        fh.write(chunk)
+            if out.stat().st_size > 100_000:
+                self.excluded_ids.add(vid_id)
+                return DownloadedMedia(
+                    path=out,
+                    is_photo=False,
+                    source_id=vid_id,
+                    source_label=f"Pexels video {vid_id} ({query})",
+                    source_url=vid.get("url", f"https://www.pexels.com/video/{vid_id}/"),
+                    is_representative=True,
+                )
+        return None
+
+
+def try_download_primary_photo(url: str | None, dest_dir: Path, credit: str | None = None) -> DownloadedMedia | None:
+    """Attempt to download a verified primary-source photo (e.g. PIB/NGO press photo)."""
+    if not url or not url.startswith(("http://", "https://")):
+        return None
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        r = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=20)
+        if not r.ok or len(r.content) < 25_000:
+            return None
+        ctype = r.headers.get("Content-Type", "").lower()
+        if "image/" not in ctype:
+            return None
+        out = dest_dir / "primary_source_photo.jpg"
+        out.write_bytes(r.content)
+        with Image.open(out) as im:
+            w, h = im.size
+            if w < 640 or h < 480:
+                return None
+        return DownloadedMedia(
+            path=out,
+            is_photo=True,
+            source_id="primary",
+            source_label=credit or "Primary source photo",
+            source_url=url,
+            is_representative=False,
+        )
+    except Exception:
+        return None
+
+
+def _alignment_to_words(alignment: dict[str, Any]) -> list[tuple[str, float, float]]:
+    """Convert ElevenLabs character-level alignment arrays into (word, start_s, end_s) tuples."""
+    chars = alignment.get("characters") or []
+    starts = alignment.get("character_start_times_seconds") or []
+    ends = alignment.get("character_end_times_seconds") or []
+    words: list[tuple[str, float, float]] = []
+    buf: list[str] = []
+    w_start: float | None = None
+    w_end: float = 0.0
+
+    for ch, st, en in zip(chars, starts, ends):
+        if ch.isspace():
+            if buf and w_start is not None:
+                words.append(("".join(buf), float(w_start), float(w_end)))
+                buf, w_start = [], None
+        else:
+            if w_start is None:
+                w_start = float(st)
+            buf.append(ch)
+            w_end = float(en)
+    if buf and w_start is not None:
+        words.append(("".join(buf), float(w_start), float(w_end)))
+    return words
+
+
+def generate_voiceover(
+    script: str,
+    voice_key: str,
+    dest_dir: Path,
+    takes: int = 2,
+    api_key: str | None = None,
+) -> VoiceoverResult:
+    """Generate 2 takes via ElevenLabs eleven_v4 with timestamps and return the best take.
+
+    Gracefully returns a captions-only fallback (mp3_path=None) if ELEVENLABS_API_KEY is unset or fails.
+    """
+    voice_info = VOICE_POOL.get(voice_key, VOICE_POOL["ruhaan_soft"])
+    voice_id = voice_info["voice_id"]
+    voice_name = voice_info["name"]
+    key = api_key or os.getenv("ELEVENLABS_API_KEY", "")
+
+    if not key:
+        return VoiceoverResult(
+            mp3_path=None,
+            duration_s=24.0,
+            word_timings=[],
+            voice_name=voice_name,
+            voice_id=voice_id,
+            takes_generated=0,
+            picked_note="ELEVENLABS_API_KEY not set — rendered captions-only Reel with music bed.",
+        )
+
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}/with-timestamps"
+    headers = {"xi-api-key": key, "Content-Type": "application/json"}
+    payload = {
+        "text": script,
+        "model_id": os.getenv("ELEVENLABS_MODEL_ID", "eleven_v4"),
+        "output_format": "mp3_44100_128",
+        "voice_settings": {
+            "stability": 0.52,
+            "similarity_boost": 0.78,
+            "style": 0.25,
+            "use_speaker_boost": True,
+        },
+    }
+
+    expected_words = len(re.findall(r"\w+", script))
+    candidates: list[tuple[float, Path, float, list[tuple[str, float, float]], int]] = []
+
+    for take_idx in range(1, max(1, takes) + 1):
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=90)
+            if not resp.ok:
+                # Fallback to eleven_multilingual_v2 if eleven_v4 returns 400/422 on account
+                if take_idx == 1 and payload["model_id"] == "eleven_v4" and resp.status_code in (400, 422):
+                    payload["model_id"] = "eleven_multilingual_v2"
+                    resp = requests.post(url, headers=headers, json=payload, timeout=90)
+                if not resp.ok:
+                    continue
+            body = resp.json()
+            audio_b64 = body.get("audio_base64")
+            if not audio_b64:
+                continue
+            mp3_bytes = base64.b64decode(audio_b64)
+            out_mp3 = dest_dir / f"vo{take_idx}_{voice_key}.mp3"
+            out_mp3.write_bytes(mp3_bytes)
+            alignment = body.get("alignment") or body.get("normalized_alignment") or {}
+            words = _alignment_to_words(alignment)
+            dur = words[-1][2] if words else max(18.0, expected_words / 2.6)
+            # Prefer duration cleanly in [19s, 27.5s] and word count close to expected
+            word_err = abs(len(words) - expected_words) if words else 5
+            dur_pen = 0.0 if 18.0 <= dur <= 27.5 else abs(dur - 24.0)
+            score = word_err * 2.0 + dur_pen
+            candidates.append((score, out_mp3, dur, words, take_idx))
+        except Exception:
+            continue
+
+    if not candidates:
+        return VoiceoverResult(
+            mp3_path=None,
+            duration_s=24.0,
+            word_timings=[],
+            voice_name=voice_name,
+            voice_id=voice_id,
+            takes_generated=0,
+            picked_note="ElevenLabs request failed — fell back to captions-only Reel with music bed.",
+        )
+
+    candidates.sort(key=lambda c: c[0])
+    _, best_path, best_dur, best_words, best_idx = candidates[0]
+    return VoiceoverResult(
+        mp3_path=best_path,
+        duration_s=best_dur,
+        word_timings=best_words,
+        voice_name=voice_name,
+        voice_id=voice_id,
+        takes_generated=len(candidates),
+        picked_note=f"Picked take {best_idx} of {len(candidates)} ({best_dur:.1f} s, {len(best_words)} timed words).",
+    )

@@ -1,0 +1,87 @@
+name: Hourly Auto-Publisher (09:03-21:03 IST)
+
+on:
+  schedule:
+    # 09:03..21:03 IST = 03:33..15:33 UTC every day
+    - cron: "33 3-15 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Date YYYY-MM-DD (blank = today IST)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run only (verify page lock & media URLs without publishing)"
+        type: boolean
+        required: false
+        default: false
+      item:
+        description: "Optional single item ID to force-publish (e.g. p1, reel, story)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: impactstory-repo-write
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: pip install requests
+
+      - name: Run Meta Graph API publisher
+        env:
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ "${{ inputs.dry_run }}" != "true" ] && [ -z "$META_ACCESS_TOKEN" ]; then
+            echo "::notice::Auto-publisher awaiting META_ACCESS_TOKEN secret. See AUTOMATION_SETUP.md."
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              exit 0
+            fi
+            exit 1
+          fi
+          ARGS=""
+          if [ -n "${{ inputs.date }}" ]; then
+            ARGS="$ARGS --date ${{ inputs.date }}"
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          if [ -n "${{ inputs.item }}" ]; then
+            ARGS="$ARGS --item ${{ inputs.item }}"
+          fi
+          python3 -m automation.publish $ARGS
+
+      - name: Commit updated publish.json
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          git config user.name "The Impact Story Bot"
+          git config user.email "bot@theimpactstory.local"
+          git add posts/
+          if git diff --cached --quiet; then
+            echo "No publish.json updates to commit."
+            exit 0
+          fi
+          NOW_IST=$(TZ=Asia/Kolkata date "+%Y-%m-%d %H:%M IST")
+          git commit -m "Update publish.json after ${NOW_IST} run"
+          git pull --rebase origin main
+          git push origin main
