@@ -40,9 +40,11 @@ from automation.media_fetcher import (
     DownloadedMedia,
     PexelsClient,
     VoiceoverResult,
+    WikimediaCommonsClient,
     generate_voiceover,
     try_download_primary_photo,
     try_fetch_original_article_photo,
+    try_fetch_original_article_photos,
 )
 from automation.music_beds import pick_music_bed
 from automation.notify import send_notification
@@ -241,8 +243,9 @@ def build_daily_kit(
     with tempfile.TemporaryDirectory(prefix=f"impactstory_build_{d_str}_") as td:
         scratch = Path(td)
         pexels = PexelsClient(excluded_ids=history["media_ids"])
+        wikimedia = WikimediaCommonsClient(excluded_ids=history["media_ids"])
 
-        # 2. Fetch actual original photo first (real_photo_url -> article og:image -> Pexels fallback)
+        # 2. Fetch actual original photo first (real_photo_url -> article og:image -> Pexels if key -> Wikimedia Commons)
         if local_photo_override:
             post_media = DownloadedMedia(
                 path=Path(local_photo_override),
@@ -260,8 +263,13 @@ def build_daily_kit(
                 post_media = try_fetch_original_article_photo(
                     plan.feed_post.source_urls, scratch, plan.feed_post.real_photo_credit
                 )
+            if post_media is None and pexels.api_key:
+                try:
+                    post_media = pexels.fetch_photo(plan.feed_post.pexels_photo_queries, scratch)
+                except Exception:
+                    post_media = None
             if post_media is None:
-                post_media = pexels.fetch_photo(plan.feed_post.pexels_photo_queries, scratch)
+                post_media = wikimedia.fetch_photo(plan.feed_post.pexels_photo_queries, scratch)
 
         # Owner rule (23 Dec 2026): never render Source or Representative lines on the post image
         p1_path = render_photo_post(
@@ -274,7 +282,7 @@ def build_daily_kit(
             tag=plan.feed_post.tag,
         )
 
-        # 3. Fetch real video clips / photos for 19:00 Reel
+        # 3. Fetch real original photos / clips for 19:00 Reel (works with zero Pexels key!)
         if local_reel_media_dir:
             reel_clips: list[DownloadedMedia] = []
             for p in sorted(Path(local_reel_media_dir).iterdir()):
@@ -292,7 +300,25 @@ def build_daily_kit(
             if not reel_clips:
                 raise RuntimeError(f"No media found in {local_reel_media_dir}")
         else:
-            reel_clips = pexels.fetch_reel_clips(plan.reel.pexels_video_queries, scratch / "reel", count=6)
+            reel_dir = scratch / "reel"
+            reel_clips = try_fetch_original_article_photos(
+                plan.reel.source_urls, reel_dir, credit=plan.reel.source_label, limit=4
+            )
+            remaining = max(0, 6 - len(reel_clips))
+            if remaining > 0 and pexels.api_key:
+                try:
+                    reel_clips.extend(
+                        pexels.fetch_reel_clips(plan.reel.pexels_video_queries, reel_dir, count=remaining)
+                    )
+                except Exception:
+                    pass
+            remaining = max(0, 6 - len(reel_clips))
+            if remaining > 0:
+                reel_clips.extend(
+                    wikimedia.fetch_photos(plan.reel.pexels_video_queries, reel_dir, count=remaining, prefix="wm_reel")
+                )
+            if not reel_clips:
+                raise RuntimeError("Failed to fetch any original or Wikimedia photos/clips for Reel.")
 
         # 4. Generate VO (ElevenLabs eleven_v4, 2 takes) or fallback
         if skip_voiceover:

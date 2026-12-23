@@ -22,13 +22,13 @@ Go to **GitHub repo → Settings → Secrets and variables → Actions → New r
 |---|---|
 | `COMPOSIO_CONSUMER_KEY` | Your Composio "For You" key (starts with `ck_`) from **dashboard.composio.dev → Connect Agents → MCP URL**. Uses your already-connected `@theimpactstory` Instagram and `The Impact Story` Facebook Page with **no Meta Developer App needed**. |
 | `GEMINI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) — used for daily story discovery, 2-source verification, captions, and Reel scripts (`gemini-4-hydrogen`). |
-| `PEXELS_API_KEY` | [Pexels API](https://www.pexels.com/api/) (free) — used for real Indian documentary photos and HD video clips (zero AI images). |
 
 ### Strongly recommended / optional secrets
 
 | Secret | Purpose |
 |---|---|
 | `ELEVENLABS_API_KEY` | Enables the 5-voice ElevenLabs `eleven_v4` Reel narration pool (if omitted, Reels automatically fall back to captions + procedural music bed). |
+| `PEXELS_API_KEY` | Optional — if omitted, the builder automatically uses actual original web/article photos + free Wikimedia Commons photography (zero API key needed). |
 | `META_ACCESS_TOKEN` | Optional fallback — only needed if you want to publish directly via Meta Graph API instead of Composio. |
 | `META_PAGE_ACCESS_TOKEN` | Optional — only needed if using direct Meta Graph API with a separate Facebook Page token. |
 | `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` | Optional — sends the 17:10 IST daily review alert (with direct `POST_GUIDE.md` link) and live publish confirmations straight to your Telegram. |

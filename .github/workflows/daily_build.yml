@@ -57,8 +57,8 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          if [ -z "$GEMINI_API_KEY" ] || [ -z "$PEXELS_API_KEY" ]; then
-            echo "::notice::Automation awaiting secrets (GEMINI_API_KEY, PEXELS_API_KEY). See AUTOMATION_SETUP.md."
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::notice::Automation awaiting GEMINI_API_KEY secret. See AUTOMATION_SETUP.md."
             if [ "${{ github.event_name }}" = "schedule" ]; then
               exit 0
             fi

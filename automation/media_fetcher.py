@@ -220,19 +220,26 @@ def try_download_primary_photo(
         return None
 
 
-def try_fetch_original_article_photo(
+def try_fetch_original_article_photos(
     article_urls: list[str],
     dest_dir: Path,
     credit: str | None = None,
-) -> DownloadedMedia | None:
-    """Scrape og:image / twitter:image from verified source articles to get actual original photos."""
+    limit: int = 4,
+) -> list[DownloadedMedia]:
+    """Scrape og:image, twitter:image, and high-res inline photos from verified source articles."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
         )
     }
+    found_items: list[DownloadedMedia] = []
+    seen_urls: set[str] = set()
+
     for page_url in article_urls:
+        if len(found_items) >= limit:
+            break
         if not page_url or not page_url.startswith(("http://", "https://")):
             continue
         try:
@@ -245,19 +252,169 @@ def try_fetch_original_article_photo(
                 r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
                 r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
                 r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)["\']',
+                r'<img[^>]+src=["\'](https?://[^"\']+\.(?:jpg|jpeg|png|webp)(?:\?[^"\']*)?)["\']',
             ):
                 candidates.extend(re.findall(pat, html, re.I))
             for cand in candidates:
+                if len(found_items) >= limit:
+                    break
                 cand = cand.replace("&amp;", "&").strip()
-                low = cand.lower()
-                if any(bad in low for bad in ("logo", "favicon", "avatar", "default-og", "placeholder", "icon")):
+                if cand in seen_urls:
                     continue
-                found = try_download_primary_photo(cand, dest_dir, credit=credit, referer=page_url)
-                if found is not None:
-                    return found
+                low = cand.lower()
+                if any(
+                    bad in low
+                    for bad in (
+                        "logo", "favicon", "avatar", "default-og", "placeholder",
+                        "icon", "sprite", "banner-ad", "author", "profile", "flag", "svg",
+                    )
+                ):
+                    continue
+                seen_urls.add(cand)
+                sub = dest_dir / f"article_{len(found_items):02d}"
+                item = try_download_primary_photo(cand, sub, credit=credit, referer=page_url)
+                if item is not None:
+                    # Rename cleanly into dest_dir
+                    final_path = dest_dir / f"orig_{len(found_items):02d}.jpg"
+                    item.path.replace(final_path)
+                    try:
+                        sub.rmdir()
+                    except OSError:
+                        pass
+                    item.path = final_path
+                    item.source_id = f"orig_{len(found_items):02d}"
+                    found_items.append(item)
         except Exception:
             continue
-    return None
+    return found_items
+
+
+def try_fetch_original_article_photo(
+    article_urls: list[str],
+    dest_dir: Path,
+    credit: str | None = None,
+) -> DownloadedMedia | None:
+    """Return the first high-res original photo scraped from verified source articles."""
+    items = try_fetch_original_article_photos(article_urls, dest_dir, credit=credit, limit=1)
+    return items[0] if items else None
+
+
+class WikimediaCommonsClient:
+    """Zero-API-key real photography fetcher via Wikimedia Commons public API."""
+
+    API = "https://commons.wikimedia.org/w/api.php"
+
+    def __init__(self, excluded_ids: set[str] | None = None):
+        self.excluded_ids = set(excluded_ids or set())
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": USER_AGENT})
+
+    def fetch_photos(
+        self,
+        queries: list[str],
+        dest_dir: Path,
+        count: int = 1,
+        prefix: str = "wm",
+    ) -> list[DownloadedMedia]:
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        results: list[DownloadedMedia] = []
+        search_pool = list(queries) + [
+            "India solar energy landscape",
+            "India village agriculture farmers",
+            "India students classroom science",
+            "India technology innovation",
+        ]
+        from io import BytesIO
+
+        for q in search_pool:
+            if len(results) >= count:
+                break
+            try:
+                resp = self.session.get(
+                    self.API,
+                    params={
+                        "action": "query",
+                        "format": "json",
+                        "generator": "search",
+                        "gsrnamespace": 6,
+                        "gsrsearch": f"filetype:bitmap {q}",
+                        "gsrlimit": 10,
+                        "prop": "imageinfo",
+                        "iiprop": "url|size|mime",
+                        "iiurlwidth": 1600,
+                    },
+                    timeout=20,
+                )
+                if not resp.ok:
+                    continue
+                pages = (resp.json().get("query") or {}).get("pages") or {}
+            except Exception:
+                continue
+
+            for page_id, page in pages.items():
+                if len(results) >= count:
+                    break
+                wm_id = f"wm_{page_id}"
+                if wm_id in self.excluded_ids:
+                    continue
+                title = str(page.get("title", "")).lower()
+                if any(
+                    bad in title
+                    for bad in (
+                        "logo", "flag", "map", "diagram", "chart", "coat of arms",
+                        "emblem", "seal", "stamp", "icon", "minister", "modi", "rahul",
+                        "gandhi", "president", "governor", "politician", "screenshot",
+                        "addressing", "inaugurat", "calling on", "press conference",
+                        "shri ", "smt ", "smt.", "shri.", "cabinet", "parliament",
+                    )
+                ):
+                    continue
+                infos = page.get("imageinfo") or []
+                if not infos:
+                    continue
+                info = infos[0]
+                mime = str(info.get("mime", "")).lower()
+                if mime not in ("image/jpeg", "image/png", "image/webp"):
+                    continue
+                if int(info.get("width") or 0) < 800 or int(info.get("height") or 0) < 500:
+                    continue
+                img_url = info.get("thumburl") or info.get("url")
+                if not img_url:
+                    continue
+                try:
+                    ir = self.session.get(img_url, timeout=25)
+                    if not ir.ok or len(ir.content) < 25_000:
+                        continue
+                    with Image.open(BytesIO(ir.content)) as im:
+                        rgb = im.convert("RGB")
+                        if rgb.width < 800 or rgb.height < 500:
+                            continue
+                        out = dest_dir / f"{prefix}_{len(results):02d}_{page_id}.jpg"
+                        rgb.save(out, format="JPEG", quality=93)
+                    self.excluded_ids.add(wm_id)
+                    results.append(
+                        DownloadedMedia(
+                            path=out,
+                            is_photo=True,
+                            source_id=wm_id,
+                            source_label=f"Wikimedia Commons ({page.get('title', wm_id)})",
+                            source_url=info.get("descriptionurl") or img_url,
+                            is_representative=False,
+                        )
+                    )
+                except Exception:
+                    continue
+        return results
+
+    def fetch_photo(self, queries: list[str], dest_dir: Path, filename: str = "post_photo.jpg") -> DownloadedMedia:
+        items = self.fetch_photos(queries, dest_dir, count=1, prefix="wm_post")
+        if not items:
+            raise RuntimeError(f"Could not find a suitable Wikimedia Commons photo for queries: {queries}")
+        chosen = items[0]
+        final = dest_dir / filename
+        chosen.path.replace(final)
+        chosen.path = final
+        return chosen
 
 
 def _alignment_to_words(alignment: dict[str, Any]) -> list[tuple[str, float, float]]:
