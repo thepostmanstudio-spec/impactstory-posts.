@@ -1,14 +1,20 @@
-"""Hourly auto-publisher for @theimpactstory (Instagram + Facebook Page via Meta Graph API).
+"""Hourly auto-publisher for @theimpactstory (Instagram + Facebook Page).
+
+Supports two publishing backends (auto-selected by environment):
+1. Composio Connect MCP (COMPOSIO_CONSUMER_KEY) — recommended; uses your existing
+   Instagram & Facebook connections in Composio with zero Meta Developer App setup.
+2. Direct Meta Graph API (META_ACCESS_TOKEN) — optional fallback.
 
 Strictly enforces README.md rules:
 - PAGE LOCK: only publishes to IG user 30356690913932651 (@theimpactstory) and FB Page 1537359822783407.
-- Verifies target IG username and FB Page ID via Graph API before posting.
+- Verifies target IG username and FB Page ID before posting.
 - Runs at HH:03 IST (09:03..21:03 IST), publishing items with status == 'planned' and slot <= now (IST).
 - Never posts items with status 'hold' or 'published', and skips any item whose media URLs do not return 200.
 - Partial-failure safe: tracks published networks individually so retries never double-post.
 
 Usage:
     python3 -m automation.publish                    # today IST
+    python3 -m automation.publish --check-auth       # verify live IG + FB page lock without posting
     python3 -m automation.publish --dry-run          # validate plan & media URLs without posting
     python3 -m automation.publish --date 2026-12-24
 """
@@ -35,10 +41,297 @@ from automation.notify import send_notification
 
 GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "v22.0")
 GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
+COMPOSIO_MCP_URL = os.getenv("COMPOSIO_MCP_URL", "https://connect.composio.dev/mcp")
 
 
 class MetaGraphError(RuntimeError):
     pass
+
+
+class ComposioPublisher:
+    """Publishes to @theimpactstory IG + FB Page via Composio Connect MCP."""
+
+    def __init__(self, consumer_key: str, mcp_url: str = COMPOSIO_MCP_URL):
+        if not consumer_key:
+            raise MetaGraphError("Missing COMPOSIO_CONSUMER_KEY environment variable.")
+        self.mcp_url = mcp_url
+        self.session = requests.Session()
+        self.session.headers.update(
+            {
+                "Content-Type": "application/json",
+                "Accept": "application/json, text/event-stream",
+                "Authorization": f"Bearer {consumer_key}",
+                "User-Agent": "TheImpactStoryPublisher/1.0",
+            }
+        )
+        self._req_id = 0
+
+    def _mcp_call(self, tool_name: str, arguments: dict[str, Any], timeout_s: int = 120) -> dict[str, Any]:
+        self._req_id += 1
+        resp = self.session.post(
+            self.mcp_url,
+            json={
+                "jsonrpc": "2.0",
+                "id": self._req_id,
+                "method": "tools/call",
+                "params": {"name": tool_name, "arguments": arguments},
+            },
+            timeout=timeout_s,
+        )
+        if not resp.ok:
+            raise MetaGraphError(
+                f"Composio MCP HTTP {resp.status_code} calling {tool_name}: {resp.text[:300]}"
+            )
+
+        raw = resp.content.decode("utf-8", errors="replace")
+        ct = resp.headers.get("Content-Type", "")
+        envelope: dict[str, Any] = {}
+        if "text/event-stream" in ct:
+            for line in raw.split("\n"):
+                if line.startswith("data:"):
+                    chunk = line[5:].strip()
+                    if not chunk:
+                        continue
+                    try:
+                        envelope = json.loads(chunk)
+                    except json.JSONDecodeError:
+                        continue
+        else:
+            envelope = json.loads(raw)
+
+        if "error" in envelope:
+            raise MetaGraphError(f"Composio MCP error on {tool_name}: {envelope['error']}")
+
+        result = envelope.get("result") or {}
+        if result.get("isError"):
+            raise MetaGraphError(f"Composio tool error on {tool_name}: {result}")
+
+        texts = [
+            c.get("text", "")
+            for c in result.get("content", [])
+            if isinstance(c, dict) and c.get("type") == "text"
+        ]
+        joined = "".join(texts).strip()
+        if not joined:
+            return {}
+        try:
+            return json.loads(joined)
+        except json.JSONDecodeError:
+            return {"raw": joined}
+
+    def _exec_tool(self, tool_slug: str, arguments: dict[str, Any], timeout_s: int = 180) -> dict[str, Any]:
+        payload = self._mcp_call(
+            "COMPOSIO_MULTI_EXECUTE_TOOL",
+            {
+                "tools": [{"tool_slug": tool_slug, "arguments": arguments}],
+                "sync_response_to_workbench": False,
+            },
+            timeout_s=timeout_s,
+        )
+        if not payload.get("successful", False):
+            raise MetaGraphError(f"Composio {tool_slug} failed: {payload.get('error') or payload}")
+        results = (payload.get("data") or {}).get("results") or []
+        if not results:
+            raise MetaGraphError(f"Composio {tool_slug} returned empty results: {payload}")
+        resp = results[0].get("response") or {}
+        if not resp.get("successful", False):
+            raise MetaGraphError(
+                f"Composio {tool_slug} execution error: {resp.get('error') or resp.get('data') or resp}"
+            )
+        return resp.get("data") or {}
+
+    def verify_page_lock(self) -> None:
+        """Hard safety check: confirm Composio connections resolve to @theimpactstory and FB Page 1537359822783407."""
+        ig_info = self._exec_tool(
+            "INSTAGRAM_GET_USER_INFO",
+            {"ig_user_id": LOCKED_IG_USER_ID, "fields": "id,username,name"},
+        )
+        if str(ig_info.get("id")) != LOCKED_IG_USER_ID:
+            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG id {LOCKED_IG_USER_ID}, got {ig_info}")
+        username = str(ig_info.get("username", "")).lower()
+        if username != LOCKED_IG_USERNAME:
+            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG @{LOCKED_IG_USERNAME}, got @{username}")
+
+        pages_resp = self._exec_tool("FACEBOOK_LIST_MANAGED_PAGES", {})
+        pages = pages_resp.get("data") or []
+        matched = [p for p in pages if str(p.get("id")) == LOCKED_FB_PAGE_ID]
+        if not matched:
+            found = [(p.get("id"), p.get("name")) for p in pages]
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION: FB Page {LOCKED_FB_PAGE_ID} not found in managed pages: {found}"
+            )
+
+    def _fetch_ig_permalink(self, media_id: str, fallback: str = "") -> str:
+        try:
+            info = self._exec_tool(
+                "INSTAGRAM_GET_IG_MEDIA",
+                {"ig_media_id": str(media_id), "fields": "id,permalink"},
+            )
+            return str(info.get("permalink") or fallback)
+        except Exception:
+            return fallback
+
+    def _ig_publish_container(self, creation_id: str, max_wait_s: int = 120) -> str:
+        pub = self._exec_tool(
+            "INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH",
+            {
+                "ig_user_id": LOCKED_IG_USER_ID,
+                "creation_id": str(creation_id),
+                "max_wait_seconds": max_wait_s,
+                "poll_interval_seconds": 5,
+            },
+            timeout_s=max_wait_s + 60,
+        )
+        mid = pub.get("id")
+        if not mid:
+            raise MetaGraphError(f"IG media_publish did not return an id: {pub}")
+        return str(mid)
+
+    def publish_instagram(self, item: dict[str, Any]) -> tuple[str, str]:
+        itype = item["type"]
+        media: list[str] = item["media"]
+        caption: str = item.get("caption", "")
+
+        if itype == "image":
+            c = self._exec_tool(
+                "INSTAGRAM_POST_IG_USER_MEDIA",
+                {
+                    "ig_user_id": LOCKED_IG_USER_ID,
+                    "image_url": media[0],
+                    "caption": caption,
+                    "is_ai_generated": False,
+                },
+            )
+            mid = self._ig_publish_container(c["id"], max_wait_s=90)
+            return mid, self._fetch_ig_permalink(mid)
+
+        if itype == "carousel":
+            child_ids: list[str] = []
+            for url in media:
+                c = self._exec_tool(
+                    "INSTAGRAM_POST_IG_USER_MEDIA",
+                    {
+                        "ig_user_id": LOCKED_IG_USER_ID,
+                        "image_url": url,
+                        "is_carousel_item": True,
+                        "is_ai_generated": False,
+                    },
+                )
+                child_ids.append(str(c["id"]))
+            parent = self._exec_tool(
+                "INSTAGRAM_POST_IG_USER_MEDIA",
+                {
+                    "ig_user_id": LOCKED_IG_USER_ID,
+                    "media_type": "CAROUSEL",
+                    "children": child_ids,
+                    "caption": caption,
+                    "is_ai_generated": False,
+                },
+            )
+            mid = self._ig_publish_container(parent["id"], max_wait_s=120)
+            return mid, self._fetch_ig_permalink(mid)
+
+        if itype == "reel":
+            args: dict[str, Any] = {
+                "ig_user_id": LOCKED_IG_USER_ID,
+                "media_type": "REELS",
+                "video_url": media[0],
+                "caption": caption,
+                "share_to_feed": bool(item.get("share_to_feed", True)),
+                "is_ai_generated": False,
+            }
+            if item.get("cover"):
+                args["cover_url"] = item["cover"]
+            elif item.get("cover_offset_ms") is not None:
+                args["thumb_offset"] = int(item["cover_offset_ms"])
+            c = self._exec_tool("INSTAGRAM_POST_IG_USER_MEDIA", args, timeout_s=120)
+            mid = self._ig_publish_container(c["id"], max_wait_s=240)
+            return mid, self._fetch_ig_permalink(mid)
+
+        if itype == "story":
+            c = self._exec_tool(
+                "INSTAGRAM_POST_IG_USER_MEDIA",
+                {
+                    "ig_user_id": LOCKED_IG_USER_ID,
+                    "media_type": "STORIES",
+                    "image_url": media[0],
+                },
+            )
+            mid = self._ig_publish_container(c["id"], max_wait_s=90)
+            return mid, "story (no permalink)"
+
+        raise MetaGraphError(f"Unsupported Instagram item type: {itype}")
+
+    def publish_facebook(self, item: dict[str, Any]) -> tuple[str, str]:
+        itype = item["type"]
+        media: list[str] = item["media"]
+        caption: str = item.get("caption", "")
+
+        if itype == "image":
+            res = self._exec_tool(
+                "FACEBOOK_CREATE_PHOTO_POST",
+                {
+                    "page_id": LOCKED_FB_PAGE_ID,
+                    "url": media[0],
+                    "message": caption,
+                    "published": True,
+                },
+            )
+            pid = str(res.get("post_id") or res.get("id"))
+            return pid, f"https://www.facebook.com/{pid}"
+
+        if itype == "carousel":
+            fbids: list[str] = []
+            for url in media:
+                up = self._exec_tool(
+                    "FACEBOOK_CREATE_PHOTO_POST",
+                    {"page_id": LOCKED_FB_PAGE_ID, "url": url, "published": False},
+                )
+                fbids.append(str(up["id"]))
+            # Attach all unpublished photos into a single multi-photo Page feed post via proxy execute
+            attached = [{"media_fbid": fid} for fid in fbids]
+            proxy_res = self._mcp_call(
+                "COMPOSIO_PROXY_EXECUTE",
+                {
+                    "toolkit": "facebook",
+                    "method": "POST",
+                    "endpoint": f"/{LOCKED_FB_PAGE_ID}/feed",
+                    "body": {"message": caption, "attached_media": attached},
+                },
+                timeout_s=90,
+            )
+            data = proxy_res.get("data") or proxy_res
+            pid = str(data.get("id") or data.get("post_id") or fbids[0])
+            return pid, f"https://www.facebook.com/{pid}"
+
+        if itype == "reel":
+            res = self._exec_tool(
+                "FACEBOOK_PUBLISH_PAGE_REEL",
+                {
+                    "page_id": LOCKED_FB_PAGE_ID,
+                    "file_url": media[0],
+                    "description": caption,
+                    "video_state": "PUBLISHED",
+                    "is_ai_generated": False,
+                },
+                timeout_s=240,
+            )
+            vid = str(res.get("video_id") or res.get("id") or res.get("post_id"))
+            return vid, f"https://www.facebook.com/reel/{vid}/"
+
+        if itype == "story":
+            up = self._exec_tool(
+                "FACEBOOK_CREATE_PHOTO_POST",
+                {"page_id": LOCKED_FB_PAGE_ID, "url": media[0], "published": False},
+            )
+            st = self._exec_tool(
+                "FACEBOOK_PUBLISH_PAGE_PHOTO_STORY",
+                {"page_id": LOCKED_FB_PAGE_ID, "photo_id": str(up["id"])},
+            )
+            sid = str(st.get("post_id") or st.get("id") or up["id"])
+            return sid, "story (no permalink)"
+
+        raise MetaGraphError(f"Unsupported Facebook item type: {itype}")
 
 
 class MetaPublisher:
@@ -242,11 +535,31 @@ def slot_is_due(slot_hhmm: str, now_ist: dt.datetime, target_date: dt.date) -> b
     return now_ist >= slot_dt
 
 
+def create_publisher(backend: str = "auto") -> ComposioPublisher | MetaPublisher:
+    """Create the configured publisher backend (prefers Composio when COMPOSIO_CONSUMER_KEY is set)."""
+    composio_key = os.getenv("COMPOSIO_CONSUMER_KEY", "").strip()
+    meta_token = os.getenv("META_ACCESS_TOKEN", "").strip()
+    meta_page_token = os.getenv("META_PAGE_ACCESS_TOKEN", "").strip() or meta_token
+
+    if backend == "composio":
+        return ComposioPublisher(composio_key)
+    if backend == "meta":
+        return MetaPublisher(meta_token, meta_page_token)
+    if composio_key:
+        return ComposioPublisher(composio_key)
+    if meta_token:
+        return MetaPublisher(meta_token, meta_page_token)
+    raise MetaGraphError(
+        "No publishing credentials found. Set COMPOSIO_CONSUMER_KEY (recommended) or META_ACCESS_TOKEN."
+    )
+
+
 def run_publisher(
     target_date: dt.date,
     dry_run: bool = False,
     force_item_id: str | None = None,
     ignore_clock: bool = False,
+    backend: str = "auto",
 ) -> bool:
     pub_file = POSTS_DIR / target_date.isoformat() / "publish.json"
     if not pub_file.exists():
@@ -276,11 +589,9 @@ def run_publisher(
         print(f"No due 'planned' items for {target_date.isoformat()} at {now_ist.strftime('%H:%M IST')}.")
         return False
 
-    publisher: MetaPublisher | None = None
+    publisher: ComposioPublisher | MetaPublisher | None = None
     if not dry_run:
-        token = os.getenv("META_ACCESS_TOKEN", "")
-        page_token = os.getenv("META_PAGE_ACCESS_TOKEN") or token
-        publisher = MetaPublisher(token, page_token)
+        publisher = create_publisher(backend)
         publisher.verify_page_lock()
 
     changed = False
@@ -354,12 +665,29 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Auto-publish due @theimpactstory items from publish.json")
     parser.add_argument("--date", help="Date YYYY-MM-DD (default: today IST)")
     parser.add_argument("--dry-run", action="store_true", help="Check schedule, page_lock, and media URLs without posting")
+    parser.add_argument("--check-auth", action="store_true", help="Verify live IG + FB page lock via configured backend and exit")
+    parser.add_argument("--backend", choices=["auto", "composio", "meta"], default="auto", help="Publishing backend")
     parser.add_argument("--item", help="Force-publish a single item id (e.g. p1, reel, story)")
     parser.add_argument("--ignore-clock", action="store_true", help="Publish all 'planned' items regardless of IST clock")
     args = parser.parse_args()
 
+    if args.check_auth:
+        pub = create_publisher(args.backend)
+        pub.verify_page_lock()
+        print(
+            f"OK ({type(pub).__name__}): verified IG @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID}) "
+            f"and FB Page The Impact Story ({LOCKED_FB_PAGE_ID})."
+        )
+        return
+
     target = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(IST).date()
-    run_publisher(target, dry_run=args.dry_run, force_item_id=args.item, ignore_clock=args.ignore_clock)
+    run_publisher(
+        target,
+        dry_run=args.dry_run,
+        force_item_id=args.item,
+        ignore_clock=args.ignore_clock,
+        backend=args.backend,
+    )
 
 
 if __name__ == "__main__":

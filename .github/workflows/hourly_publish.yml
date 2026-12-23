@@ -44,16 +44,17 @@ jobs:
       - name: Install Python dependencies
         run: pip install requests
 
-      - name: Run Meta Graph API publisher
+      - name: Run publisher (Composio or Meta Graph API)
         env:
+          COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          if [ "${{ inputs.dry_run }}" != "true" ] && [ -z "$META_ACCESS_TOKEN" ]; then
-            echo "::notice::Auto-publisher awaiting META_ACCESS_TOKEN secret. See AUTOMATION_SETUP.md."
+          if [ "${{ inputs.dry_run }}" != "true" ] && [ -z "$COMPOSIO_CONSUMER_KEY" ] && [ -z "$META_ACCESS_TOKEN" ]; then
+            echo "::notice::Auto-publisher awaiting COMPOSIO_CONSUMER_KEY (or META_ACCESS_TOKEN) secret. See AUTOMATION_SETUP.md."
             if [ "${{ github.event_name }}" = "schedule" ]; then
               exit 0
             fi
