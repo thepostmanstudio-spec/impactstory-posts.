@@ -64,6 +64,14 @@ jobs:
             fi
             exit 1
           fi
+          TARGET_DATE="${{ inputs.date }}"
+          if [ -z "$TARGET_DATE" ]; then
+            TARGET_DATE=$(TZ=Asia/Kolkata date -d "tomorrow" +%Y-%m-%d)
+          fi
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "posts/${TARGET_DATE}/publish.json" ]; then
+            echo "::notice::Kit for ${TARGET_DATE} already exists (posts/${TARGET_DATE}/publish.json) — skipping scheduled rebuild."
+            exit 0
+          fi
           ARGS=""
           if [ -n "${{ inputs.date }}" ]; then
             ARGS="$ARGS --date ${{ inputs.date }}"
