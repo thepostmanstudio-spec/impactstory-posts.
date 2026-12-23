@@ -74,7 +74,8 @@
       ],
       "caption": "",
       "ai_generated": false,
-      "status": "planned"
+      "status": "skipped",
+      "note": "Skipped by owner after midnight IST"
     }
   ]
 }

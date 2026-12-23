@@ -44,8 +44,8 @@
     },
     {
       "id": "story",
-      "slot": "21:00",
-      "publish_at": "21:03",
+      "slot": "20:00",
+      "publish_at": "20:03",
       "type": "story",
       "networks": [
         "instagram",

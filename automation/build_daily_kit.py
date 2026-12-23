@@ -550,8 +550,8 @@ def build_daily_kit(
             },
             {
                 "id": "story",
-                "slot": "21:00",
-                "publish_at": "21:03",
+                "slot": "20:00",
+                "publish_at": "20:03",
                 "type": "story",
                 "networks": ["instagram", "facebook"],
                 "media": [raw_github_url(f"posts/{d_str}/story.png")],

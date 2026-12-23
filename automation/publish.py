@@ -560,6 +560,7 @@ def run_publisher(
     force_item_id: str | None = None,
     ignore_clock: bool = False,
     backend: str = "auto",
+    min_slot: str | None = None,
 ) -> bool:
     pub_file = POSTS_DIR / target_date.isoformat() / "publish.json"
     if not pub_file.exists():
@@ -581,6 +582,8 @@ def run_publisher(
         if force_item_id and item.get("id") != force_item_id:
             continue
         if item.get("status") != "planned":
+            continue
+        if min_slot and str(item.get("slot", "")) < min_slot:
             continue
         if ignore_clock or force_item_id or slot_is_due(item["slot"], now_ist, target_date):
             due_items.append(item)
@@ -680,9 +683,32 @@ def main() -> None:
         )
         return
 
-    target = dt.date.fromisoformat(args.date) if args.date else dt.datetime.now(IST).date()
+    now_ist = dt.datetime.now(IST)
+    if args.date:
+        target = dt.date.fromisoformat(args.date)
+        run_publisher(
+            target,
+            dry_run=args.dry_run,
+            force_item_id=args.item,
+            ignore_clock=args.ignore_clock,
+            backend=args.backend,
+        )
+        return
+
+    # Midnight-crossing catch-up: if GitHub Actions delayed a late-evening cron past 00:00 IST,
+    # still publish yesterday's pending >=19:00 slots during 00:00..02:59 IST.
+    if now_ist.hour < 3 and not args.item:
+        yesterday = now_ist.date() - dt.timedelta(days=1)
+        run_publisher(
+            yesterday,
+            dry_run=args.dry_run,
+            ignore_clock=args.ignore_clock,
+            backend=args.backend,
+            min_slot="19:00",
+        )
+
     run_publisher(
-        target,
+        now_ist.date(),
         dry_run=args.dry_run,
         force_item_id=args.item,
         ignore_clock=args.ignore_clock,
