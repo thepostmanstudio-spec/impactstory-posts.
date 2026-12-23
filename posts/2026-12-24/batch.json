@@ -1,0 +1,112 @@
+{
+  "date": "2026-12-24",
+  "weekday": "Thursday",
+  "series": "Grassroots Changemaker (#6B1E2E / #E8B04B)",
+  "posting": "auto-publish at 09:03 / 19:03 / 21:03 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "format": "hero",
+      "pillar": "grassroots changemakers (all India)",
+      "tag": "GRASSROOTS CHANGEMAKER",
+      "headline": "Their *1-hour village soil test* is helping 20,000+ Indian farmers",
+      "body": "Saumya Rawat and Dhiraj Choudhary built the portable Soil Doctor Kit and trained 50+ rural women to run village clinics — delivering 20,000+ field tests in an hour instead of 3-month lab waits.",
+      "person": "Saumya Rawat & Dhiraj Choudhary (Ekosight Technologies — Soil Doctor)",
+      "place": "Villages across UP, Maharashtra, Punjab, Rajasthan, AP & Telangana",
+      "programme": "Ekosight Soil Doctor Clinics & Rural Women Soil Technicians",
+      "facts": [
+        "Founded by agriculture graduate Saumya Rawat (29) and engineer Dhiraj Choudhary (36), Ekosight built the portable Soil Doctor Kit.",
+        "More than 130 kits deployed, 20,000+ soil tests facilitated, and 20,000+ farmers reached with crop-specific fertiliser advice.",
+        "Over 50 rural livelihoods created, including village women trained to run local Soil Doctor clinics.",
+        "Tests finish in ~1 hour (6-parameter cost ~Rs 150 to operator; complete 18-parameter ~Rs 250; farmer pays ~Rs 500) instead of waiting months at distant labs.",
+        "Recognised with the National Grassroots Innovator honour at Rashtrapati Bhavan in July 2026."
+      ],
+      "source": "The Better India (23 Dec 2026) & NITI Aayog",
+      "source_urls": [
+        "https://thebetterindia.com/farming/ekosight-portable-soil-testing-kit-farmers-12933653",
+        "https://frontiertech.niti.gov.in/story/healing-india-from-the-ground-up-how-soil-science-is-boosting-farmer-incomes/"
+      ],
+      "single_source_warning": false,
+      "caption": "From a 3-month lab wait to a 1-hour test right inside the village 🌱🧪\n\nWhen agriculture student Saumya Rawat saw how hard it was for farmers to get their soil tested before buying fertilisers, she teamed up with engineer Dhiraj Choudhary to build Ekosight's portable Soil Doctor Kit.\n\nEven better: they train local village women to run Soil Doctor clinics — giving rural women steady income while helping farmers know exactly what nutrients their land needs.\n\n🌾 130+ portable kits deployed\n🧪 20,000+ soil tests for 20,000+ farmers\n👩‍🔬 50+ rural livelihoods created\n🏅 Honoured as National Grassroots Innovator at Rashtrapati Bhavan (July 2026)\n\nTag someone who loves rural innovation made in India 💛👇\n\nSources: The Better India (23 Dec 2026), NITI Aayog Frontier Tech Hub\nRepresentative photo (Pexels), not of the people named.\n\n#TheImpactStory #GrassrootsChangemaker #IndianFarmers #AgriTech #RuralWomen #SoilHealth #GoodNews",
+      "files": [
+        "p1.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-24/p1.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Local photo override",
+          "id": "local",
+          "url": "",
+          "representative": true
+        }
+      ]
+    }
+  ],
+  "reel_today": {
+    "time": "19:00",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-24/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 26.47,
+    "engine": "automation/reel_renderer.py",
+    "topic": "India crosses 1 lakh patent filings for the first time & ranks #2 globally for women inventors (45.4%)",
+    "hook": "1 LAKH+ PATENTS. #2 IN THE WORLD",
+    "facts": [
+      "For the first time, patent filings by Indian applicants (in India and abroad) crossed the 1 lakh milestone, growing 37.5% YoY (World Intellectual Property Indicators 2026 via PIB/DPIIT, 22 Dec 2026).",
+      "India ranked #2 globally in international patent applications (PCT) naming at least one woman inventor (45.4%).",
+      "India secured #3 globally in trademark filings, surpassing Russia.",
+      "Between Jan-Nov 2026, Indian patent registrations jumped 97% (from 17.6k to 34.8k).",
+      "Over 2.6 lakh DPIIT-recognised startups have reported creating more than 25 lakh direct jobs, and over 45% have at least one woman director or partner."
+    ],
+    "source_urls": [
+      "https://www.pib.gov.in/PressReleaseDetail.aspx?PRID=2352952&reg=3&lang=1"
+    ],
+    "voiceover": {
+      "voice": "monika_warm ()",
+      "why": "Warm, proud celebration of Indian women inventors and national innovation.",
+      "picked": "Skipped VO by CLI flag (captions-only with music bed).",
+      "file": null,
+      "script": "For the first time ever, Indian innovators have crossed one lakh patent filings in a single year — a thirty-seven point five percent jump! And here is the number making India proudest: forty-five point four percent of India's international patent applications named at least one woman inventor, ranking India second in the entire world. Over two point six lakh recognised startups have already created twenty-five lakh direct jobs. Follow The Impact Story for India's brightest milestones."
+    },
+    "music_bed_id": "sunrise_pluck",
+    "music": "Bright F-major acoustic plucks + gentle pulse (96 bpm)",
+    "footage": [
+      "01_woman_eng_cover.jpg",
+      "02_microscope_warm.mp4",
+      "03_woman_lab_eq.jpg",
+      "04_microscope_close.mp4",
+      "05_modern_lab.mp4",
+      "06_woman_hangar.jpg"
+    ],
+    "caption": "1 lakh+ patent filings — and #2 in the world for women inventors! 🔬🇮🇳\n\nAccording to the World Intellectual Property Indicators 2026 (shared in DPIIT's Year-End Review on 22 December 2026), Indian innovators just crossed a historic milestone:\n\n💡 1 lakh+ patent filings for the first time ever (+37.5% growth)\n👩‍🔬 #2 in the world for international (PCT) patents with a woman inventor (45.4%!)\n™️ #3 globally in trademark filings\n🚀 2.6 lakh+ recognised startups creating 25 lakh+ direct jobs (45%+ with a woman leader)\n\nShare this with an inventor, builder, or woman in STEM who inspires you 💛👇\n\nSource: DPIIT Year-End Review 2026 via PIB Delhi (22 Dec 2026), citing World IP Indicators 2026\nRepresentative footage (Pexels).\n\n#TheImpactStory #WomenInSTEM #MakeInIndia #IndianInnovation #StartupIndia #Patents #GoodNews"
+  },
+  "story": {
+    "time": "21:00",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-24/story.png",
+    "what": "Reel cover framed on series colour with NEW REEL pill"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1440
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 26.47,
+      "size_mb": 8.57,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}

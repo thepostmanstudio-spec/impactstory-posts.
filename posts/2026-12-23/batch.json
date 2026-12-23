@@ -1,0 +1,113 @@
+{
+  "date": "2026-12-23",
+  "weekday": "Wednesday",
+  "series": "India in Numbers (#22302F / #F28C28)",
+  "posting": "auto-publish at 09:03 / 19:03 / 21:03 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "format": "hero",
+      "pillar": "india in numbers",
+      "tag": "INDIA IN NUMBERS",
+      "headline": "India crosses *318.48 GW* of clean non-fossil power capacity",
+      "body": "Renewable energy reached 309.70 GW by 30 Nov 2026 — led by 180.54 GW solar and 59.77 GW wind — generating 477.79 billion clean units in FY 2025-26 on the road to 500 GW by 2030.",
+      "person": "India's Clean Energy Sector (Ministry of New & Renewable Energy)",
+      "place": "All India",
+      "programme": "500 GW Non-Fossil Power Target by 2030",
+      "facts": [
+        "Total non-fossil installed power capacity reached 318.48 GW as of 30 November 2026 (PIB Delhi, 22 Dec 2026).",
+        "Renewable energy accounts for 309.70 GW: 180.54 GW solar, 59.77 GW wind, 52.31 GW large hydro, 11.89 GW bio power, and 5.19 GW small hydro.",
+        "In FY 2025-26, renewables generated 477.79 billion units (BU) of clean electricity.",
+        "Another 162.21 GW of renewable projects are awarded and 47.47 GW tendered toward the 500 GW 2030 goal."
+      ],
+      "source": "PIB / MNRE (22 Dec 2026)",
+      "source_urls": [
+        "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2353070&reg=3&lang=1",
+        "https://www.sarkaritel.com/india-renewable-energy-capacity-309-gw-123-billion-investment/"
+      ],
+      "single_source_warning": false,
+      "caption": "318.48 GW of clean power — and counting ☀️⚡\n\nIndia's green energy journey just hit another milestone. According to figures shared in the Rajya Sabha on 22 December 2026, India has reached 318.48 GW of installed non-fossil power capacity (including 309.70 GW of renewables as of 30 November 2026).\n\n☀️ Solar: 180.54 GW\n💨 Wind: 59.77 GW\n💧 Hydro & Bio: 69.39 GW combined\n⚡ Clean electricity generated in FY 2025-26: 477.79 Billion Units\n\nWith 162.21 GW more already awarded and 47.47 GW tendered, India is powering steadily toward its 500 GW by 2030 goal. 💚\n\nHave you spotted rooftop solar growing in your city or town? Tell us below 👇\n\nSources: Ministry of New & Renewable Energy via PIB Delhi (22 Dec 2026), Sarkaritel (22 Dec 2026)\nRepresentative photo (Pexels).\n\n#TheImpactStory #IndiaInNumbers #RenewableEnergy #SolarIndia #CleanEnergy #GreenIndia #GoodNews",
+      "files": [
+        "p1.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-23/p1.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Local photo override",
+          "id": "local",
+          "url": "",
+          "representative": true
+        }
+      ]
+    }
+  ],
+  "reel_today": {
+    "time": "19:00",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-23/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 26.47,
+    "engine": "automation/reel_renderer.py",
+    "topic": "India tops medal table at 2026 Asian Youth Archery Championships with 19 medals (10 Gold)",
+    "hook": "19 MEDALS. 10 GOLD. INDIA TOPS ASIA",
+    "facts": [
+      "India finished #1 on the medal table at the 2026 Asian Youth Archery Championships in Khorfakkan, Sharjah (concluded 21 Dec 2026) with 19 medals: 10 Gold, 7 Silver, 2 Bronze.",
+      "India edged Chinese Taipei (18 medals) by winning 6 of the 12 team finals.",
+      "Devansh Singh and Nishtha Gupta swept all five U-18 compound titles, winning 3 golds each.",
+      "Ganesh Mani Ratnam Thirumuru defended his U-21 compound men's title (142-140), and Dnyanesh Balaji Cherale won U-18 recurve men's gold (7-1).",
+      "India's U-21 women's compound team set a qualification world record score of 2104 (pending ratification)."
+    ],
+    "source_urls": [
+      "https://www.worldarchery.sport/news/202757/team-events-lift-india-past-chinese-taipei-2026-asian-youth-archery-championships",
+      "https://thelogicalindian.com/india-youth-archery-19-medals-138158/"
+    ],
+    "voiceover": {
+      "voice": "monika_upbeat ()",
+      "why": "Upbeat celebratory youth sports triumph.",
+      "picked": "Skipped VO by CLI flag (captions-only with music bed).",
+      "file": null,
+      "script": "Nineteen medals. Ten golds. Number one in Asia! India's young archers have topped the medal table at the twenty twenty-six Asian Youth Archery Championships in Sharjah, finishing ahead of Chinese Taipei. Devansh Singh and Nishtha Gupta swept all five under-eighteen compound titles, taking three golds each. Ganesh Mani Ratnam Thirumuru defended his under-twenty-one title, while Dnyanesh Balaji Cherale struck recurve gold. Follow The Impact Story for more proud Indian moments."
+    },
+    "music_bed_id": "proud_anthem",
+    "music": "Proud driving D-major power-piano stabs + kick/clap + strings (112 bpm)",
+    "footage": [
+      "01_bullseye_cover.jpg",
+      "02_hit_target.mp4",
+      "03_archer_draw.jpg",
+      "04_back_aim.mp4",
+      "05_target_range.mp4",
+      "06_arrows_cluster.jpg",
+      "07_bullseye_close.jpg"
+    ],
+    "caption": "19 medals. 10 golds. Number 1 in Asia! 🏹🇮🇳\n\nIndia's young archers finished at the very top of the medal table at the 2026 Asian Youth Archery Championships in Khorfakkan, Sharjah — finishing ahead of Chinese Taipei with 10 gold, 7 silver, and 2 bronze medals.\n\n🥇 Devansh Singh & Nishtha Gupta swept all 5 U-18 compound titles (3 golds each!)\n🥇 Ganesh Mani Ratnam Thirumuru defended his U-21 compound crown\n🥇 Dnyanesh Balaji Cherale won U-18 recurve gold\n🌟 U-21 women's compound team shot a 2,104 qualification world record!\n\nShare this to cheer for India's next generation of champions 💛👇\n\nSources: World Archery (22 Dec 2026), The Logical Indian (22 Dec 2026)\nRepresentative footage (Pexels), not of the athletes named.\n\n#TheImpactStory #IndianArchery #YouthChampions #TeamIndia #ProudIndian #IndianSports #GoodNews"
+  },
+  "story": {
+    "time": "21:00",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-23/story.png",
+    "what": "Reel cover framed on series colour with NEW REEL pill"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1440
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 26.47,
+      "size_mb": 10.89,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}
