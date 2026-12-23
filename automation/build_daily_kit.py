@@ -42,12 +42,34 @@ from automation.media_fetcher import (
     VoiceoverResult,
     generate_voiceover,
     try_download_primary_photo,
+    try_fetch_original_article_photo,
 )
 from automation.music_beds import pick_music_bed
 from automation.notify import send_notification
 from automation.post_renderer import render_photo_post, render_story_card
 from automation.reel_renderer import CounterSpec, PhraseSpec, ReelSpec, ShotSpec, probe_video_qc, render_reel
 from automation.research import DailyKitPlan, research_daily_kit
+import re
+
+
+def _clean_caption(caption: str) -> str:
+    """Strip Source/Sources/Representative photo/footage lines per owner rule (23 Dec 2026)."""
+    cleaned: list[str] = []
+    for line in caption.splitlines():
+        low = line.strip().lower()
+        if (
+            low.startswith("source:")
+            or low.startswith("sources:")
+            or low.startswith("source & photo:")
+            or low.startswith("photo:")
+            or low.startswith("representative photo")
+            or low.startswith("representative footage")
+        ):
+            continue
+        cleaned.append(line)
+    text = "\n".join(cleaned)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return text
 
 
 def _align_phrases_and_shots(
@@ -208,6 +230,10 @@ def build_daily_kit(
     else:
         plan = research_daily_kit(target_date, history["topics"])
 
+    # Sanitize captions per owner rule (23 Dec 2026: no Source/Representative lines)
+    plan.feed_post.caption = _clean_caption(plan.feed_post.caption)
+    plan.reel.caption = _clean_caption(plan.reel.caption)
+
     out_dir = POSTS_DIR / d_str
     out_dir.mkdir(parents=True, exist_ok=True)
     vo_dir = MEDIA_DIR / d_str
@@ -216,34 +242,33 @@ def build_daily_kit(
         scratch = Path(td)
         pexels = PexelsClient(excluded_ids=history["media_ids"])
 
-        # 2. Fetch real photo for 09:00 Feed Post
+        # 2. Fetch actual original photo first (real_photo_url -> article og:image -> Pexels fallback)
         if local_photo_override:
             post_media = DownloadedMedia(
                 path=Path(local_photo_override),
                 is_photo=True,
-                source_id="local",
-                source_label="Local photo override",
+                source_id="original_local",
+                source_label="Original photo",
                 source_url="",
-                is_representative=True,
+                is_representative=False,
             )
         else:
             post_media = try_download_primary_photo(
                 plan.feed_post.real_photo_url, scratch, plan.feed_post.real_photo_credit
             )
             if post_media is None:
+                post_media = try_fetch_original_article_photo(
+                    plan.feed_post.source_urls, scratch, plan.feed_post.real_photo_credit
+                )
+            if post_media is None:
                 post_media = pexels.fetch_photo(plan.feed_post.pexels_photo_queries, scratch)
 
-        photo_credit_tail = (
-            f" · {post_media.source_label}"
-            if not post_media.is_representative
-            else " · Representative photo (Pexels), not of the people named"
-        )
-        source_line = f"Source: {plan.feed_post.source_label}{photo_credit_tail}"
+        # Owner rule (23 Dec 2026): never render Source or Representative lines on the post image
         p1_path = render_photo_post(
             photo_path=post_media.path,
             headline=plan.feed_post.headline,
             body=plan.feed_post.body,
-            source_line=source_line,
+            source_line="",
             style=style,
             out_path=out_dir / "p1.png",
             tag=plan.feed_post.tag,
@@ -261,7 +286,7 @@ def build_daily_kit(
                             source_id=p.stem,
                             source_label=p.name,
                             source_url="",
-                            is_representative=True,
+                            is_representative=False,
                         )
                     )
             if not reel_clips:
@@ -289,12 +314,11 @@ def build_daily_kit(
         bed_label = str(bed["label"])
 
         total_dur, end_start, shots, phrases, counters, name_window = _align_phrases_and_shots(plan, vo, reel_clips)
-        any_rep = any(c.is_representative for c in reel_clips)
         reel_spec = ReelSpec(
             total_duration=total_dur,
             end_card_start=end_start,
             tag_pill=plan.reel.tag_pill,
-            representative_label="Representative footage" if any_rep else "",
+            representative_label="",
             hook_lines=plan.reel.hook_lines,
             hook_end=2.3,
             name_card_title=plan.reel.name_card_title,
@@ -304,7 +328,7 @@ def build_daily_kit(
             phrases=phrases,
             shots=shots,
             music_bed_id=bed_id,
-            end_credit="Footage & photo: Pexels · representative" if any_rep else f"Source: {plan.reel.source_label}",
+            end_credit="",
             vo_path=str(vo.mp3_path) if vo.mp3_path else None,
             vo_offset=0.3,
             cover_at=1.0,

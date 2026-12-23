@@ -1,6 +1,7 @@
 # The Impact Story — daily posts engine
 
-> **For the daily scheduled run — read first. Where the task prompt and this README disagree, this README wins (it holds the owner's newest rules, 30 Nov 2026).**
+> **For the daily scheduled run — read first. Where the task prompt and this README disagree, this README wins (it holds the owner's newest rules, updated 23 Dec 2026).**
+> **OWNER RULE (23 Dec 2026): NO "Source:" or "Representative photo/footage" lines anywhere — never on post images, never on Reel overlays/end cards, and never in captions. Always fetch actual original photos from the web (source articles, newsrooms, NGOs, official releases) before falling back to stock.**
 > 0. **NO METRICOOL — WEEKLY BATCHES, ₹0 (owner, 2 Dec 2026).** Never call any Metricool tool and never schedule anything yourself. The owner schedules by hand in Meta Business Suite (Instagram + Facebook posts, Reels, Stories) and YouTube Studio (Shorts). The pipeline runs **twice a week**: Sunday builds **Batch A = Mon–Thu**, Wednesday builds **Batch B = Fri–Sun** (see "Weekly batches" below). Ignore every Metricool step anywhere else in this README.
 > 1. **Reels:** ONE Reel a day for 19:00 on its own fresh topic (see "Reel" below), built with the VO-first pattern. Do NOT turn carousels into Reels. If `posts/<date>/reel_plan.md` says STATUS: DONE, the Reel is done.
 > 2. **Media:** download every Canva PNG into `posts/<date>/` (Canva links expire). File names: `p1.png`, `p2_1..5.png`, `p3.png`, `p4_1..5.png`, `p4_story.png`, `reel.mp4`.

@@ -175,34 +175,89 @@ class PexelsClient:
         return None
 
 
-def try_download_primary_photo(url: str | None, dest_dir: Path, credit: str | None = None) -> DownloadedMedia | None:
-    """Attempt to download a verified primary-source photo (e.g. PIB/NGO press photo)."""
+def try_download_primary_photo(
+    url: str | None,
+    dest_dir: Path,
+    credit: str | None = None,
+    referer: str | None = None,
+) -> DownloadedMedia | None:
+    """Attempt to download an actual original web photo (PIB/NGO/newsroom/article photo)."""
     if not url or not url.startswith(("http://", "https://")):
         return None
     dest_dir.mkdir(parents=True, exist_ok=True)
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        )
+    }
+    if referer:
+        headers["Referer"] = referer
     try:
-        r = requests.get(url, headers={"User-Agent": USER_AGENT}, timeout=20)
+        r = requests.get(url, headers=headers, timeout=20)
         if not r.ok or len(r.content) < 25_000:
             return None
         ctype = r.headers.get("Content-Type", "").lower()
-        if "image/" not in ctype:
+        if ctype and "image/" not in ctype and "octet-stream" not in ctype:
             return None
-        out = dest_dir / "primary_source_photo.jpg"
-        out.write_bytes(r.content)
-        with Image.open(out) as im:
-            w, h = im.size
-            if w < 640 or h < 480:
+        from io import BytesIO
+        with Image.open(BytesIO(r.content)) as im:
+            rgb = im.convert("RGB")
+            w, h = rgb.size
+            if w < 640 or h < 420:
                 return None
+            out = dest_dir / "primary_source_photo.jpg"
+            rgb.save(out, format="JPEG", quality=94)
         return DownloadedMedia(
             path=out,
             is_photo=True,
-            source_id="primary",
-            source_label=credit or "Primary source photo",
+            source_id="original_web",
+            source_label=credit or "Original web photo",
             source_url=url,
             is_representative=False,
         )
     except Exception:
         return None
+
+
+def try_fetch_original_article_photo(
+    article_urls: list[str],
+    dest_dir: Path,
+    credit: str | None = None,
+) -> DownloadedMedia | None:
+    """Scrape og:image / twitter:image from verified source articles to get actual original photos."""
+    headers = {
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        )
+    }
+    for page_url in article_urls:
+        if not page_url or not page_url.startswith(("http://", "https://")):
+            continue
+        try:
+            r = requests.get(page_url, headers=headers, timeout=20)
+            if not r.ok:
+                continue
+            html = r.text
+            candidates: list[str] = []
+            for pat in (
+                r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+                r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']',
+                r'<meta[^>]+name=["\']twitter:image["\'][^>]+content=["\']([^"\']+)["\']',
+            ):
+                candidates.extend(re.findall(pat, html, re.I))
+            for cand in candidates:
+                cand = cand.replace("&amp;", "&").strip()
+                low = cand.lower()
+                if any(bad in low for bad in ("logo", "favicon", "avatar", "default-og", "placeholder", "icon")):
+                    continue
+                found = try_download_primary_photo(cand, dest_dir, credit=credit, referer=page_url)
+                if found is not None:
+                    return found
+        except Exception:
+            continue
+    return None
 
 
 def _alignment_to_words(alignment: dict[str, Any]) -> list[tuple[str, float, float]]:

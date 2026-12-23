@@ -26,9 +26,6 @@ Even better: they train local village women to run Soil Doctor clinics — givin
 
 Tag someone who loves rural innovation made in India 💛👇
 
-Sources: The Better India (23 Dec 2026), NITI Aayog Frontier Tech Hub
-Representative photo (Pexels), not of the people named.
-
 #TheImpactStory #GrassrootsChangemaker #IndianFarmers #AgriTech #RuralWomen #SoilHealth #GoodNews
 ```
 **Sources:** https://thebetterindia.com/farming/ekosight-portable-soil-testing-kit-farmers-12933653, https://frontiertech.niti.gov.in/story/healing-india-from-the-ground-up-how-soil-science-is-boosting-farmer-incomes/
@@ -37,7 +34,7 @@ Representative photo (Pexels), not of the people named.
 ## 2) 19:00 · Instagram + Facebook · Reel (26.47 s)
 **File:** [reel.mp4](https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-24/reel.mp4) · **Cover:** [reel_cover.png](https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-24/reel_cover.png)
 **Voiceover:** monika_warm (``) — Skipped VO by CLI flag (captions-only with music bed).
-**Music:** Bright F-major acoustic plucks + gentle pulse (96 bpm) (non-AI, sidechain-ducked). Add music in app: **NO**.
+**Music:** Proud driving D-major power-piano stabs + kick/clap + strings (112 bpm) (non-AI, sidechain-ducked). Add music in app: **NO**.
 
 **Caption:**
 ```text
@@ -52,9 +49,6 @@ According to the World Intellectual Property Indicators 2026 (shared in DPIIT's 
 
 Share this with an inventor, builder, or woman in STEM who inspires you 💛👇
 
-Source: DPIIT Year-End Review 2026 via PIB Delhi (22 Dec 2026), citing World IP Indicators 2026
-Representative footage (Pexels).
-
 #TheImpactStory #WomenInSTEM #MakeInIndia #IndianInnovation #StartupIndia #Patents #GoodNews
 ```
 **Sources:** https://www.pib.gov.in/PressReleaseDetail.aspx?PRID=2352952&reg=3&lang=1
@@ -65,7 +59,7 @@ Representative footage (Pexels).
 
 ## Automated QC
 - **Post:** 1080x1440 PNG
-- **Reel:** 1080x1920 @ 30/1 fps, 26.47 s, 8.57 MB, audio=True
+- **Reel:** 1080x1920 @ 30/1 fps, 26.47 s, 8.54 MB, audio=True
 - **Story:** 1080x1920 PNG
 
 ## Engagement list (top 3 first)

@@ -209,34 +209,35 @@ def render_photo_post(
     # Body paragraph
     body_y = after_hl + 22
     footer_top = POST_H - 135
-    credit_reserve = 56
+    credit_reserve = 56 if source_line.strip() else 12
     avail_body_h = max(120, footer_top - credit_reserve - body_y)
     body_font, body_lines = fit_text(
         draw,
         body,
         weight="Regular",
-        max_size=31,
+        max_size=32,
         min_size=24,
         max_width=text_w,
         max_lines=5,
         max_height=avail_body_h,
-        line_height_mult=1.36,
+        line_height_mult=1.38,
     )
-    after_body = _draw_token_lines(draw, body_lines, body_font, MARGIN_X, body_y, body_rgb, highlight_rgb, 1.36)
+    after_body = _draw_token_lines(draw, body_lines, body_font, MARGIN_X, body_y, body_rgb, highlight_rgb, 1.38)
 
-    # Source + photo attribution line
-    credit_y = max(after_body + 16, footer_top - 48)
-    credit_font, credit_lines = fit_text(
-        draw,
-        source_line,
-        weight="Light",
-        max_size=21,
-        min_size=18,
-        max_width=text_w,
-        max_lines=2,
-        line_height_mult=1.25,
-    )
-    _draw_token_lines(draw, credit_lines, credit_font, MARGIN_X, credit_y, credit_rgb, credit_rgb, 1.25)
+    # Optional attribution line (omitted by default per owner rule, 23 Dec 2026)
+    if source_line.strip():
+        credit_y = max(after_body + 16, footer_top - 48)
+        credit_font, credit_lines = fit_text(
+            draw,
+            source_line,
+            weight="Light",
+            max_size=21,
+            min_size=18,
+            max_width=text_w,
+            max_lines=2,
+            line_height_mult=1.25,
+        )
+        _draw_token_lines(draw, credit_lines, credit_font, MARGIN_X, credit_y, credit_rgb, credit_rgb, 1.25)
 
     # Footer: brand horizontal logo left, @theimpactstory right
     lg = Image.open(logo_path(style.logo_variant)).convert("RGBA")

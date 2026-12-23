@@ -46,8 +46,8 @@ class FeedPostPlan(BaseModel):
     caption: str = Field(
         description=(
             "Instagram/Facebook caption: 1-line hook with one emoji, 2-4 warm story lines, "
-            "a question or 'Save this 🔖' CTA, 'Source(s): ...', representative photo note if applicable, "
-            "and 6-8 hashtags starting with #TheImpactStory."
+            "a question or 'Save this 🔖' CTA, and 6-8 hashtags starting with #TheImpactStory. "
+            "NEVER add 'Source:', 'Sources:', or 'Representative photo' lines."
         )
     )
 
@@ -92,12 +92,13 @@ class ReelPlan(BaseModel):
         description="6-8 specific Indian documentary Pexels video/photo queries matching each beat of the script."
     )
     facts: list[str] = Field(description="3-6 verified facts with exact figures and dates.")
-    source_label: str = Field(description="Short source citation (e.g. 'PIB & The Hindu (22 Dec 2026)').")
+    source_label: str = Field(description="Short source citation for internal audit log only (NOT displayed on post/caption).")
     source_urls: list[str] = Field(description="2+ verified URLs supporting the Reel facts.")
     caption: str = Field(
         description=(
             "Instagram/Facebook Reel caption: 1-line hook with 1 emoji, 2-4 lines with key stats, "
-            "warm share CTA, 'Source(s): ...', 'Representative footage.' line, and 6-8 hashtags starting with #TheImpactStory."
+            "warm share CTA, and 6-8 hashtags starting with #TheImpactStory. "
+            "NEVER add 'Source:', 'Sources:', or 'Representative footage' lines."
         )
     )
 
@@ -134,9 +135,10 @@ NON-NEGOTIABLE EDITORIAL RULES:
 2. FRESHNESS: Both stories MUST be genuine news published between {min_pub.isoformat()} and {yesterday.isoformat()} (within the last 48-72 hours). Check publication dates before selecting! Do NOT pick old evergreen stories unless a brand-new milestone happened in the last 48 hours.
 3. ACCURACY: Every name, number, place, and date MUST be verified directly from primary sources (PIB, ministry/state releases, company/NGO newsrooms, csr.gov.in) or at least TWO independent reliable Indian publications (The Hindu, Indian Express, PTI, Deccan Herald, The Better India, YourStory SocialStory, Down To Earth, India CSR, Mongabay India, ET, BusinessLine, Lokmat, TOI). Never invent quotes, stats, or Instagram handles.
 4. SEPARATE TOPICS: The 09:00 Feed Post and the 19:00 Reel MUST be two completely different stories.
-5. NO POLITICIANS/CELEBRITIES IN PHOTOS: Leave `real_photo_url` null if any photo shows a politician, minister, official, or film/sports celebrity.
-6. VISUAL QUERIES: All Pexels queries must depict authentic Indian people/scenes (include "india" or "indian" where natural; avoid generic western offices/cities).
-7. VOICE POOL (pick by story emotion for the Reel):
+5. ACTUAL ORIGINAL PHOTOS FIRST (owner rule, 23 Dec 2026): Always find and populate `real_photo_url` with a direct high-res original photo URL from the source article, NGO, company newsroom, or official release (skipping only photos with identifiable politicians/ministers).
+6. NO SOURCE OR REPRESENTATIVE LINES (owner rule, 23 Dec 2026): NEVER include "Source:", "Sources:", "Representative photo", or "Representative footage" lines in captions (keep sources in `source_urls` / `source_label` metadata only).
+7. VISUAL QUERIES: All Pexels fallback queries must depict authentic Indian people/scenes (include "india" or "indian" where natural; avoid generic western offices/cities).
+8. VOICE POOL (pick by story emotion for the Reel):
 {voices_desc}
 
 DO NOT REPEAT ANY TOPIC/PERSON/PROGRAMME COVERED IN THE LAST 60 DAYS:

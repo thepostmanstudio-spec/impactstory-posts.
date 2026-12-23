@@ -26,9 +26,6 @@ With 162.21 GW more already awarded and 47.47 GW tendered, India is powering ste
 
 Have you spotted rooftop solar growing in your city or town? Tell us below 👇
 
-Sources: Ministry of New & Renewable Energy via PIB Delhi (22 Dec 2026), Sarkaritel (22 Dec 2026)
-Representative photo (Pexels).
-
 #TheImpactStory #IndiaInNumbers #RenewableEnergy #SolarIndia #CleanEnergy #GreenIndia #GoodNews
 ```
 **Sources:** https://www.pib.gov.in/PressReleasePage.aspx?PRID=2353070&reg=3&lang=1, https://www.sarkaritel.com/india-renewable-energy-capacity-309-gw-123-billion-investment/
@@ -37,7 +34,7 @@ Representative photo (Pexels).
 ## 2) 19:00 · Instagram + Facebook · Reel (26.47 s)
 **File:** [reel.mp4](https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-23/reel.mp4) · **Cover:** [reel_cover.png](https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-23/reel_cover.png)
 **Voiceover:** monika_upbeat (``) — Skipped VO by CLI flag (captions-only with music bed).
-**Music:** Proud driving D-major power-piano stabs + kick/clap + strings (112 bpm) (non-AI, sidechain-ducked). Add music in app: **NO**.
+**Music:** Upbeat A-major celebratory rhythm + crisp piano chords (108 bpm) (non-AI, sidechain-ducked). Add music in app: **NO**.
 
 **Caption:**
 ```text
@@ -52,9 +49,6 @@ India's young archers finished at the very top of the medal table at the 2026 As
 
 Share this to cheer for India's next generation of champions 💛👇
 
-Sources: World Archery (22 Dec 2026), The Logical Indian (22 Dec 2026)
-Representative footage (Pexels), not of the athletes named.
-
 #TheImpactStory #IndianArchery #YouthChampions #TeamIndia #ProudIndian #IndianSports #GoodNews
 ```
 **Sources:** https://www.worldarchery.sport/news/202757/team-events-lift-india-past-chinese-taipei-2026-asian-youth-archery-championships, https://thelogicalindian.com/india-youth-archery-19-medals-138158/
@@ -65,7 +59,7 @@ Representative footage (Pexels), not of the athletes named.
 
 ## Automated QC
 - **Post:** 1080x1440 PNG
-- **Reel:** 1080x1920 @ 30/1 fps, 26.47 s, 10.89 MB, audio=True
+- **Reel:** 1080x1920 @ 30/1 fps, 26.47 s, 11.77 MB, audio=True
 - **Story:** 1080x1920 PNG
 
 ## Engagement list (top 3 first)
