@@ -4,6 +4,10 @@ on:
   schedule:
     # 09:03..21:03 IST = 03:33..15:33 UTC every day
     - cron: "33 3-15 * * *"
+    # Backup retry at HH:18 IST in case GitHub drops an :03 tick (publisher is idempotent)
+    - cron: "48 3-15 * * *"
+    # 22:03 IST catch-up tick for the 21:00 Story
+    - cron: "33 16 * * *"
   workflow_dispatch:
     inputs:
       date:

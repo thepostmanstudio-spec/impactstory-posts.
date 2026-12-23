@@ -48,7 +48,7 @@ from automation.media_fetcher import (
 )
 from automation.music_beds import pick_music_bed
 from automation.notify import send_notification
-from automation.post_renderer import render_photo_post, render_story_card
+from automation.post_renderer import render_carousel_deck, render_photo_post, render_story_card
 from automation.reel_renderer import CounterSpec, PhraseSpec, ReelSpec, ShotSpec, probe_video_qc, render_reel
 from automation.research import DailyKitPlan, research_daily_kit
 import re
@@ -153,7 +153,11 @@ def _write_post_guide(
 ) -> None:
     d_str = target_date.isoformat()
     nice_date = target_date.strftime("%a %-d %b %Y")
-    p1_url = raw_github_url(f"posts/{d_str}/p1.png")
+    p1_item = pub_doc["items"][0]
+    p1_urls = p1_item.get("media", [raw_github_url(f"posts/{d_str}/p1.png")])
+    is_carousel = p1_item.get("type") == "carousel" and len(p1_urls) > 1
+    p1_type_label = f"Carousel ({len(p1_urls)} slides)" if is_carousel else "Post (1 image)"
+    p1_files_md = " · ".join(f"[{Path(u).name}]({u})" for u in p1_urls)
     reel_url = raw_github_url(f"posts/{d_str}/reel.mp4")
     cover_url = raw_github_url(f"posts/{d_str}/reel_cover.png")
     story_url = raw_github_url(f"posts/{d_str}/story.png")
@@ -171,12 +175,12 @@ Everything goes live automatically on Instagram **@theimpactstory** and Facebook
 
 | Time (IST) | Type | Item |
 |---|---|---|
-| 09:00 | Post | {plan.feed_post.headline.replace('*', '')} |
+| 09:00 | {p1_type_label} | {plan.feed_post.headline.replace('*', '')} |
 | 19:00 | Reel ({qc_summary['reel']['duration_s']} s) | {plan.reel.topic} |
 | 21:00 | Story | NEW REEL card |
 
-## 1) 09:00 · Instagram + Facebook · Post (1 image) — {plan.feed_post.tag}
-**File:** [p1.png]({p1_url})
+## 1) 09:00 · Instagram + Facebook · {p1_type_label} — {plan.feed_post.tag}
+**Files:** {p1_files_md}
 {single_note}
 **Caption:**
 ```text
@@ -201,7 +205,7 @@ Everything goes live automatically on Instagram **@theimpactstory** and Facebook
 **File:** [story.png]({story_url}) — Reel cover framed on series colour with `NEW REEL` pill.
 
 ## Automated QC
-- **Post:** {qc_summary['p1']['width']}x{qc_summary['p1']['height']} PNG
+- **Post:** {qc_summary['p1']['width']}x{qc_summary['p1']['height']} PNG ({qc_summary['p1'].get('slides', 1)} slide(s))
 - **Reel:** {qc_summary['reel']['width']}x{qc_summary['reel']['height']} @ {qc_summary['reel']['fps']} fps, {qc_summary['reel']['duration_s']} s, {qc_summary['reel']['size_mb']} MB, audio={qc_summary['reel']['has_audio']}
 - **Story:** {qc_summary['story']['width']}x{qc_summary['story']['height']} PNG
 
@@ -271,16 +275,70 @@ def build_daily_kit(
             if post_media is None:
                 post_media = wikimedia.fetch_photo(plan.feed_post.pexels_photo_queries, scratch)
 
-        # Owner rule (23 Dec 2026): never render Source or Representative lines on the post image
-        p1_path = render_photo_post(
-            photo_path=post_media.path,
-            headline=plan.feed_post.headline,
-            body=plan.feed_post.body,
-            source_line="",
-            style=style,
-            out_path=out_dir / "p1.png",
-            tag=plan.feed_post.tag,
-        )
+        # Owner rule (23 Dec 2026): never render Source or Representative lines on post images/slides
+        is_carousel = style.post_format == "carousel" and len(plan.feed_post.carousel_slides) >= 2
+        if is_carousel:
+            # Fetch extra authentic photos from source articles for middle slides if available
+            extra_photos = try_fetch_original_article_photos(
+                plan.feed_post.source_urls,
+                scratch / "carousel_photos",
+                credit=plan.feed_post.real_photo_credit or "",
+                limit=len(plan.feed_post.carousel_slides),
+            )
+            slide_specs: list[dict[str, Any]] = []
+            for idx, sl in enumerate(plan.feed_post.carousel_slides):
+                sl_photo: Path | None = None
+                if idx + 1 < len(extra_photos):
+                    sl_photo = extra_photos[idx + 1].path
+                elif sl.photo_query and not local_photo_override:
+                    try:
+                        wm_list = wikimedia.fetch_photos([sl.photo_query], scratch / "carousel_wm", count=1, prefix=f"sl{idx}")
+                        if wm_list:
+                            sl_photo = wm_list[0].path
+                    except Exception:
+                        sl_photo = None
+                slide_specs.append(
+                    {
+                        "badge": sl.badge,
+                        "headline": sl.headline,
+                        "body": sl.body,
+                        "stat_pill": sl.stat_pill,
+                        "photo_path": sl_photo,
+                    }
+                )
+            cta_hl = (
+                "Know someone who *needs* this opportunity?"
+                if "scholarship" in style.name.lower() or "benefit" in style.name.lower()
+                else "Which CSR story *inspired* you most?"
+            )
+            p1_paths = render_carousel_deck(
+                cover_photo_path=post_media.path,
+                cover_headline=plan.feed_post.headline,
+                cover_body=plan.feed_post.body,
+                slides=slide_specs,
+                style=style,
+                out_dir=out_dir,
+                tag=plan.feed_post.tag,
+                cta_headline=cta_hl,
+            )
+            p1_type = "carousel"
+            p1_files = [p.name for p in p1_paths]
+            p1_media_urls = [raw_github_url(f"posts/{d_str}/{p.name}") for p in p1_paths]
+            p1_path = p1_paths[0]
+        else:
+            p1_path = render_photo_post(
+                photo_path=post_media.path,
+                headline=plan.feed_post.headline,
+                body=plan.feed_post.body,
+                source_line="",
+                style=style,
+                out_path=out_dir / "p1.png",
+                tag=plan.feed_post.tag,
+            )
+            p1_paths = [p1_path]
+            p1_type = "image"
+            p1_files = ["p1.png"]
+            p1_media_urls = [raw_github_url(f"posts/{d_str}/p1.png")]
 
         # 3. Fetch real original photos / clips for 19:00 Reel (works with zero Pexels key!)
         if local_reel_media_dir:
@@ -375,7 +433,7 @@ def build_daily_kit(
     st_im = Image.open(story_path)
     reel_qc = probe_video_qc(reel_mp4)
     qc_summary = {
-        "p1": {"width": p1_im.width, "height": p1_im.height},
+        "p1": {"width": p1_im.width, "height": p1_im.height, "slides": len(p1_paths), "type": p1_type},
         "story": {"width": st_im.width, "height": st_im.height},
         "reel": reel_qc,
     }
@@ -391,7 +449,7 @@ def build_daily_kit(
             {
                 "id": "p1",
                 "time": "09:00",
-                "format": "hero",
+                "format": "carousel" if p1_type == "carousel" else "hero",
                 "pillar": style.pillar,
                 "tag": plan.feed_post.tag,
                 "headline": plan.feed_post.headline,
@@ -400,12 +458,13 @@ def build_daily_kit(
                 "place": plan.feed_post.place,
                 "programme": plan.feed_post.programme,
                 "facts": plan.feed_post.facts,
+                "organization_handles": plan.feed_post.organization_handles,
                 "source": plan.feed_post.source_label,
                 "source_urls": plan.feed_post.source_urls,
                 "single_source_warning": plan.feed_post.single_source_warning,
                 "caption": plan.feed_post.caption,
-                "files": ["p1.png"],
-                "media": [raw_github_url(f"posts/{d_str}/p1.png")],
+                "files": p1_files,
+                "media": p1_media_urls,
                 "photos": [
                     {
                         "page": 1,
@@ -427,6 +486,7 @@ def build_daily_kit(
             "topic": plan.reel.topic,
             "hook": " ".join(plan.reel.hook_lines[:2]),
             "facts": plan.reel.facts,
+            "organization_handles": plan.reel.organization_handles,
             "source_urls": plan.reel.source_urls,
             "voiceover": {
                 "voice": f"{vo.voice_name} ({vo.voice_id})",
@@ -467,9 +527,9 @@ def build_daily_kit(
                 "id": "p1",
                 "slot": "09:00",
                 "publish_at": "09:03",
-                "type": "image",
+                "type": p1_type,
                 "networks": ["instagram", "facebook"],
-                "media": [raw_github_url(f"posts/{d_str}/p1.png")],
+                "media": p1_media_urls,
                 "caption": plan.feed_post.caption,
                 "ai_generated": False,
                 "status": "planned",

@@ -355,3 +355,324 @@ def render_story_card(
     out.parent.mkdir(parents=True, exist_ok=True)
     canvas.convert("RGB").save(out, format="PNG", optimize=True)
     return out
+
+
+def _draw_footer(
+    canvas: Image.Image,
+    draw: ImageDraw.ImageDraw,
+    style: SeriesStyle,
+    right_label: str = HANDLE,
+    pill_right: bool = False,
+) -> None:
+    """Draw the standard bottom footer: horizontal brand logo left + handle or SWIPE pill right."""
+    headline_rgb = hex_to_rgb(style.headline_hex)
+    pill_rgb = hex_to_rgb(style.pill_hex)
+    pill_text_rgb = hex_to_rgb(style.pill_text_hex)
+
+    lg = Image.open(logo_path(style.logo_variant)).convert("RGBA")
+    target_lw = 240
+    target_lh = int(round(lg.height * target_lw / lg.width))
+    lg_resized = lg.resize((target_lw, target_lh), Image.Resampling.LANCZOS)
+    logo_y = POST_H - 52 - target_lh
+    canvas.alpha_composite(lg_resized, (MARGIN_X, logo_y))
+
+    if pill_right:
+        f = load_font("Bold", 26)
+        tw = draw.textlength(right_label, font=f)
+        ph = 54
+        pw = tw + 48
+        px = POST_W - MARGIN_X - pw
+        py = logo_y + (target_lh - ph) / 2
+        draw.rounded_rectangle((px, py, px + pw, py + ph), radius=ph / 2, fill=pill_rgb + (255,))
+        tb = draw.textbbox((0, 0), right_label, font=f)
+        th = tb[3] - tb[1]
+        draw.text((px + 24, py + (ph - th) / 2 - tb[1]), right_label, font=f, fill=pill_text_rgb + (255,))
+    else:
+        handle_font = load_font("Medium", 28)
+        hw = draw.textlength(right_label, font=handle_font)
+        hb = draw.textbbox((0, 0), right_label, font=handle_font)
+        hh = hb[3] - hb[1]
+        draw.text(
+            (POST_W - MARGIN_X - hw, logo_y + (target_lh - hh) / 2 - hb[1]),
+            right_label,
+            font=handle_font,
+            fill=headline_rgb + (255,),
+        )
+
+
+def _tint_rgb(rgb: tuple[int, int, int], delta: int) -> tuple[int, int, int]:
+    return (
+        max(0, min(255, rgb[0] + delta)),
+        max(0, min(255, rgb[1] + delta)),
+        max(0, min(255, rgb[2] + delta)),
+    )
+
+
+def _draw_slide_counter(
+    draw: ImageDraw.ImageDraw,
+    slide_num: int,
+    total_slides: int,
+    style: SeriesStyle,
+    on_photo: bool = False,
+) -> None:
+    label = f"{slide_num} / {total_slides}"
+    f = load_font("Bold", 26)
+    tw = draw.textlength(label, font=f)
+    ph = 50
+    pw = tw + 40
+    px = POST_W - MARGIN_X - pw
+    py = 56
+    if on_photo:
+        bg = (15, 22, 24, 215)
+        fg = (255, 255, 255, 255)
+    else:
+        panel_rgb = hex_to_rgb(style.panel_hex)
+        is_light_panel = (panel_rgb[0] * 0.299 + panel_rgb[1] * 0.587 + panel_rgb[2] * 0.114) > 155
+        bg = _tint_rgb(panel_rgb, -24 if is_light_panel else 22) + (255,)
+        fg = hex_to_rgb(style.headline_hex) + (255,)
+    draw.rounded_rectangle((px, py, px + pw, py + ph), radius=ph / 2, fill=bg)
+    tb = draw.textbbox((0, 0), label, font=f)
+    th = tb[3] - tb[1]
+    draw.text((px + 20, py + (ph - th) / 2 - tb[1]), label, font=f, fill=fg)
+
+
+def render_carousel_deck(
+    cover_photo_path: str | Path,
+    cover_headline: str,
+    cover_body: str,
+    slides: list[dict[str, str | Path | None]],
+    style: SeriesStyle,
+    out_dir: str | Path,
+    tag: str | None = None,
+    cta_headline: str = "Save this for *later* & share the impact",
+    focus_x: float = 0.5,
+    focus_y: float = 0.35,
+) -> list[Path]:
+    """Render a complete 1080x1440 portrait Carousel (Cover + Content slides + Save/Share CTA).
+
+    Each item in `slides` is a dict with keys:
+      badge (str), headline (str), body (str), stat_pill (str, optional), photo_path (Path|str|None, optional)
+    """
+    panel_rgb = hex_to_rgb(style.panel_hex)
+    pill_rgb = hex_to_rgb(style.pill_hex)
+    pill_text_rgb = hex_to_rgb(style.pill_text_hex)
+    headline_rgb = hex_to_rgb(style.headline_hex)
+    highlight_rgb = hex_to_rgb(style.highlight_hex)
+    body_rgb = hex_to_rgb(style.body_hex)
+    is_light_panel = (panel_rgb[0] * 0.299 + panel_rgb[1] * 0.587 + panel_rgb[2] * 0.114) > 155
+    card_bg = _tint_rgb(panel_rgb, -18 if is_light_panel else 16) + (255,)
+    bar_bg = _tint_rgb(panel_rgb, -32 if is_light_panel else 28) + (255,)
+
+    out_root = Path(out_dir)
+    out_root.mkdir(parents=True, exist_ok=True)
+    total_slides = len(slides) + 2  # Slide 1 (cover) + middle slides + closing CTA slide
+    rendered_paths: list[Path] = []
+    text_w = POST_W - 2 * MARGIN_X
+
+    # --- SLIDE 1: Cover Hook ---
+    c1 = Image.new("RGBA", (POST_W, POST_H), panel_rgb + (255,))
+    photo_h = 800
+    fade_start = 500
+    photo = cover_crop(Image.open(cover_photo_path), POST_W, photo_h, focus_x=focus_x, focus_y=focus_y).convert("RGBA")
+    alpha = np.full((photo_h, POST_W), 255, dtype=np.uint8)
+    ys = np.arange(fade_start, photo_h, dtype=np.float32)
+    t = (ys - fade_start) / float(photo_h - fade_start)
+    fade_curve = 1.0 - (3 * t * t - 2 * t * t * t)
+    alpha[fade_start:photo_h, :] = np.clip(fade_curve * 255.0, 0, 255).astype(np.uint8)[:, None]
+    photo.putalpha(Image.fromarray(alpha, mode="L"))
+    c1.alpha_composite(photo, (0, 0))
+
+    d1 = ImageDraw.Draw(c1, "RGBA")
+    _draw_slide_counter(d1, 1, total_slides, style, on_photo=True)
+
+    tag_text = (tag or style.tag_default).strip().upper()
+    pill_font = load_font("Bold", 28)
+    tw = d1.textlength(tag_text, font=pill_font)
+    pill_h = 64
+    pill_pad_x = 34
+    pill_y = 724
+    d1.rounded_rectangle((MARGIN_X, pill_y, MARGIN_X + tw + 2 * pill_pad_x, pill_y + pill_h), radius=pill_h // 2, fill=pill_rgb + (255,))
+    tb = d1.textbbox((0, 0), tag_text, font=pill_font)
+    d1.text((MARGIN_X + pill_pad_x, pill_y + (pill_h - (tb[3] - tb[1])) / 2 - tb[1]), tag_text, font=pill_font, fill=pill_text_rgb + (255,))
+
+    hl_y = pill_y + pill_h + 26
+    hl_font, hl_lines = fit_text(d1, cover_headline, "Bold", 64, 44, text_w, 3, max_height=230, line_height_mult=1.18)
+    after_hl = _draw_token_lines(d1, hl_lines, hl_font, MARGIN_X, hl_y, headline_rgb, highlight_rgb, 1.18)
+
+    body_y = after_hl + 22
+    avail_h = max(110, (POST_H - 145) - body_y)
+    bf, bl = fit_text(d1, cover_body, "Regular", 32, 24, text_w, 4, max_height=avail_h, line_height_mult=1.35)
+    _draw_token_lines(d1, bl, bf, MARGIN_X, body_y, body_rgb, highlight_rgb, 1.35)
+
+    _draw_footer(c1, d1, style, right_label="SWIPE  >>", pill_right=True)
+    p1 = out_root / "p1_s1.png"
+    c1.convert("RGB").save(p1, format="PNG", optimize=True)
+    rendered_paths.append(p1)
+
+    # --- SLIDES 2..N-1: Content Cards ---
+    for idx, sl in enumerate(slides, start=2):
+        cs = Image.new("RGBA", (POST_W, POST_H), panel_rgb + (255,))
+        ds = ImageDraw.Draw(cs, "RGBA")
+        _draw_slide_counter(ds, idx, total_slides, style, on_photo=False)
+
+        badge_text = str(sl.get("badge") or f"{idx - 1:02d}").strip().upper()
+        bf_pill = load_font("Bold", 26)
+        btw = ds.textlength(badge_text, font=bf_pill)
+        bph = 58
+        bpx = 30
+        bpy = 52
+        ds.rounded_rectangle((MARGIN_X, bpy, MARGIN_X + btw + 2 * bpx, bpy + bph), radius=bph // 2, fill=pill_rgb + (255,))
+        btb = ds.textbbox((0, 0), badge_text, font=bf_pill)
+        ds.text((MARGIN_X + bpx, bpy + (bph - (btb[3] - btb[1])) / 2 - btb[1]), badge_text, font=bf_pill, fill=pill_text_rgb + (255,))
+
+        sl_photo = sl.get("photo_path")
+        has_photo = bool(sl_photo and Path(str(sl_photo)).exists())
+        cur_y = 160
+        if has_photo:
+            box_w = POST_W - 2 * MARGIN_X
+            box_h = 460
+            im_p = cover_crop(Image.open(str(sl_photo)), box_w, box_h, focus_x=0.5, focus_y=0.35).convert("RGBA")
+            mask = Image.new("L", (box_w, box_h), 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, box_w, box_h), radius=30, fill=255)
+            rounded_p = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
+            rounded_p.paste(im_p, (0, 0), mask)
+            ds.rounded_rectangle(
+                (MARGIN_X - 4, cur_y - 4, MARGIN_X + box_w + 4, cur_y + box_h + 4),
+                radius=34,
+                fill=pill_rgb + (255,),
+            )
+            cs.alpha_composite(rounded_p, (MARGIN_X, cur_y))
+            ds = ImageDraw.Draw(cs, "RGBA")
+            cur_y += box_h + 44
+        else:
+            card_top = 180
+            card_bot = POST_H - 180
+            ds.rounded_rectangle(
+                (MARGIN_X, card_top, POST_W - MARGIN_X, card_bot),
+                radius=36,
+                fill=card_bg,
+                outline=pill_rgb + (200,),
+                width=3,
+            )
+            cur_y = card_top + 78
+
+        inner_x = MARGIN_X if has_photo else MARGIN_X + 56
+        inner_w = text_w if has_photo else text_w - 112
+
+        sh_font, sh_lines = fit_text(
+            ds,
+            str(sl.get("headline", "")),
+            "Bold",
+            60 if not has_photo else 54,
+            38,
+            inner_w,
+            3,
+            max_height=240,
+            line_height_mult=1.2,
+        )
+        after_sh = _draw_token_lines(ds, sh_lines, sh_font, inner_x, cur_y, headline_rgb, highlight_rgb, 1.2)
+
+        div_y = after_sh + 26
+        ds.rounded_rectangle((inner_x, div_y, inner_x + 120, div_y + 7), radius=4, fill=pill_rgb + (255,))
+
+        stat_pill = str(sl.get("stat_pill") or "").strip()
+        sb_y = div_y + 38
+        reserve_bottom = 280 if stat_pill else 185
+        avail_sb = max(140, (POST_H - reserve_bottom) - sb_y)
+        sb_font, sb_lines = fit_text(
+            ds,
+            str(sl.get("body", "")),
+            "Regular",
+            36 if not has_photo else 32,
+            24,
+            inner_w,
+            6,
+            max_height=avail_sb,
+            line_height_mult=1.42,
+        )
+        after_sb = _draw_token_lines(ds, sb_lines, sb_font, inner_x, sb_y, body_rgb, highlight_rgb, 1.42)
+
+        if stat_pill:
+            sp_font = load_font("Bold", 30)
+            stw = ds.textlength(stat_pill, font=sp_font)
+            sph = 68
+            spw = min(inner_w, stw + 64)
+            spy = min(POST_H - 245, after_sb + 44)
+            ds.rounded_rectangle((inner_x, spy, inner_x + spw, spy + sph), radius=sph // 2, fill=pill_rgb + (255,))
+            stb = ds.textbbox((0, 0), stat_pill, font=sp_font)
+            ds.text(
+                (inner_x + 32, spy + (sph - (stb[3] - stb[1])) / 2 - stb[1]),
+                stat_pill,
+                font=sp_font,
+                fill=pill_text_rgb + (255,),
+            )
+
+        _draw_footer(cs, ds, style, right_label="SWIPE  >>", pill_right=True)
+        ps = out_root / f"p1_s{idx}.png"
+        cs.convert("RGB").save(ps, format="PNG", optimize=True)
+        rendered_paths.append(ps)
+
+    # --- FINAL SLIDE: Save & Share CTA ---
+    cl = Image.new("RGBA", (POST_W, POST_H), panel_rgb + (255,))
+    dl = ImageDraw.Draw(cl, "RGBA")
+    _draw_slide_counter(dl, total_slides, total_slides, style, on_photo=False)
+
+    dl.rounded_rectangle(
+        (MARGIN_X, 165, POST_W - MARGIN_X, POST_H - 185),
+        radius=40,
+        fill=card_bg,
+        outline=pill_rgb + (210,),
+        width=4,
+    )
+
+    cta_pill = "SAVE & SHARE"
+    cpf = load_font("Bold", 28)
+    ctw = dl.textlength(cta_pill, font=cpf)
+    cph = 64
+    cpw = ctw + 68
+    cpx = (POST_W - cpw) / 2
+    cpy = 240
+    dl.rounded_rectangle((cpx, cpy, cpx + cpw, cpy + cph), radius=cph // 2, fill=pill_rgb + (255,))
+    ctb = dl.textbbox((0, 0), cta_pill, font=cpf)
+    dl.text((cpx + 34, cpy + (cph - (ctb[3] - ctb[1])) / 2 - ctb[1]), cta_pill, font=cpf, fill=pill_text_rgb + (255,))
+
+    ch_font, ch_lines = fit_text(dl, cta_headline, "Bold", 62, 42, text_w - 120, 3, max_height=240, line_height_mult=1.2)
+    cur_cy = cpy + cph + 56
+    space_w = dl.textlength(" ", font=ch_font)
+    lh = int(round(ch_font.size * 1.2))
+    for line in ch_lines:
+        lw_px = sum(_word_width(dl, w, ch_font) for w in line) + space_w * max(0, len(line) - 1)
+        cx = (POST_W - lw_px) / 2
+        for word in line:
+            for txt, is_hi in word:
+                dl.text((cx, cur_cy), txt, font=ch_font, fill=highlight_rgb if is_hi else headline_rgb)
+                cx += dl.textlength(txt, font=ch_font)
+            cx += space_w
+        cur_cy += lh
+
+    actions = [
+        "1.  Save this post so you never miss it",
+        "2.  Share it with friends, students or your CSR team",
+        "3.  Follow @theimpactstory for daily India CSR impact",
+    ]
+    af = load_font("Medium", 29)
+    ay = cur_cy + 56
+    for act in actions:
+        bh = 86
+        dl.rounded_rectangle((MARGIN_X + 52, ay, POST_W - MARGIN_X - 52, ay + bh), radius=24, fill=bar_bg)
+        ab = dl.textbbox((0, 0), act, font=af)
+        dl.text((MARGIN_X + 86, ay + (bh - (ab[3] - ab[1])) / 2 - ab[1]), act, font=af, fill=body_rgb + (255,))
+        ay += bh + 22
+
+    ef = load_font("Medium", 25)
+    email_note = "Feature your CSR work: theimpactstory.in@gmail.com"
+    ew = dl.textlength(email_note, font=ef)
+    dl.text(((POST_W - ew) / 2, POST_H - 255), email_note, font=ef, fill=hex_to_rgb(style.credit_hex) + (255,))
+
+    _draw_footer(cl, dl, style, right_label=HANDLE, pill_right=False)
+    plast = out_root / f"p1_s{total_slides}.png"
+    cl.convert("RGB").save(plast, format="PNG", optimize=True)
+    rendered_paths.append(plast)
+
+    return rendered_paths
+
