@@ -195,12 +195,133 @@ DO NOT REPEAT ANY TOPIC/PERSON/PROGRAMME COVERED IN THE LAST 60 DAYS:
 """
 
 
+def _fetch_live_csr_briefs(target_date: dt.date, style: SeriesStyle) -> str:
+    """Fetch fresh, verified Indian CSR & social impact news via free RSS feeds + article text/og:image.
+
+    Works 100% free with zero API keys so Gemini Free Tier never hits Paid-only Google Search tool limits.
+    """
+    import html as html_lib
+    import re
+    import urllib.parse
+    import xml.etree.ElementTree as ET
+    import requests
+
+    wd = target_date.weekday()
+    queries_by_wd = {
+        0: [
+            '(CSR OR "corporate social responsibility" OR foundation) India (education OR health OR village OR women OR skill) when:7d',
+            '("Tata Trusts" OR "Reliance Foundation" OR "HDFC Bank Parivartan" OR "HCLFoundation" OR "SBI Foundation" OR "ITC") India when:10d',
+        ],
+        1: [
+            '("CSR scholarship" OR "foundation scholarship" OR fellowship OR "skill training") India (Tata OR HDFC OR Reliance OR SBI OR Infosys OR Wipro OR Azim Premji) when:30d',
+            '(scholarship OR grant OR fellowship) India foundation students apply when:21d',
+        ],
+        2: [
+            '(CSR OR philanthropy OR ESG OR "clean energy") India (crore OR lakh OR percent OR report OR milestone) when:7d',
+            '("CSR spend" OR "CSR spending" OR "sustainability report") India when:14d',
+        ],
+        3: [
+            '(NGO OR "social enterprise" OR foundation) India (impact OR farmers OR students OR women OR village) when:7d',
+            '(Goonj OR "Akshaya Patra" OR "Teach For India" OR Pratham OR "Smile Foundation" OR "Robin Hood Army") India when:14d',
+        ],
+        4: [
+            '(CSR OR foundation OR NGO) India (village OR school OR water OR farmers OR healthcare OR solar) (impact OR transform OR empower) when:10d',
+            '("CSR initiative" OR "CSR programme") India (crore OR lakh OR students OR families) when:10d',
+        ],
+        5: [
+            '(ESG OR sustainability OR "green CSR" OR solar OR "water positive" OR "zero waste") India (company OR corporate OR foundation) when:7d',
+            '("renewable energy" OR reforestation OR recycling) India CSR OR corporate when:10d',
+        ],
+        6: [
+            '(CSR OR foundation) India (launched OR partnered OR crore OR schools OR students OR healthcare) when:7d',
+            '("corporate social responsibility" OR "social impact") India when:7d',
+        ],
+    }
+
+    feed_urls: list[str] = []
+    for q in queries_by_wd.get(wd, queries_by_wd[0]):
+        enc = urllib.parse.quote_plus(q)
+        feed_urls.append(f"https://news.google.com/rss/search?q={enc}&hl=en-IN&gl=IN&ceid=IN:en")
+    feed_urls.append("https://thebetterindia.com/feed/")
+
+    hdr = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36"}
+    seen_titles: set[str] = set()
+    entries: list[dict[str, str]] = []
+
+    def _clean(s: str) -> str:
+        s = re.sub(r"<[^>]+>", " ", s or "")
+        s = html_lib.unescape(s)
+        return re.sub(r"\s+", " ", s).strip()
+
+    for furl in feed_urls:
+        try:
+            r = requests.get(furl, headers=hdr, timeout=12)
+            if not r.ok:
+                continue
+            root = ET.fromstring(r.content)
+        except Exception:
+            continue
+        for item in root.findall(".//item")[:8]:
+            title = _clean(item.findtext("title") or "")
+            link = (item.findtext("link") or "").strip()
+            pub = _clean(item.findtext("pubDate") or "")
+            desc = _clean(item.findtext("description") or "")
+            low_t = title.lower()
+            if not title or low_t in seen_titles:
+                continue
+            # Filter out political/controversy/scam/crime noise
+            if any(bad in low_t for bad in ("scam", "fraud", "arrest", "murder", "bjp", "congress", "election", "bigg boss", "bollywood", "rape", "killed", "died", "crash")):
+                continue
+            seen_titles.add(low_t)
+
+            # For direct non-Google-News articles (e.g. The Better India), try extracting og:image + lead snippet
+            og_img = ""
+            if link and "news.google.com" not in link:
+                try:
+                    ar = requests.get(link, headers=hdr, timeout=8, allow_redirects=True)
+                    if ar.ok:
+                        m = re.search(
+                            r'<meta[^>]+(?:property|name)=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+                            ar.text[:40000],
+                            re.I,
+                        )
+                        if m:
+                            og_img = m.group(1).strip()
+                except Exception:
+                    pass
+
+            entries.append(
+                {
+                    "title": title,
+                    "pubDate": pub,
+                    "link": link,
+                    "summary": desc[:420],
+                    "og_image": og_img,
+                }
+            )
+            if len(entries) >= 18:
+                break
+
+    if not entries:
+        return "(No live RSS entries returned — rely strictly on verified, well-established Indian CSR programmes.)"
+
+    lines = ["LIVE VERIFIED INDIAN CSR & IMPACT NEWS BRIEFINGS (fetched today):"]
+    for i, e in enumerate(entries, start=1):
+        block = f"{i}. TITLE: {e['title']}\n   PUBLISHED: {e['pubDate']}\n   URL: {e['link']}"
+        if e["summary"]:
+            block += f"\n   SUMMARY: {e['summary']}"
+        if e["og_image"]:
+            block += f"\n   ORIGINAL_PHOTO_URL: {e['og_image']}"
+        lines.append(block)
+    return "\n\n".join(lines)
+
+
 def research_daily_kit(
     target_date: dt.date,
     recent_topics: list[str],
     model: str | None = None,
 ) -> DailyKitPlan:
-    """Use Gemini Interactions API with Google Search + URL Context to produce tomorrow's verified CSR kit."""
+    """Research tomorrow's verified CSR kit via live RSS briefings + Gemini Interactions API (Free Tier safe)."""
     from google import genai  # imported lazily so offline/test runs work without API key
 
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
@@ -208,7 +329,13 @@ def research_daily_kit(
         raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
 
     style = get_series_for_date(target_date)
-    chosen_model = (model or os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
+    primary_model = (model or os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
+    fallback_models = [primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    # Deduplicate while preserving order
+    models_to_try = list(dict.fromkeys(fallback_models))
+
+    use_search_tool = os.getenv("GEMINI_USE_SEARCH_TOOL", "").strip().lower() in ("1", "true", "yes")
+    live_briefs = _fetch_live_csr_briefs(target_date, style)
     client = genai.Client(api_key=api_key)
 
     format_note = (
@@ -218,32 +345,42 @@ def research_daily_kit(
     )
 
     user_prompt = (
-        f"Research fresh Indian CSR, corporate foundation, ESG, and NGO social-impact stories published recently before {target_date.isoformat()} "
-        f"using Google Search and verify details on the source pages.\n\n"
+        f"Using the LIVE VERIFIED INDIAN CSR & IMPACT NEWS BRIEFINGS below (fetched for {target_date.isoformat()}), "
+        f"select TWO completely different positive Indian CSR / corporate foundation / NGO / ESG stories.\n\n"
+        f"{live_briefs}\n\n"
         f"Produce:\n"
         f"1) One 09:00 Feed Post matching the {target_date.strftime('%A')} series: '{style.name}' ({style.pillar}) — {format_note}.\n"
-        f"2) One 19:00 VO-first Reel on a DIFFERENT, high-impact Indian CSR / corporate foundation / NGO / ESG story.\n\n"
-        f"Ensure the Reel opens with a scroll-stopping human/impact hook (52-68 words, ~20-26 seconds, all numbers spelled out in English words), "
-        f"the Feed Post headline is <= 14 words with one *highlighted* phrase, verified official @handles are included where available, "
-        f"and every figure matches the sources you read."
+        f"2) One 19:00 VO-first Reel on a DIFFERENT, high-impact Indian CSR / corporate foundation / NGO / ESG story from the briefings above.\n\n"
+        f"RULES:\n"
+        f"- Copy the exact article URL(s) from the briefings into `source_urls` (and `ORIGINAL_PHOTO_URL` into `real_photo_url` whenever provided).\n"
+        f"- Stick strictly to facts and numbers present in the briefings or well-known verified programme details — NEVER invent fake numbers.\n"
+        f"- Ensure the Reel opens with a scroll-stopping human/impact hook (52-68 words, ~20-26 seconds, ALL numbers and years spelled out in English words).\n"
+        f"- Feed Post headline <= 14 words with one *highlighted* phrase, verified official @handles included where matching, and NO 'Source:' or 'Representative photo' lines anywhere."
     )
 
-    interaction = client.interactions.create(
-        model=chosen_model,
-        system_instruction=_build_system_prompt(target_date, style, recent_topics),
-        input=user_prompt,
-        tools=[
-            {"type": "google_search"},
-            {"type": "url_context"},
-        ],
-        response_format={
-            "type": "text",
-            "mime_type": "application/json",
-            "schema": DailyKitPlan.model_json_schema(),
-        },
-    )
+    last_err: Exception | None = None
+    for chosen_model in models_to_try:
+        try:
+            kwargs: dict = {
+                "model": chosen_model,
+                "system_instruction": _build_system_prompt(target_date, style, recent_topics),
+                "input": user_prompt,
+                "response_format": {
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": DailyKitPlan.model_json_schema(),
+                },
+            }
+            if use_search_tool:
+                kwargs["tools"] = [{"type": "google_search"}, {"type": "url_context"}]
+            interaction = client.interactions.create(**kwargs)
+            raw_json = interaction.output_text
+            if not raw_json:
+                raise RuntimeError(f"Gemini ({chosen_model}) returned empty output.")
+            print(f"Researched daily kit successfully using model={chosen_model}")
+            return DailyKitPlan.model_validate_json(raw_json)
+        except Exception as exc:
+            print(f"Model {chosen_model} failed ({type(exc).__name__}: {exc}); trying next fallback...")
+            last_err = exc
 
-    raw_json = interaction.output_text
-    if not raw_json:
-        raise RuntimeError("Gemini returned empty output while researching daily kit.")
-    return DailyKitPlan.model_validate_json(raw_json)
+    raise RuntimeError(f"All Gemini models failed while researching daily kit: {last_err}") from last_err
