@@ -208,7 +208,7 @@ def research_daily_kit(
         raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
 
     style = get_series_for_date(target_date)
-    chosen_model = model or os.getenv("GEMINI_MODEL", "gemini-4-hydrogen")
+    chosen_model = (model or os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
     client = genai.Client(api_key=api_key)
 
     format_note = (
