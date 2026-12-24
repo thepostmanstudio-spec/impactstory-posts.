@@ -16,6 +16,11 @@ on:
         type: boolean
         required: false
         default: false
+      force_rebuild:
+        description: "Force rebuild even if tomorrow's kit already exists"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -69,8 +74,8 @@ jobs:
           if [ -z "$TARGET_DATE" ]; then
             TARGET_DATE=$(TZ=Asia/Kolkata date -d "tomorrow" +%Y-%m-%d)
           fi
-          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "posts/${TARGET_DATE}/publish.json" ]; then
-            echo "::notice::Kit for ${TARGET_DATE} already exists (posts/${TARGET_DATE}/publish.json) — skipping scheduled rebuild."
+          if [ "${{ inputs.force_rebuild }}" != "true" ] && [ -f "posts/${TARGET_DATE}/publish.json" ]; then
+            echo "::notice::Kit for ${TARGET_DATE} already exists (posts/${TARGET_DATE}/publish.json) — skipping rebuild."
             exit 0
           fi
           ARGS=""

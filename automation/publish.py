@@ -598,6 +598,7 @@ def run_publisher(
         publisher.verify_page_lock()
 
     changed = False
+    had_errors = False
     summary_lines: list[str] = []
 
     for item in due_items:
@@ -611,6 +612,7 @@ def run_publisher(
             msg = f"SKIPPED {item_id} ({item['slot']}): missing media URLs: {', '.join(missing)}"
             print(msg)
             summary_lines.append(msg)
+            had_errors = True
             continue
 
         if dry_run:
@@ -640,6 +642,7 @@ def run_publisher(
                 summary_lines.append(f"Published {item_id} ({item['slot']} {item['type']}) on {net}: {link}")
             except Exception as exc:
                 errors[net] = str(exc)
+                had_errors = True
                 summary_lines.append(f"FAILED {item_id} ({item['slot']}) on {net}: {exc}")
 
         item["post_ids"] = post_ids
@@ -661,6 +664,8 @@ def run_publisher(
             f"@theimpactstory publisher ({target_date.isoformat()} {now_ist.strftime('%H:%M IST')})",
             summary_lines,
         )
+    if had_errors and not dry_run:
+        raise MetaGraphError("One or more items failed to publish — check summary above (partial successes were saved).")
     return changed
 
 

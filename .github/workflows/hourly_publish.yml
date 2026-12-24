@@ -75,7 +75,7 @@ jobs:
           python3 -m automation.publish $ARGS
 
       - name: Commit updated publish.json
-        if: ${{ inputs.dry_run != true }}
+        if: ${{ always() && inputs.dry_run != true }}
         run: |
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
