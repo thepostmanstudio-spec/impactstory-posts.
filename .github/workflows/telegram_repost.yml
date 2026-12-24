@@ -1,0 +1,79 @@
+name: Telegram Reel Repost (Every 30m)
+
+on:
+  schedule:
+    # Runs every 30 minutes (staggered from hourly_publish.yml at :04/:34).
+    - cron: "12,42 * * * *"
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "Optional direct message (e.g. 'impact | https://instagram.com/reel/... | note'). Blank = poll Telegram."
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run only (download & generate caption without pushing or publishing)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: impactstory-repo-write
+  cancel-in-progress: false
+
+jobs:
+  telegram-repost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install lightweight dependencies
+        run: pip install --upgrade requests google-genai yt-dlp
+
+      - name: Configure git bot identity
+        run: |
+          git config user.name "The Impact Story Bot"
+          git config user.email "bot@theimpactstory.local"
+
+      - name: Poll Telegram and repost Reels to @theimpactstory
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
+          INPUT_MESSAGE: ${{ inputs.message }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::notice::Telegram repost awaiting TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets."
+            if [ "${{ github.event_name }}" = "schedule" ]; then
+              exit 0
+            fi
+            exit 1
+          fi
+
+          ARGS=(--git-push)
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS=(--dry-run)
+          fi
+          if [ -n "$INPUT_MESSAGE" ]; then
+            ARGS+=(--message "$INPUT_MESSAGE")
+          fi
+          python3 -m automation.telegram_ingest "${ARGS[@]}"

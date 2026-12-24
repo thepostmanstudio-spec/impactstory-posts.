@@ -254,6 +254,31 @@ def logo_path(variant: str) -> Path:
     return mapping.get(variant, mapping["white"])
 
 
+def clean_caption(caption: str) -> str:
+    """Strip Source/Sources/Representative photo/footage lines per owner rule (23 Dec 2026)."""
+    cleaned: list[str] = []
+    for line in caption.splitlines():
+        low = line.strip().lower()
+        if (
+            low.startswith("source:")
+            or low.startswith("sources:")
+            or low.startswith("source & photo:")
+            or low.startswith("photo:")
+            or low.startswith("photo credit:")
+            or low.startswith("video credit:")
+            or low.startswith("credit:")
+            or low.startswith("representative photo")
+            or low.startswith("representative footage")
+            or low.startswith("representative visual")
+            or low.startswith("representative image")
+        ):
+            continue
+        cleaned.append(line)
+    text = "\n".join(cleaned)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    return text
+
+
 def load_recent_history(target_date: dt.date) -> dict[str, Any]:
     """Scan posts/*/batch.json for topic dedup (60d), media dedup (30d), and music dedup (7d)."""
     recent_topics: list[str] = []

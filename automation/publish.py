@@ -37,7 +37,7 @@ from automation.config import (
     LOCKED_IG_USERNAME,
     POSTS_DIR,
 )
-from automation.notify import send_notification
+from automation.notify import send_failure_alert, send_notification
 
 GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "v22.0")
 GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
@@ -140,8 +140,8 @@ class ComposioPublisher:
             )
         return resp.get("data") or {}
 
-    def verify_page_lock(self) -> None:
-        """Hard safety check: confirm Composio connections resolve to @theimpactstory and FB Page 1537359822783407."""
+    def verify_ig_page_lock(self) -> None:
+        """Hard safety check: confirm Composio Instagram connection resolves to @theimpactstory."""
         ig_info = self._exec_tool(
             "INSTAGRAM_GET_USER_INFO",
             {"ig_user_id": LOCKED_IG_USER_ID, "fields": "id,username,name"},
@@ -151,6 +151,10 @@ class ComposioPublisher:
         username = str(ig_info.get("username", "")).lower()
         if username != LOCKED_IG_USERNAME:
             raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG @{LOCKED_IG_USERNAME}, got @{username}")
+
+    def verify_page_lock(self) -> None:
+        """Hard safety check: confirm Composio connections resolve to @theimpactstory and FB Page 1537359822783407."""
+        self.verify_ig_page_lock()
 
         pages_resp = self._exec_tool("FACEBOOK_LIST_MANAGED_PAGES", {})
         pages = pages_resp.get("data") or []
@@ -364,14 +368,18 @@ class MetaPublisher:
             )
         return payload
 
-    def verify_page_lock(self) -> None:
-        """Hard safety check: confirm token resolves to @theimpactstory and The Impact Story Page."""
+    def verify_ig_page_lock(self) -> None:
+        """Hard safety check: confirm token resolves to @theimpactstory."""
         ig_info = self._request("GET", LOCKED_IG_USER_ID, self.ig_token, params={"fields": "id,username"})
         if str(ig_info.get("id")) != LOCKED_IG_USER_ID:
             raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG id {LOCKED_IG_USER_ID}, got {ig_info}")
         username = str(ig_info.get("username", "")).lower()
         if username and username != LOCKED_IG_USERNAME:
             raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG @{LOCKED_IG_USERNAME}, got @{username}")
+
+    def verify_page_lock(self) -> None:
+        """Hard safety check: confirm token resolves to @theimpactstory and The Impact Story Page."""
+        self.verify_ig_page_lock()
 
         fb_info = self._request("GET", LOCKED_FB_PAGE_ID, self.fb_token, params={"fields": "id,name"})
         if str(fb_info.get("id")) != LOCKED_FB_PAGE_ID:
@@ -561,22 +569,58 @@ def run_publisher(
     ignore_clock: bool = False,
     backend: str = "auto",
     min_slot: str | None = None,
+    alert_if_missing: bool = False,
 ) -> bool:
+    now_ist = dt.datetime.now(IST)
     pub_file = POSTS_DIR / target_date.isoformat() / "publish.json"
     if not pub_file.exists():
-        print(f"No publish.json found for {target_date.isoformat()} ({pub_file}) — nothing to do.")
+        msg = f"No publish.json found for {target_date.isoformat()} ({pub_file}) — nothing to do."
+        print(msg)
+        # Alert if explicitly requested OR during the first morning slot window (09:00-09:29 IST)
+        is_morning_check = (
+            target_date == now_ist.date()
+            and now_ist.hour == 9
+            and now_ist.minute < 30
+            and not min_slot
+        )
+        if alert_if_missing or force_item_id or is_morning_check:
+            send_notification(
+                f"@theimpactstory publisher: missing kit ({target_date.isoformat()})",
+                [
+                    f"No publish.json found at posts/{target_date.isoformat()}/publish.json.",
+                    "Daily Kit Builder may have failed or not run yet — check Actions logs.",
+                ],
+                level="warning",
+                include_run_url=True,
+            )
         return False
 
-    doc = json.loads(pub_file.read_text(encoding="utf-8"))
+    try:
+        doc = json.loads(pub_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        send_failure_alert(
+            f"@theimpactstory publisher FAILED ({target_date.isoformat()})",
+            exc,
+            [f"Stage: reading posts/{target_date.isoformat()}/publish.json"],
+        )
+        err = MetaGraphError(f"Invalid JSON in {pub_file}: {exc}")
+        setattr(err, "_telegram_alerted", True)
+        raise err from exc
 
     # Strict page lock validation on publish.json itself
     lock = doc.get("page_lock") or {}
     if str(lock.get("instagram_user_id")) != LOCKED_IG_USER_ID or str(lock.get("facebook_page_id")) != LOCKED_FB_PAGE_ID:
-        raise MetaGraphError(
+        err = MetaGraphError(
             f"PAGE LOCK MISMATCH in {pub_file}: expected IG={LOCKED_IG_USER_ID}, FB={LOCKED_FB_PAGE_ID}, got {lock}"
         )
+        send_failure_alert(
+            f"@theimpactstory publisher BLOCKED ({target_date.isoformat()})",
+            err,
+            ["Stage: page_lock validation"],
+        )
+        setattr(err, "_telegram_alerted", True)
+        raise err
 
-    now_ist = dt.datetime.now(IST)
     due_items: list[dict[str, Any]] = []
     for item in doc.get("items", []):
         if force_item_id and item.get("id") != force_item_id:
@@ -594,11 +638,26 @@ def run_publisher(
 
     publisher: ComposioPublisher | MetaPublisher | None = None
     if not dry_run:
-        publisher = create_publisher(backend)
-        publisher.verify_page_lock()
+        try:
+            publisher = create_publisher(backend)
+            publisher.verify_page_lock()
+        except Exception as exc:
+            due_desc = ", ".join(f"{it['id']} ({it.get('slot', '?')})" for it in due_items)
+            send_failure_alert(
+                f"@theimpactstory publisher AUTH/LOCK FAILED ({target_date.isoformat()} {now_ist.strftime('%H:%M IST')})",
+                exc,
+                [
+                    f"Due item(s): {due_desc}",
+                    "Stage: connecting to publisher backend & verifying @theimpactstory page lock",
+                ],
+            )
+            setattr(exc, "_telegram_alerted", True)
+            raise
 
     changed = False
     had_errors = False
+    published_count = 0
+    failed_count = 0
     summary_lines: list[str] = []
 
     for item in due_items:
@@ -609,14 +668,15 @@ def run_publisher(
 
         missing = check_media_urls(urls)
         if missing:
-            msg = f"SKIPPED {item_id} ({item['slot']}): missing media URLs: {', '.join(missing)}"
+            msg = f"❌ SKIPPED {item_id} ({item['slot']}): missing media URLs: {', '.join(missing)}"
             print(msg)
             summary_lines.append(msg)
             had_errors = True
+            failed_count += 1
             continue
 
         if dry_run:
-            msg = f"[DRY-RUN] Would publish {item_id} ({item['slot']} {item['type']}) to {item['networks']} using {len(urls)} reachable media URL(s)."
+            msg = f"🧪 [DRY-RUN] Would publish {item_id} ({item['slot']} {item['type']}) to {item['networks']} using {len(urls)} reachable media URL(s)."
             print(msg)
             summary_lines.append(msg)
             continue
@@ -639,11 +699,13 @@ def run_publisher(
                 post_ids[net] = pid
                 permalinks[net] = link
                 changed = True
-                summary_lines.append(f"Published {item_id} ({item['slot']} {item['type']}) on {net}: {link}")
+                published_count += 1
+                summary_lines.append(f"✅ Published {item_id} ({item['slot']} {item['type']}) on {net}: {link}")
             except Exception as exc:
                 errors[net] = str(exc)
                 had_errors = True
-                summary_lines.append(f"FAILED {item_id} ({item['slot']}) on {net}: {exc}")
+                failed_count += 1
+                summary_lines.append(f"❌ FAILED {item_id} ({item['slot']} {item['type']}) on {net}: {exc}")
 
         item["post_ids"] = post_ids
         item["permalinks"] = permalinks
@@ -660,12 +722,33 @@ def run_publisher(
         pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     if summary_lines:
+        ts_label = f"{target_date.isoformat()} {now_ist.strftime('%H:%M IST')}"
+        if dry_run:
+            title = f"🧪 [DRY-RUN] @theimpactstory publisher ({ts_label})"
+            level = "info"
+        elif had_errors and published_count > 0:
+            title = f"@theimpactstory publisher partial failure ({ts_label})"
+            level = "warning"
+        elif had_errors:
+            title = f"@theimpactstory publisher FAILED ({ts_label})"
+            level = "error"
+        else:
+            title = f"@theimpactstory published ({ts_label})"
+            level = "success"
+
         send_notification(
-            f"@theimpactstory publisher ({target_date.isoformat()} {now_ist.strftime('%H:%M IST')})",
+            title,
             summary_lines,
+            level=level,
+            include_run_url=had_errors,
         )
+
     if had_errors and not dry_run:
-        raise MetaGraphError("One or more items failed to publish — check summary above (partial successes were saved).")
+        err = MetaGraphError(
+            "One or more items failed to publish — check summary above (partial successes were saved)."
+        )
+        setattr(err, "_telegram_alerted", True)
+        raise err
     return changed
 
 
@@ -679,46 +762,58 @@ def main() -> None:
     parser.add_argument("--ignore-clock", action="store_true", help="Publish all 'planned' items regardless of IST clock")
     args = parser.parse_args()
 
-    if args.check_auth:
-        pub = create_publisher(args.backend)
-        pub.verify_page_lock()
-        print(
-            f"OK ({type(pub).__name__}): verified IG @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID}) "
-            f"and FB Page The Impact Story ({LOCKED_FB_PAGE_ID})."
-        )
-        return
+    try:
+        if args.check_auth:
+            pub = create_publisher(args.backend)
+            pub.verify_page_lock()
+            print(
+                f"OK ({type(pub).__name__}): verified IG @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID}) "
+                f"and FB Page The Impact Story ({LOCKED_FB_PAGE_ID})."
+            )
+            return
 
-    now_ist = dt.datetime.now(IST)
-    if args.date:
-        target = dt.date.fromisoformat(args.date)
+        now_ist = dt.datetime.now(IST)
+        if args.date:
+            target = dt.date.fromisoformat(args.date)
+            run_publisher(
+                target,
+                dry_run=args.dry_run,
+                force_item_id=args.item,
+                ignore_clock=args.ignore_clock,
+                backend=args.backend,
+                alert_if_missing=True,
+            )
+            return
+
+        # Midnight-crossing catch-up: if GitHub Actions delayed a late-evening cron past 00:00 IST,
+        # still publish yesterday's pending >=19:00 slots during 00:00..02:59 IST.
+        if now_ist.hour < 3 and not args.item:
+            yesterday = now_ist.date() - dt.timedelta(days=1)
+            run_publisher(
+                yesterday,
+                dry_run=args.dry_run,
+                ignore_clock=args.ignore_clock,
+                backend=args.backend,
+                min_slot="19:00",
+            )
+
         run_publisher(
-            target,
+            now_ist.date(),
             dry_run=args.dry_run,
             force_item_id=args.item,
             ignore_clock=args.ignore_clock,
             backend=args.backend,
+            alert_if_missing=bool(args.item),
         )
-        return
-
-    # Midnight-crossing catch-up: if GitHub Actions delayed a late-evening cron past 00:00 IST,
-    # still publish yesterday's pending >=19:00 slots during 00:00..02:59 IST.
-    if now_ist.hour < 3 and not args.item:
-        yesterday = now_ist.date() - dt.timedelta(days=1)
-        run_publisher(
-            yesterday,
-            dry_run=args.dry_run,
-            ignore_clock=args.ignore_clock,
-            backend=args.backend,
-            min_slot="19:00",
-        )
-
-    run_publisher(
-        now_ist.date(),
-        dry_run=args.dry_run,
-        force_item_id=args.item,
-        ignore_clock=args.ignore_clock,
-        backend=args.backend,
-    )
+    except Exception as exc:
+        if not getattr(exc, "_telegram_alerted", False) and not args.dry_run:
+            now_ist = dt.datetime.now(IST)
+            send_failure_alert(
+                f"@theimpactstory publisher CRASHED ({now_ist.strftime('%Y-%m-%d %H:%M IST')})",
+                exc,
+                [f"Args: date={args.date or 'today'} item={args.item or 'due'} backend={args.backend}"],
+            )
+        raise
 
 
 if __name__ == "__main__":
