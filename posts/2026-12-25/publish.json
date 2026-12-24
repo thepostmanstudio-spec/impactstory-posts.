@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-25",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher runs at HH:03 IST and posts every item whose slot time is now or earlier today and whose status is 'planned'. 'hold' = do not post. All slots are on the hour.",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:03",
+      "type": "carousel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s5.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s6.png"
+      ],
+      "caption": "400 rural women in Pune are building sustainable livelihoods through skills that last. ✨ Through a focused CSR initiative, HealthEdge is equipping 400 rural women in Pune with practical capabilities aimed at stronger, self-reliant futures. When one woman gains a livelihood skill, an entire household grows more resilient. Swipe through the transformation and save this 🔖 if you believe in grassroots CSR that puts women first! Which rural livelihood story should we spotlight next? #TheImpactStory #CSRIndia #WomenEmpowerment #RuralIndia #SustainableLivelihoods #SkillIndia #SocialImpact #IndianCSR",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:03",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "₹200 crore over five years for real change in Kerala. 🌱 In December 2026, Malabar Group committed ₹200 crore to a five-year CSR programme dedicated to lasting community impact across Kerala. When corporate India thinks in multi-year commitments instead of one-day events, communities truly thrive. Save this 🔖 and share it with someone who loves seeing big-scale good work from Indian businesses! #TheImpactStory #CSRIndia #Kerala #CorporateGiving #SocialImpact #IndiaInc #GoodNewsIndia #PurposeDriven",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "story",
+      "slot": "20:00",
+      "publish_at": "20:03",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "status": "planned"
+    }
+  ],
+  "note": "p1 rests on a single source; owner alerted in review guide and can hold 'p1'."
+}

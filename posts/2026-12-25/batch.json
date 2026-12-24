@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-25",
+  "weekday": "Friday",
+  "series": "Impact Transformation (#005B50 / #E8B04B)",
+  "posting": "auto-publish at 09:03 / 19:03 / 21:03 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "format": "carousel",
+      "pillar": "Before-and-after village, school, water, healthcare, or livelihood transformation powered by Indian CSR or NGOs",
+      "tag": "REAL IMPACT",
+      "headline": "400 rural women in Pune gain *skills for lasting livelihoods*",
+      "body": "A HealthEdge CSR initiative has equipped 400 rural women in Pune with practical skills designed to support sustainable livelihoods, turning local potential into pathways toward long-term economic resilience and self-reliance.",
+      "person": "HealthEdge (CSR Initiative) and 400 Rural Women",
+      "place": "Pune, Maharashtra",
+      "programme": "HealthEdge Rural Women Skilling & Sustainable Livelihoods CSR Initiative",
+      "facts": [
+        "HealthEdge led a CSR initiative in Pune focused on building sustainable livelihoods.",
+        "The initiative equips 400 rural women in Pune with skills for sustainable livelihoods.",
+        "The milestone was reported by The CSR Universe on 23 December 2026."
+      ],
+      "organization_handles": [],
+      "source": "The CSR Universe (23 Dec 2026) — single-source briefing",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMizAFBVV95cUxPMV96anhQV1FDa1dFdnB1d3k3RGxuYThydl8yaUtCNGZDZ3I5WjZ1dU9XczI5cmRuQkhxYjE2T1NucnR3M1pGT0ZYVUZrYktqd3NBY1ZkRmJKMmJsQ0hhYW9vakJPWEJKcmVkVjYycGFIdmFmOUQ5YnlkTUpkcjRiaHBFZ1V4RGdSQ1ZreUREUmJKSU1WTC1fdFNuM2oyMzBtU3VVRVhUc1VfY0ZnNmNuVVdkZEVIclFTbjV6aXpWNndwVTg4c25uazllMWw?oc=5"
+      ],
+      "single_source_warning": true,
+      "caption": "400 rural women in Pune are building sustainable livelihoods through skills that last. ✨ Through a focused CSR initiative, HealthEdge is equipping 400 rural women in Pune with practical capabilities aimed at stronger, self-reliant futures. When one woman gains a livelihood skill, an entire household grows more resilient. Swipe through the transformation and save this 🔖 if you believe in grassroots CSR that puts women first! Which rural livelihood story should we spotlight next? #TheImpactStory #CSRIndia #WomenEmpowerment #RuralIndia #SustainableLivelihoods #SkillIndia #SocialImpact #IndianCSR",
+      "files": [
+        "p1_s1.png",
+        "p1_s2.png",
+        "p1_s3.png",
+        "p1_s4.png",
+        "p1_s5.png",
+        "p1_s6.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s5.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/p1_s6.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:Free Education for Underprivileged children.jpg)",
+          "id": "wm_179934561",
+          "url": "https://commons.wikimedia.org/wiki/File:Free_Education_for_Underprivileged_children.jpg",
+          "representative": false
+        }
+      ]
+    }
+  ],
+  "reel_today": {
+    "time": "19:00",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 26.97,
+    "engine": "automation/reel_renderer.py",
+    "topic": "Malabar Group commits ₹200 crore to a five-year CSR programme in Kerala",
+    "hook": "Two hundred crore. Five years of change.",
+    "facts": [
+      "Malabar Group announced a Rs 200 crore CSR plan for Kerala (Keralam).",
+      "The CSR programme spans a five-year commitment period.",
+      "Reports confirming the launch and commitment were published between 19 and 22 December 2026 by India Today, Indian Jeweller, and ET Retail."
+    ],
+    "organization_handles": [],
+    "source_urls": [
+      "https://news.google.com/rss/articles/CBMi5wFBVV95cUxPNjRVX2t1LUZCaVRIMnp0MVRsOUNPRnlWTnZGZlU1VXVTSlI1Z1RLcnBOSDgwMUhVY1lRZldCRzU1d1h5VlIwdXZXMnQ1aXVHdVRjTzE2bUY3MUtUQWRvbjFUbW1LaVE2czRzT1ZkX1gwei1BRk5pS2JxeHF3aGQ4UTVnS1RjV0JKNmpWb0tFMXhFWE50NDdXTmVhWm8xNVdnT1pVR3BBN19TdGxsTHBVVy1ZcU5OdjJNdW9ualRzM0YtZzU2Vm85bGtoVXhsc2RxclB1M1plM25raTE4MXFFcFU3dFk4RUHSAewBQVVfeXFMTlJsSzFYODI1UEVTUDUyUFJ4RGJWWUxkaTVwNFpJQVRJTGI2NjNXZFZhcndEOHA3TjZFSkNJNzZ1eWJIUDk3d204dnotY1RwZjE2T2dLalUtblRtejR2TV9WMWY3dkYxX01CUERmM2M1YW5oZHlGemFHaWNSdWdxaDVMRUc0R0d3ckRBRVJSTGlFb0hkajVlR0puVlFGbHIybkdVbmhlekpRWFBpaWZORnJ4RlBvM3dBQVptbWVVU2VhN0tRRm5YNWEwYzB5R18tbVhaazBwaGFHVVc1LTFHVjQzQUhsVEczNmNSbG8?oc=5",
+      "https://news.google.com/rss/articles/CBMivgFBVV95cUxQYXlodGdTVGxLTWFuOWo3d0FrN3EyLTQ4SGdLZTVmc29FZ2M0c0JSbDFoR2d5aEVocXNQcHB6OUN6MEkxemRsLVRPSWtNN1J2MXk1dkZuazZpZ05CdHNnS3Q4bU5QZDJWUEFHMjI4YkVDbEJNRkpzU1BnSS05dFNsU1ZRVWpWaE5XUVV3MTdSbDc3NGtBSktETjlkeVFXMlIwQ01jemtLeDkwcDZ4bl9DU044Qm9lQlZuRzRfTVlB0gHDAUFVX3lxTFBhRmJ3TDR3M25SZFVkdll2alVtczJnNzFQcmt1b1JyeXFIWGV2YzNpMHFRbVFFUG91MkhlOC13cUhGSHJreUhkS29TS2Ryek41Qy1pMmhEWWNXOWpZclVHUEtDMG5kdmg1VGdLdWIteU9lczZ3NE1GV3RQSGRZQnNJT3JpemNDQVBTTXVENnQzQ0VQYWpiUloyWHowd2RRTU96RWRycVFMQ1U1alpfOFJhTnlhNlJObTIwNVNXSm5HcmJHaw?oc=5",
+      "https://news.google.com/rss/articles/CBMixAFBVV95cUxQZU91NFFiN3JEY2k3eUZOQmROSFFJSW9oZFBCNURMNGtvRmotcDZCUFAyTWhIT1N4dHNGYTZfb2RXbWEyd0ljYVRnWU1nNmVwc2tLMEIwOHpwamRpY2VXLVdfRXE5eHZaVng1RmFUZGpFdTluU1p2bXVjU2lrTTdPQU9EaXIzaDJqUlFtTmV3VHBFblZUWXpKcHFEWkRZc3N4NXBJMkhKRWtLT3E2d1lqaENKbGFWU2V0enA4dW9HVnMtaDEw?oc=5"
+    ],
+    "voiceover": {
+      "voice": "Ahmed (k7nOSUCadIEwB6fdJmbw)",
+      "why": "Confident, mature tone fits a large-scale corporate CSR commitment of ₹200 crore across five years.",
+      "picked": "ElevenLabs request failed — fell back to captions-only Reel with music bed.",
+      "file": null,
+      "script": "Two hundred crore rupees dedicated to changing lives across Kerala over five years. That is the scale of long-term corporate giving India needs more of. Announced in December twenty twenty-six, Malabar Group launched a five-year CSR programme to build lasting community impact across the state. When businesses commit beyond a single year, real transformation takes root. Follow for more stories of good."
+    },
+    "music_bed_id": "hope_arp",
+    "music": "Hopeful G-major piano arpeggios + warm pad + shaker (84 bpm)",
+    "footage": [
+      "Wikimedia Commons (File:Inaugural Session - Workshop On Design And Development Of Digital Experiencing Exhibits - NCSM - Kolkata 2018-07-23 2671.JPG)",
+      "Wikimedia Commons (File:Indian College Classrooom.jpg)",
+      "Wikimedia Commons (File:Nikhil Joshi Shares His Experience - Workshop On Design And Development Of Digital Experiencing Exhibits - NCSM - Kolkata 2018-07-24 2728.JPG)",
+      "Wikimedia Commons (File:Participants Present Their Project - Workshop On Design And Development Of Digital Experiencing Exhibits - NCSM - Kolkata 2018-07-27 2812.JPG)",
+      "Wikimedia Commons (File:Samundra Institute of Maritime Studies by Christopher Charles Benninger.jpg)",
+      "Wikimedia Commons (File:Workshop Participants - Inaugural Session - Design And Development Of Digital Experiencing Exhibits - NCSM - Kolkata 2018-07-23 2672.JPG)"
+    ],
+    "caption": "₹200 crore over five years for real change in Kerala. 🌱 In December 2026, Malabar Group committed ₹200 crore to a five-year CSR programme dedicated to lasting community impact across Kerala. When corporate India thinks in multi-year commitments instead of one-day events, communities truly thrive. Save this 🔖 and share it with someone who loves seeing big-scale good work from Indian businesses! #TheImpactStory #CSRIndia #Kerala #CorporateGiving #SocialImpact #IndiaInc #GoodNewsIndia #PurposeDriven"
+  },
+  "story": {
+    "time": "21:00",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-25/story.png",
+    "what": "Reel cover framed on series colour with NEW REEL pill"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1440,
+      "slides": 6,
+      "type": "carousel"
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 26.97,
+      "size_mb": 10.74,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}
