@@ -528,11 +528,11 @@ def check_media_urls(urls: list[str]) -> list[str]:
     return missing
 
 
-def slot_is_due(slot_hhmm: str, now_ist: dt.datetime, target_date: dt.date) -> bool:
-    """Return True if target_date + slot_hhmm is now or earlier in IST."""
+def slot_is_due(slot_hhmm: str, now_ist: dt.datetime, target_date: dt.date, early_minutes: int = 5) -> bool:
+    """Return True if target_date + slot_hhmm (minus early_minutes buffer) is now or earlier in IST."""
     hour, minute = [int(x) for x in slot_hhmm.split(":", 1)]
     slot_dt = dt.datetime(target_date.year, target_date.month, target_date.day, hour, minute, tzinfo=IST)
-    return now_ist >= slot_dt
+    return now_ist >= (slot_dt - dt.timedelta(minutes=early_minutes))
 
 
 def create_publisher(backend: str = "auto") -> ComposioPublisher | MetaPublisher:

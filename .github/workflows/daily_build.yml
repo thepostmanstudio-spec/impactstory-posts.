@@ -2,8 +2,9 @@ name: Daily Kit Builder (17:10 IST)
 
 on:
   schedule:
-    # 17:10 IST = 11:40 UTC every day
-    - cron: "40 11 * * *"
+    # 12:10, 15:10, and 17:10 IST (06:40, 09:40, 11:40 UTC) — skips automatically once tomorrow's kit exists,
+    # guaranteeing tomorrow's kit is always ready well before evening even if GitHub delays a cron tick.
+    - cron: "40 6,9,11 * * *"
   workflow_dispatch:
     inputs:
       date:

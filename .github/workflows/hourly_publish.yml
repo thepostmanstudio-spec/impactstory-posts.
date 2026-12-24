@@ -1,13 +1,11 @@
-name: Hourly Auto-Publisher (09:03-21:03 IST)
+name: Auto-Publisher (Every 30m 24x7, IST Slot-Gated)
 
 on:
   schedule:
-    # 09:04..22:04 IST = 03:34..16:34 UTC (off-peak minute :34 for faster GitHub queue pickup)
-    - cron: "34 3-16 * * *"
-    # Backup retry at HH:22 IST (03:52..16:52 UTC) — publisher is 100% idempotent
-    - cron: "52 3-16 * * *"
-    # 23:07 IST late-evening safety catch-up (plus 00:00-02:59 IST midnight grace window in publish.py)
-    - cron: "37 17 * * *"
+    # Run 24x7 every 30 minutes (no overnight gap). Even if GitHub delays free cron
+    # queues by 3-4 hours, earlier overnight ticks still arrive right on time for 09:00 IST.
+    # publish.py checks the real IST clock and skips in ~15s when no slot is due.
+    - cron: "4,34 * * * *"
   workflow_dispatch:
     inputs:
       date:
