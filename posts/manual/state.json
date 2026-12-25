@@ -1,7 +1,17 @@
 {
-  "last_update_id": 691293683,
+  "last_update_id": 691293684,
   "processed_update_ids": [
-    691293683
+    691293683,
+    691293684
   ],
-  "history": []
+  "history": [
+    {
+      "timestamp": "20261225_185942",
+      "update_id": 691293684,
+      "source_url": "https://www.instagram.com/reel/DgF6GZtorUf/",
+      "status": "published",
+      "permalink": "https://www.instagram.com/reel/DhX48FJPC9J/",
+      "error": null
+    }
+  ]
 }
