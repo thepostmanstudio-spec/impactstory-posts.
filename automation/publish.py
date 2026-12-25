@@ -285,27 +285,19 @@ class ComposioPublisher:
             return pid, f"https://www.facebook.com/{pid}"
 
         if itype == "carousel":
-            fbids: list[str] = []
-            for url in media:
-                up = self._exec_tool(
-                    "FACEBOOK_CREATE_PHOTO_POST",
-                    {"page_id": LOCKED_FB_PAGE_ID, "url": url, "published": False},
-                )
-                fbids.append(str(up["id"]))
-            # Attach all unpublished photos into a single multi-photo Page feed post via proxy execute
-            attached = [{"media_fbid": fid} for fid in fbids]
-            proxy_res = self._mcp_call(
-                "COMPOSIO_PROXY_EXECUTE",
+            res = self._exec_tool(
+                "FACEBOOK_CREATE_MULTI_PHOTO_POST",
                 {
-                    "toolkit": "facebook",
-                    "method": "POST",
-                    "endpoint": f"/{LOCKED_FB_PAGE_ID}/feed",
-                    "body": {"message": caption, "attached_media": attached},
+                    "page_id": LOCKED_FB_PAGE_ID,
+                    "photo_urls": media,
+                    "message": caption,
                 },
-                timeout_s=90,
+                timeout_s=180,
             )
-            data = proxy_res.get("data") or proxy_res
-            pid = str(data.get("id") or data.get("post_id") or fbids[0])
+            pid = res.get("post_id") or res.get("id")
+            if not pid:
+                raise MetaGraphError(f"FB multi-photo post did not return a post id: {res}")
+            pid = str(pid)
             return pid, f"https://www.facebook.com/{pid}"
 
         if itype == "reel":
