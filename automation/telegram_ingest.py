@@ -3,15 +3,22 @@
 Polls Telegram Bot API (`getUpdates`) using TELEGRAM_BOT_TOKEN, strictly accepting
 messages only from TELEGRAM_CHAT_ID.
 
-Supported interactive commands & message formats:
+Supported explicit commands & message formats (parsed first without invoking intent routing):
     impact | https://instagram.com/reel/... | optional note
     https://instagram.com/reel/...
     /post <topic>            — generate a branded post draft (image + full caption) for review (NO auto-publish)
     /caption <url_or_topic>  — generate & reply with ONLY the full ready-to-post caption (no publishing)
+    /slots [YYYY-MM-DD]      — show today's scheduled slots & quick reschedule/publish hints
+    /move <id> <HH:MM>       — reschedule an unpublished item in today's publish.json
+    /postnow <id>            — publish a scheduled item from today's publish.json immediately
     /hold [item]             — hold today's scheduled publish.json items (all unpublished or specific item)
     /resume [item]           — resume held items in today's publish.json back to planned
-    /status [YYYY-MM-DD]     — show today's scheduled slots (09:00, 19:00, 20:00) & statuses
+    /status [YYYY-MM-DD]     — show today's scheduled slots & statuses (planned / published / held / failed)
     /help                    — list all supported commands clearly
+
+Natural Language Intent Router:
+    Plain text messages in English, Hindi, or Marathi are classified via Gemini structured JSON
+    into create_post, caption_only, status, slots, move_slot, post_now, hold, resume, help, or unknown.
 
 Usage:
     python3 -m automation.telegram_ingest --git-push
@@ -57,7 +64,7 @@ from automation.notify import (
     send_telegram_video,
     update_or_send_telegram_message,
 )
-from automation.publish import ComposioPublisher, check_media_urls
+from automation.publish import ComposioPublisher, check_media_urls, run_publisher
 
 MANUAL_DIR = POSTS_DIR / "manual"
 STATE_FILE = MANUAL_DIR / "state.json"
@@ -485,6 +492,172 @@ def _call_gemini_text(system_instruction: str, user_prompt: str) -> tuple[str | 
         except Exception as exc:
             print(f"[telegram_ingest] Gemini model {chosen_model} failed ({type(exc).__name__}: {exc})")
     return None, "fallback"
+
+
+INTENT_ACTIONS: tuple[str, ...] = (
+    "create_post",
+    "caption_only",
+    "status",
+    "slots",
+    "move_slot",
+    "post_now",
+    "hold",
+    "resume",
+    "help",
+    "unknown",
+)
+
+INTENT_ROUTER_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "action": {
+            "type": "string",
+            "enum": list(INTENT_ACTIONS),
+            "description": "Classified user intent action.",
+        },
+        "topic": {
+            "type": "string",
+            "description": "For create_post: the clean topic to draft a new post about (preserve key names/places/orgs; translate non-English request phrasing into a clean English topic).",
+        },
+        "topic_or_url": {
+            "type": "string",
+            "description": "For caption_only: the topic or URL to write a caption for.",
+        },
+        "id": {
+            "type": "string",
+            "description": "For move_slot, post_now, hold, or resume: target item id ('p1', 'p2', 'story_mid', 'reel', 'story', or 'all' when holding/resuming everything; empty string if unspecified).",
+        },
+        "time_hhmm": {
+            "type": "string",
+            "description": "For move_slot: target IST time in 24-hour HH:MM format (e.g. '19:30', '09:00', '20:30'); empty string if unspecified.",
+        },
+        "date": {
+            "type": "string",
+            "description": "Optional ISO date YYYY-MM-DD if user explicitly mentioned a date; otherwise empty string.",
+        },
+    },
+    "required": ["action"],
+}
+
+
+def _call_gemini_json(
+    system_instruction: str,
+    user_prompt: str,
+    schema: dict[str, Any],
+) -> tuple[dict[str, Any] | None, str]:
+    """Call Gemini Interactions API with strict JSON schema output and model fallback."""
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if not api_key:
+        return None, "no_api_key"
+
+    from google import genai
+
+    primary_model = (os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
+    models_to_try = list(
+        dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
+    )
+    client = genai.Client(api_key=api_key)
+    last_err = ""
+    for chosen_model in models_to_try:
+        try:
+            interaction = client.interactions.create(
+                model=chosen_model,
+                system_instruction=system_instruction,
+                input=user_prompt,
+                response_format={
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": schema,
+                },
+            )
+            raw_text = (interaction.output_text or "").strip()
+            if not raw_text:
+                continue
+            cleaned = _strip_code_fences(raw_text)
+            start = cleaned.find("{")
+            end = cleaned.rfind("}")
+            if start != -1 and end > start:
+                parsed = json.loads(cleaned[start : end + 1])
+                if isinstance(parsed, dict):
+                    return parsed, chosen_model
+        except Exception as exc:
+            last_err = f"{type(exc).__name__}: {exc}"
+            print(f"[telegram_ingest] Gemini JSON model {chosen_model} failed ({last_err})")
+    return None, last_err or "gemini_failed"
+
+
+def classify_natural_language_intent(text: str) -> tuple[dict[str, str], str]:
+    """Classify a plain-text message (English, Hindi, or Marathi) into a structured bot intent.
+
+    Returns (normalized_intent_dict, model_used). Raises IngestError('intent_router', ...)
+    if Gemini is unavailable or fails to return valid intent JSON.
+    """
+    cleaned_msg = (text or "").strip()
+    if not cleaned_msg:
+        return {"action": "unknown"}, "empty"
+
+    today_ist = dt.datetime.now(IST).date().isoformat()
+    system_instruction = f"""You are the Natural Language Intent Router for the @{LOCKED_IG_USERNAME} Telegram remote-control bot.
+Users write in English, Hindi (Devanagari or Hinglish), or Marathi (Devanagari or Romanized Marathi).
+
+Today's date (IST): {today_ist}.
+Standard scheduled item IDs in publish.json:
+- `p1`: 09:00 morning feed post / carousel
+- `p2`: 13:00 midday card
+- `story_mid`: 16:30 afternoon interactive story (poll/quiz/tip/question/recap)
+- `reel`: 19:00 evening Reel video
+- `story`: 20:30 evening NEW REEL story
+
+Classify the user's message into EXACTLY ONE `action` and extract relevant fields:
+1. `create_post` -> user asks to create, make, draft, or prepare a new post (image + caption) on a topic.
+   - Extract `topic` cleanly (translate surrounding Hindi/Marathi command words like "par post banao" / "वर पोस्ट तयार करा" away, keeping the core subject/names/places clearly in English).
+2. `caption_only` -> user ONLY wants a caption written for a topic or URL (not a full post image).
+   - Extract `topic_or_url`.
+3. `status` -> user asks for today's status, progress, what has posted, or what's pending.
+4. `slots` -> user asks to see today's schedule, slot timings, or lineup.
+5. `move_slot` -> user asks to move, shift, or reschedule a scheduled item to a different IST time.
+   - Extract `id` (`p1`, `p2`, `story_mid`, `reel`, `story`) and `time_hhmm` in 24-hour `HH:MM` IST format (convert AM/PM or Hindi/Marathi time words like "शाम 7:30" / "संध्याकाळी 8" -> "19:30" / "20:00"). Leave empty string if not stated.
+6. `post_now` -> user asks to publish/post a scheduled item immediately / right now.
+   - Extract `id` (`p1`, `p2`, `story_mid`, `reel`, `story`). Leave empty string if not stated.
+7. `hold` -> user asks to pause, stop, or hold today's auto-publishing (all or a specific item `id`, default `""`).
+8. `resume` -> user asks to resume, unpause, or restart today's auto-publishing (all or a specific item `id`, default `""`).
+9. `help` -> user asks what the bot can do, commands, or how to use it.
+10. `unknown` -> greeting, casual chat, or unclear message that does not map to any action above.
+
+STRICT RULES:
+- Return ONLY valid JSON matching the schema.
+- NEVER invent a topic, item id, or time that is not implied by the user's message.
+- If the user says "make a post on X" or "draft a post about X" or "X वर पोस्ट बनवा" or "X पर पोस्ट बनाओ", ALWAYS choose `create_post` (never `post_now`)."""
+
+    parsed, model_or_err = _call_gemini_json(
+        system_instruction=system_instruction,
+        user_prompt=f"USER MESSAGE:\n{cleaned_msg}",
+        schema=INTENT_ROUTER_JSON_SCHEMA,
+    )
+    if parsed is None:
+        if model_or_err == "no_api_key":
+            raise IngestError(
+                "intent_router",
+                "Missing GEMINI_API_KEY secret — cannot classify natural language requests (use slash commands like /help, /status, /post).",
+            )
+        raise IngestError(
+            "intent_router",
+            f"Gemini intent router could not classify your message ({model_or_err}). Try a slash command or run /help.",
+        )
+
+    action = str(parsed.get("action") or "unknown").strip().lower()
+    if action not in INTENT_ACTIONS:
+        action = "unknown"
+
+    intent: dict[str, str] = {
+        "action": action,
+        "topic": str(parsed.get("topic") or "").strip(),
+        "topic_or_url": str(parsed.get("topic_or_url") or "").strip(),
+        "id": str(parsed.get("id") or "").strip().lower(),
+        "time_hhmm": str(parsed.get("time_hhmm") or "").strip(),
+        "date": str(parsed.get("date") or "").strip(),
+    }
+    return intent, model_or_err
 
 
 def generate_warm_caption(
@@ -993,23 +1166,29 @@ def _format_error_reply(source_text: str, err: Exception, *, action_label: str |
     return "\n".join(lines)
 
 
-def _format_help_reply() -> str:
+def _format_help_reply(*, intro: str | None = None) -> str:
+    heading = intro or f"🤖 @{LOCKED_IG_USERNAME} Interactive Remote Controller"
     return (
-        f"🤖 @{LOCKED_IG_USERNAME} Interactive Remote Controller\n\n"
-        "Supported commands:\n"
+        f"{heading}\n\n"
+        "You can use slash commands OR simply message me in plain English, Hindi, or Marathi!\n\n"
+        "Supported commands & actions:\n"
         "• impact | <reel_url> | <optional_note>\n"
         "  or plain <reel_url>\n"
         "  Download Reel, write full Gemini caption, publish to @theimpactstory, and reply with live IG URL + full caption.\n\n"
         "• /post <topic>\n"
-        "  Generate a fresh branded post draft (image + full caption) and send here for review (does NOT auto-publish).\n\n"
+        "  Generate a fresh branded post draft (image + full caption) and send here for review (NEVER auto-publishes).\n\n"
         "• /caption <url_or_topic>\n"
         "  Generate and reply with ONLY the full ready-to-post caption (no publishing).\n\n"
-        "• /hold [item]\n"
-        "  Put today's scheduled publish.json items on hold (default: all unpublished; optional: p1, reel, story).\n\n"
-        "• /resume [item]\n"
-        "  Resume held items in today's publish.json back to planned (default: all unpublished; optional: p1, reel, story).\n\n"
-        "• /status\n"
-        "  Show today's scheduled slots (09:00, 19:00, 20:00) and their current status (planned / published / held / failed).\n\n"
+        "• /slots [YYYY-MM-DD]\n"
+        "  Show today's scheduled slots (09:00, 13:00, 16:30, 19:00, 20:30 IST) and item IDs.\n\n"
+        "• /move <id> <HH:MM>\n"
+        "  Reschedule an unpublished item in today's publish.json (e.g. /move reel 19:30).\n\n"
+        "• /postnow <id>\n"
+        "  Publish a scheduled item from today's publish.json immediately (e.g. /postnow p1).\n\n"
+        "• /hold [item]  &  /resume [item]\n"
+        "  Pause or resume today's auto-publishing (default: all unpublished; optional: p1, p2, story_mid, reel, story).\n\n"
+        "• /status [YYYY-MM-DD]\n"
+        "  Show today's scheduled slots and their current status (planned / published / held / failed).\n\n"
         "• /help\n"
         "  List all supported commands."
     )
@@ -1049,6 +1228,32 @@ def _status_icon(status: str) -> str:
     }.get(status, "•")
 
 
+def _normalize_time_hhmm(raw: str) -> str:
+    """Validate and normalize an IST time string into 24-hour HH:MM format."""
+    cleaned = (raw or "").strip().lower()
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})(?:\s*(am|pm))?", cleaned)
+    if not m:
+        m_hr = re.fullmatch(r"(\d{1,2})\s*(am|pm)", cleaned)
+        if not m_hr:
+            raise IngestError("validation", f"Invalid time '{raw}'. Use 24-hour HH:MM IST format (e.g. 19:30).")
+        hour = int(m_hr.group(1))
+        minute = 0
+        ampm = m_hr.group(2)
+    else:
+        hour = int(m.group(1))
+        minute = int(m.group(2))
+        ampm = m.group(3)
+
+    if ampm == "pm" and hour < 12:
+        hour += 12
+    elif ampm == "am" and hour == 12:
+        hour = 0
+
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        raise IngestError("validation", f"Time out of range '{raw}'. Use 00:00–23:59 IST.")
+    return f"{hour:02d}:{minute:02d}"
+
+
 def _parse_date_and_item_arg(arg: str) -> tuple[dt.date, str]:
     """Parse optional `[YYYY-MM-DD]` and `[item_id|slot|all]` arguments (defaults to today IST + 'all')."""
     target_date = dt.datetime.now(IST).date()
@@ -1066,7 +1271,7 @@ def _parse_date_and_item_arg(arg: str) -> tuple[dt.date, str]:
 
 
 def _build_schedule_status_report(target_date: dt.date) -> str:
-    """Build a Telegram-friendly status report for today's scheduled slots (09:00, 19:00, 20:00)."""
+    """Build a Telegram-friendly status report for today's scheduled slots."""
     now_ist = dt.datetime.now(IST)
     date_str = target_date.isoformat()
     pub_file = POSTS_DIR / date_str / "publish.json"
@@ -1100,7 +1305,8 @@ def _build_schedule_status_report(target_date: dt.date) -> str:
             icon = _status_icon(norm_status)
             item_id = item.get("id", "?")
             itype = item.get("type", "post")
-            entry = f"{icon} {slot} IST · {item_id} ({itype}) — {norm_status}"
+            cat = f" · {item['category']}" if item.get("category") else ""
+            entry = f"{icon} {slot} IST · {item_id} ({itype}{cat}) — {norm_status}"
             permalinks = item.get("permalinks") or {}
             ig_link = permalinks.get("instagram")
             if norm_status == "published" and ig_link:
@@ -1117,6 +1323,192 @@ def _build_schedule_status_report(target_date: dt.date) -> str:
             lines.append(entry)
 
     return "\n".join(lines)
+
+
+def _build_slots_report(target_date: dt.date) -> str:
+    """Build a schedule/slots lineup view with quick /move and /postnow hints."""
+    report = _build_schedule_status_report(target_date)
+    return (
+        f"{report}\n\n"
+        "Quick controls:\n"
+        "• Reschedule: /move <id> <HH:MM>  (e.g. /move reel 19:30)\n"
+        "• Publish now: /postnow <id>  (e.g. /postnow p1)\n"
+        "• Pause / Resume: /hold [id]  or  /resume [id]"
+    )
+
+
+def _move_schedule_slot(
+    arg: str,
+    *,
+    dry_run: bool,
+    git_push: bool,
+) -> dict[str, Any]:
+    """Reschedule an unpublished item in today's (or specified date's) publish.json to a new IST HH:MM."""
+    target_date = dt.datetime.now(IST).date()
+    tokens = [t.strip() for t in (arg or "").split() if t.strip()]
+    filtered: list[str] = []
+    for tok in tokens:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", tok):
+            try:
+                target_date = dt.date.fromisoformat(tok)
+                continue
+            except ValueError as exc:
+                raise IngestError("validation", f"Invalid date '{tok}'. Use YYYY-MM-DD.") from exc
+        filtered.append(tok)
+
+    if len(filtered) < 2:
+        raise IngestError(
+            "validation",
+            "Missing item ID or new IST time. Usage: /move <id> <HH:MM> (e.g. /move reel 19:30).",
+        )
+
+    target_item = filtered[0].lower()
+    raw_time = " ".join(filtered[1:])
+    new_time = _normalize_time_hhmm(raw_time)
+    date_str = target_date.isoformat()
+    pub_file = POSTS_DIR / date_str / "publish.json"
+    if not pub_file.exists():
+        raise IngestError(
+            "schedule_lookup",
+            f"No publish.json found for {date_str} (expected posts/{date_str}/publish.json).",
+        )
+
+    try:
+        doc = json.loads(pub_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise IngestError("schedule_read", f"Invalid JSON in posts/{date_str}/publish.json: {exc}") from exc
+
+    matched: dict[str, Any] | None = None
+    for item in doc.get("items", []):
+        if str(item.get("id") or "").lower() == target_item or str(item.get("slot") or "").lower() == target_item:
+            matched = item
+            break
+
+    if matched is None:
+        available = ", ".join(str(it.get("id", "?")) for it in doc.get("items", []))
+        raise IngestError(
+            "validation",
+            f"No item matching '{target_item}' in posts/{date_str}/publish.json (available: {available or 'none'}).",
+        )
+
+    if str(matched.get("status") or "").lower() == "published":
+        raise IngestError(
+            "validation",
+            f"Item '{matched.get('id')}' is already published and cannot be rescheduled.",
+        )
+
+    old_slot = str(matched.get("slot") or "?")
+    matched["slot"] = new_time
+    matched["publish_at"] = new_time
+    doc["items"] = sorted(doc.get("items", []), key=lambda it: str(it.get("slot") or "99:99"))
+
+    if not dry_run:
+        pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        if git_push:
+            git_commit_and_push([pub_file], f"Telegram /move {matched.get('id')} to {new_time} IST ({date_str})")
+
+    return {
+        "type": "schedule_move",
+        "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+        "date": date_str,
+        "item_id": matched.get("id"),
+        "old_slot": old_slot,
+        "new_slot": new_time,
+        "dry_run": dry_run,
+        "status": "ok",
+    }
+
+
+def _publish_scheduled_item_now(
+    arg: str,
+    *,
+    dry_run: bool,
+    git_push: bool,
+) -> dict[str, Any]:
+    """Publish a specific scheduled item from today's (or specified date's) publish.json immediately."""
+    target_date, target_item = _parse_date_and_item_arg(arg)
+    if not target_item or target_item == "all":
+        raise IngestError(
+            "validation",
+            "Please specify which scheduled item ID to publish now (e.g. /postnow p1, /postnow p2, /postnow reel, /postnow story).",
+        )
+
+    date_str = target_date.isoformat()
+    pub_file = POSTS_DIR / date_str / "publish.json"
+    if not pub_file.exists():
+        raise IngestError(
+            "schedule_lookup",
+            f"No publish.json found for {date_str} (expected posts/{date_str}/publish.json).",
+        )
+
+    try:
+        doc = json.loads(pub_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise IngestError("schedule_read", f"Invalid JSON in posts/{date_str}/publish.json: {exc}") from exc
+
+    matched: dict[str, Any] | None = None
+    for item in doc.get("items", []):
+        if str(item.get("id") or "").lower() == target_item or str(item.get("slot") or "").lower() == target_item:
+            matched = item
+            break
+
+    if matched is None:
+        available = ", ".join(str(it.get("id", "?")) for it in doc.get("items", []))
+        raise IngestError(
+            "validation",
+            f"No item matching '{target_item}' in posts/{date_str}/publish.json (available: {available or 'none'}).",
+        )
+
+    item_id = str(matched.get("id"))
+    if str(matched.get("status") or "").lower() == "published":
+        permalinks = matched.get("permalinks") or {}
+        return {
+            "type": "post_now",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "date": date_str,
+            "item_id": item_id,
+            "already_published": True,
+            "permalink": permalinks.get("instagram") or permalinks.get("facebook") or "",
+            "permalinks": permalinks,
+            "status": "published",
+        }
+
+    # Ensure held item is flipped to 'planned' when owner explicitly triggers /postnow
+    if str(matched.get("status") or "").lower() != "planned" and not dry_run:
+        matched["status"] = "planned"
+        matched.pop("hold_reason", None)
+        pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    try:
+        run_publisher(
+            target_date,
+            dry_run=dry_run,
+            force_item_id=item_id,
+            ignore_clock=True,
+        )
+    except Exception as exc:
+        raise IngestError("publish_now", f"Immediate publish failed for '{item_id}': {exc}") from exc
+
+    if not dry_run and git_push:
+        git_commit_and_push([pub_file], f"Telegram /postnow {item_id} ({date_str})")
+
+    refreshed_doc = json.loads(pub_file.read_text(encoding="utf-8"))
+    refreshed_item = next((it for it in refreshed_doc.get("items", []) if str(it.get("id")) == item_id), matched)
+    permalinks = refreshed_item.get("permalinks") or {}
+    return {
+        "type": "post_now",
+        "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+        "date": date_str,
+        "item_id": item_id,
+        "slot": refreshed_item.get("slot"),
+        "media_type": refreshed_item.get("type"),
+        "caption": str(refreshed_item.get("caption") or "").strip(),
+        "already_published": False,
+        "permalink": permalinks.get("instagram") or permalinks.get("facebook") or "",
+        "permalinks": permalinks,
+        "dry_run": dry_run,
+        "status": "dry_run" if dry_run else str(refreshed_item.get("status") or "published"),
+    }
 
 
 def _toggle_schedule_hold(
@@ -1195,25 +1587,39 @@ def _handle_caption_command(
     token: str,
     reply_to_message_id: int | None,
     update_id: int | None,
+    existing_ack_id: int | None = None,
 ) -> dict[str, Any]:
     if not arg:
-        send_telegram_message(
+        usage = (
             "⚠️ Please provide a Reel URL or topic after /caption.\n\n"
             "Examples:\n"
             "• /caption https://instagram.com/reel/...\n"
-            "• /caption Tata Trusts solar microgrids in rural Odisha",
+            "• /caption Tata Trusts solar microgrids in rural Odisha"
+        )
+        update_or_send_telegram_message(
+            existing_ack_id,
+            usage,
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
         )
         return {"type": "caption", "status": "usage_hint", "update_id": update_id}
 
-    ack_id = send_telegram_message_returning_id(
-        "⏳ Got it! Generating full ready-to-post caption...",
-        chat_id=chat_id,
-        token=token,
-        reply_to_message_id=reply_to_message_id,
-    )
+    ack_id = existing_ack_id
+    if ack_id:
+        edit_telegram_message(
+            ack_id,
+            "⏳ Got it! Generating full ready-to-post caption...",
+            chat_id=chat_id,
+            token=token,
+        )
+    else:
+        ack_id = send_telegram_message_returning_id(
+            "⏳ Got it! Generating full ready-to-post caption...",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
 
     try:
         target = resolve_page_target("impact")
@@ -1286,24 +1692,34 @@ def _handle_post_command(
     dry_run: bool,
     git_push: bool,
     update_id: int | None,
+    existing_ack_id: int | None = None,
 ) -> dict[str, Any]:
     if not topic:
-        send_telegram_message(
-            "⚠️ Please provide a topic after /post.\n\n"
+        usage = (
+            "⚠️ Please provide a topic for the post draft.\n\n"
             "Example:\n"
-            "• /post Rural women solar entrepreneurs in Rajasthan",
+            "• /post Rural women solar entrepreneurs in Rajasthan"
+        )
+        update_or_send_telegram_message(
+            existing_ack_id,
+            usage,
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
         )
         return {"type": "post_draft", "status": "usage_hint", "update_id": update_id}
 
-    ack_id = send_telegram_message_returning_id(
-        f"⏳ Got it! Generating a fresh post draft (image + full caption) on: {topic[:160]}...",
-        chat_id=chat_id,
-        token=token,
-        reply_to_message_id=reply_to_message_id,
-    )
+    ack_msg = f"⏳ Got it! Generating a fresh post draft (image + full caption) on: {topic[:160]}..."
+    ack_id = existing_ack_id
+    if ack_id:
+        edit_telegram_message(ack_id, ack_msg, chat_id=chat_id, token=token)
+    else:
+        ack_id = send_telegram_message_returning_id(
+            ack_msg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
 
     try:
         record = create_post_draft(
@@ -1371,14 +1787,20 @@ def _handle_hold_resume_command(
     dry_run: bool,
     git_push: bool,
     update_id: int | None,
+    existing_ack_id: int | None = None,
 ) -> dict[str, Any]:
     verb = "Holding" if action == "hold" else "Resuming"
-    ack_id = send_telegram_message_returning_id(
-        f"⏳ Got it! {verb} today's scheduled publish.json...",
-        chat_id=chat_id,
-        token=token,
-        reply_to_message_id=reply_to_message_id,
-    )
+    ack_msg = f"⏳ Got it! {verb} today's scheduled publish.json..."
+    ack_id = existing_ack_id
+    if ack_id:
+        edit_telegram_message(ack_id, ack_msg, chat_id=chat_id, token=token)
+    else:
+        ack_id = send_telegram_message_returning_id(
+            ack_msg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
 
     try:
         result = _toggle_schedule_hold(action, arg, dry_run=dry_run, git_push=git_push)
@@ -1430,13 +1852,16 @@ def _handle_status_command(
     token: str,
     reply_to_message_id: int | None,
     update_id: int | None,
+    existing_ack_id: int | None = None,
 ) -> dict[str, Any]:
-    ack_id = send_telegram_message_returning_id(
-        "⏳ Checking today's @theimpactstory schedule...",
-        chat_id=chat_id,
-        token=token,
-        reply_to_message_id=reply_to_message_id,
-    )
+    ack_id = existing_ack_id
+    if not ack_id:
+        ack_id = send_telegram_message_returning_id(
+            "⏳ Checking today's @theimpactstory schedule...",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
     try:
         target_date, _ = _parse_date_and_item_arg(arg)
         report = _build_schedule_status_report(target_date)
@@ -1473,6 +1898,357 @@ def _handle_status_command(
         }
 
 
+def _handle_slots_command(
+    arg: str,
+    *,
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    update_id: int | None,
+    existing_ack_id: int | None = None,
+) -> dict[str, Any]:
+    ack_id = existing_ack_id
+    if not ack_id:
+        ack_id = send_telegram_message_returning_id(
+            "⏳ Loading today's @theimpactstory slots...",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+    try:
+        target_date, _ = _parse_date_and_item_arg(arg)
+        report = _build_slots_report(target_date)
+        update_or_send_telegram_message(
+            ack_id,
+            report,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "slots",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "date": target_date.isoformat(),
+            "status": "ok",
+        }
+    except Exception as exc:
+        print(f"[telegram_ingest] /slots failed: {exc}")
+        err_text = _format_error_reply(f"/slots {arg}".strip(), exc, action_label="Could not read scheduled slots")
+        update_or_send_telegram_message(
+            ack_id,
+            err_text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "slots",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "status": "error",
+            "error": str(exc),
+        }
+
+
+def _handle_move_command(
+    arg: str,
+    *,
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    dry_run: bool,
+    git_push: bool,
+    update_id: int | None,
+    existing_ack_id: int | None = None,
+) -> dict[str, Any]:
+    ack_id = existing_ack_id
+    if ack_id:
+        edit_telegram_message(ack_id, "⏳ Got it! Rescheduling slot in publish.json...", chat_id=chat_id, token=token)
+    else:
+        ack_id = send_telegram_message_returning_id(
+            "⏳ Got it! Rescheduling slot in publish.json...",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+    try:
+        result = _move_schedule_slot(arg, dry_run=dry_run, git_push=git_push)
+        result["update_id"] = update_id
+        prefix = "🧪 [DRY-RUN] " if dry_run else ""
+        msg = (
+            f"{prefix}🕒 Moved `{result['item_id']}` on {result['date']}: "
+            f"{result['old_slot']} IST → {result['new_slot']} IST\n\n"
+            + _build_schedule_status_report(dt.date.fromisoformat(result["date"]))
+        )
+        update_or_send_telegram_message(
+            ack_id,
+            msg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return result
+    except Exception as exc:
+        print(f"[telegram_ingest] /move failed ({arg[:120]}): {exc}")
+        err_text = _format_error_reply(f"/move {arg}".strip(), exc, action_label="Could not reschedule slot")
+        update_or_send_telegram_message(
+            ack_id,
+            err_text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "schedule_move",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "status": "error",
+            "error": str(exc),
+        }
+
+
+def _handle_postnow_command(
+    arg: str,
+    *,
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    dry_run: bool,
+    git_push: bool,
+    update_id: int | None,
+    existing_ack_id: int | None = None,
+) -> dict[str, Any]:
+    ack_msg = f"⏳ Got it! {'[DRY-RUN] ' if dry_run else ''}Publishing scheduled item '{arg or '?'}' now..."
+    ack_id = existing_ack_id
+    if ack_id:
+        edit_telegram_message(ack_id, ack_msg, chat_id=chat_id, token=token)
+    else:
+        ack_id = send_telegram_message_returning_id(
+            ack_msg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+    try:
+        result = _publish_scheduled_item_now(arg, dry_run=dry_run, git_push=git_push)
+        result["update_id"] = update_id
+        if result.get("already_published"):
+            reply = f"ℹ️ Item `{result['item_id']}` ({result['date']}) is already published."
+            if result.get("permalink"):
+                reply += f"\nLive link: {result['permalink']}"
+        elif dry_run:
+            reply = f"🧪 [DRY-RUN] Verified `{result['item_id']}` ({result['date']}) is ready to publish immediately."
+        else:
+            lines = [f"✅ Published `{result['item_id']}` ({result['date']}) to @{LOCKED_IG_USERNAME}!"]
+            permalinks = result.get("permalinks") or {}
+            if permalinks.get("instagram"):
+                lines.append(f"Instagram: {permalinks['instagram']}")
+            if permalinks.get("facebook"):
+                lines.append(f"Facebook: {permalinks['facebook']}")
+            if result.get("caption"):
+                lines.append("")
+                lines.append("Caption:")
+                lines.append(str(result["caption"]))
+            reply = "\n".join(lines)
+        update_or_send_telegram_message(
+            ack_id,
+            reply,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return result
+    except Exception as exc:
+        print(f"[telegram_ingest] /postnow failed ({arg[:120]}): {exc}")
+        err_text = _format_error_reply(f"/postnow {arg}".strip(), exc, action_label="Could not publish scheduled item")
+        update_or_send_telegram_message(
+            ack_id,
+            err_text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "post_now",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "status": "error",
+            "error": str(exc),
+        }
+
+
+def _handle_natural_language_message(
+    text: str,
+    *,
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    dry_run: bool,
+    git_push: bool,
+    update_id: int | None,
+) -> dict[str, Any] | None:
+    """Classify a plain-text message (English, Hindi, or Marathi) via Gemini and route to the right handler."""
+    ack_id = send_telegram_message_returning_id(
+        "⏳ Got it! Understanding your request...",
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+    )
+
+    try:
+        intent, model_used = classify_natural_language_intent(text)
+    except Exception as exc:
+        print(f"[telegram_ingest] Intent router failed ({text[:120]}): {exc}")
+        err_text = _format_error_reply(text, exc, action_label="Could not understand request")
+        update_or_send_telegram_message(
+            ack_id,
+            err_text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "intent_router",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "source_url": text[:160],
+            "status": "error",
+            "error": str(exc),
+        }
+
+    action = intent.get("action", "unknown")
+    date_part = intent.get("date", "")
+    item_id = intent.get("id", "")
+    print(f"[telegram_ingest] Routed plain-text message via {model_used} -> action={action!r} intent={intent}")
+
+    if action == "create_post":
+        # STRICT SAFETY: always route to /post draft flow (NEVER auto-publish!)
+        topic = intent.get("topic") or text
+        return _handle_post_command(
+            topic,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=ack_id,
+        )
+
+    if action == "caption_only":
+        target_arg = intent.get("topic_or_url") or intent.get("topic") or text
+        return _handle_caption_command(
+            target_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            update_id=update_id,
+            existing_ack_id=ack_id,
+        )
+
+    if action == "status":
+        return _handle_status_command(
+            date_part,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            update_id=update_id,
+            existing_ack_id=ack_id,
+        )
+
+    if action == "slots":
+        return _handle_slots_command(
+            date_part,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            update_id=update_id,
+            existing_ack_id=ack_id,
+        )
+
+    if action == "move_slot":
+        time_hhmm = intent.get("time_hhmm", "")
+        if not item_id or not time_hhmm:
+            update_or_send_telegram_message(
+                ack_id,
+                "⚠️ To reschedule a slot, please include both the item ID (`p1`, `p2`, `story_mid`, `reel`, or `story`) "
+                "and the new IST time (HH:MM).\n\nExample: /move reel 19:30",
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+            return {"type": "schedule_move", "status": "needs_details", "update_id": update_id}
+        move_arg = " ".join(p for p in (date_part, item_id, time_hhmm) if p)
+        return _handle_move_command(
+            move_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=ack_id,
+        )
+
+    if action == "post_now":
+        if not item_id or item_id == "all":
+            update_or_send_telegram_message(
+                ack_id,
+                "⚠️ Please specify which scheduled item you want to publish right now "
+                "(`p1`, `p2`, `story_mid`, `reel`, or `story`).\n\nExample: /postnow p1",
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+            return {"type": "post_now", "status": "needs_details", "update_id": update_id}
+        postnow_arg = " ".join(p for p in (date_part, item_id) if p)
+        return _handle_postnow_command(
+            postnow_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=ack_id,
+        )
+
+    if action in ("hold", "resume"):
+        hold_arg = " ".join(p for p in (date_part, item_id) if p)
+        return _handle_hold_resume_command(
+            action,
+            hold_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=ack_id,
+        )
+
+    # help / unknown -> polite English reply listing supported actions
+    intro = (
+        f"👋 Here is what I can do for @{LOCKED_IG_USERNAME}:"
+        if action == "help"
+        else f"👋 I wasn't completely sure which action you wanted for @{LOCKED_IG_USERNAME}. Here is what I can help with:"
+    )
+    update_or_send_telegram_message(
+        ack_id,
+        _format_help_reply(intro=intro),
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+    )
+    return {
+        "type": f"intent_{action}",
+        "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+        "update_id": update_id,
+        "status": "ok",
+    }
+
+
 def handle_single_message(
     text: str,
     *,
@@ -1488,6 +2264,7 @@ def handle_single_message(
     if not stripped:
         return None
 
+    # 1. Explicit slash commands FIRST (never invokes Gemini intent classifier)
     parsed_cmd = parse_command(stripped)
     if parsed_cmd is not None:
         cmd, arg = parsed_cmd
@@ -1505,6 +2282,34 @@ def handle_single_message(
                 chat_id=chat_id,
                 token=token,
                 reply_to_message_id=reply_to_message_id,
+                update_id=update_id,
+            )
+        if cmd == "/slots":
+            return _handle_slots_command(
+                arg,
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+                update_id=update_id,
+            )
+        if cmd == "/move":
+            return _handle_move_command(
+                arg,
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+                dry_run=dry_run,
+                git_push=git_push,
+                update_id=update_id,
+            )
+        if cmd == "/postnow":
+            return _handle_postnow_command(
+                arg,
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+                dry_run=dry_run,
+                git_push=git_push,
                 update_id=update_id,
             )
         if cmd in ("/hold", "/resume"):
@@ -1545,19 +2350,19 @@ def handle_single_message(
         )
         return None
 
-    low = stripped.lower()
+    # 2. Direct Instagram Reel URLs SECOND (never invokes Gemini intent classifier)
     req = parse_telegram_message(stripped)
     if req is None:
-        # Only reply with a hint if it looks like an attempted command/repost
-        if "|" in stripped or "instagram.com" in low or "instagr.am" in low:
-            send_telegram_message(
-                "⚠️ Couldn't find a valid Instagram Reel URL in that message.\n\n"
-                "Send a Reel URL or run /help to see all supported commands.",
-                chat_id=chat_id,
-                token=token,
-                reply_to_message_id=reply_to_message_id,
-            )
-        return None
+        # 3. Plain text message (English, Hindi, or Marathi) -> Natural Language Gemini Intent Router
+        return _handle_natural_language_message(
+            stripped,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+        )
 
     mode_label = "[DRY-RUN] " if dry_run else ""
     ack_id = send_telegram_message_returning_id(
