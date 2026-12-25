@@ -79,7 +79,16 @@
       ],
       "caption": "",
       "ai_generated": false,
-      "status": "planned"
+      "status": "published",
+      "post_ids": {
+        "instagram": "18180799915454407",
+        "facebook": "1150828591153344"
+      },
+      "permalinks": {
+        "instagram": "story (no permalink)",
+        "facebook": "story (no permalink)"
+      },
+      "published_at": "2026-12-25T20:01:13+05:30"
     }
   ],
   "note": "p1 rests on a single source; owner alerted in review guide and can hold 'p1'."
