@@ -28,6 +28,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import base64
 import datetime as dt
 import json
 import os
@@ -497,55 +498,165 @@ def _call_gemini_text(system_instruction: str, user_prompt: str) -> tuple[str | 
 INTENT_ACTIONS: tuple[str, ...] = (
     "create_post",
     "caption_only",
+    "publish_reel",
     "status",
     "slots",
     "move_slot",
     "post_now",
     "hold",
     "resume",
+    "ask_gemini",
     "help",
     "unknown",
 )
 
+_INTENT_COMMON_PROPERTIES: dict[str, Any] = {
+    "action": {
+        "type": "string",
+        "enum": list(INTENT_ACTIONS),
+        "description": "Classified user intent action.",
+    },
+    "topic": {
+        "type": "string",
+        "description": "For create_post: clean topic to draft a new post about (preserve names/places/orgs; translate surrounding Hindi/Marathi command phrasing into clean English).",
+    },
+    "topic_or_url": {
+        "type": "string",
+        "description": "For caption_only: the topic or URL to write a caption for.",
+    },
+    "url": {
+        "type": "string",
+        "description": "For publish_reel: the Instagram Reel/post URL mentioned by the user.",
+    },
+    "note": {
+        "type": "string",
+        "description": "For publish_reel: optional editorial note or angle accompanying the Reel URL.",
+    },
+    "id": {
+        "type": "string",
+        "description": "For move_slot, post_now, hold, or resume: target item id ('p1', 'p2', 'story_mid', 'reel', 'story', or 'all'; empty string if unspecified).",
+    },
+    "time_hhmm": {
+        "type": "string",
+        "description": "For move_slot: target IST time in 24-hour HH:MM format (e.g. '19:30', '09:00', '20:30'); empty string if unspecified.",
+    },
+    "date": {
+        "type": "string",
+        "description": "Optional ISO date YYYY-MM-DD if user explicitly mentioned a date; otherwise empty string.",
+    },
+    "reply_language": {
+        "type": "string",
+        "description": "For ask_gemini: language to reply in ('English', 'Hindi', 'Marathi', or 'Hinglish'; default 'English').",
+    },
+}
+
 INTENT_ROUTER_JSON_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {
-        "action": {
-            "type": "string",
-            "enum": list(INTENT_ACTIONS),
-            "description": "Classified user intent action.",
-        },
-        "topic": {
-            "type": "string",
-            "description": "For create_post: the clean topic to draft a new post about (preserve key names/places/orgs; translate non-English request phrasing into a clean English topic).",
-        },
-        "topic_or_url": {
-            "type": "string",
-            "description": "For caption_only: the topic or URL to write a caption for.",
-        },
-        "id": {
-            "type": "string",
-            "description": "For move_slot, post_now, hold, or resume: target item id ('p1', 'p2', 'story_mid', 'reel', 'story', or 'all' when holding/resuming everything; empty string if unspecified).",
-        },
-        "time_hhmm": {
-            "type": "string",
-            "description": "For move_slot: target IST time in 24-hour HH:MM format (e.g. '19:30', '09:00', '20:30'); empty string if unspecified.",
-        },
-        "date": {
-            "type": "string",
-            "description": "Optional ISO date YYYY-MM-DD if user explicitly mentioned a date; otherwise empty string.",
-        },
-    },
+    "properties": dict(_INTENT_COMMON_PROPERTIES),
     "required": ["action"],
 }
+
+VOICE_INTENT_JSON_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "transcript": {
+            "type": "string",
+            "description": "Accurate verbatim transcript of the user's spoken audio (in the language spoken — Marathi, Hindi, Hinglish, or English).",
+        },
+        **_INTENT_COMMON_PROPERTIES,
+    },
+    "required": ["transcript", "action"],
+}
+
+_AUDIO_MIME_BY_EXT: dict[str, str] = {
+    ".oga": "audio/ogg",
+    ".ogg": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".mp3": "audio/mp3",
+    ".mpeg": "audio/mpeg",
+    ".mp4": "audio/mp4",
+    ".m4a": "audio/mp4",
+    ".wav": "audio/wav",
+    ".aac": "audio/aac",
+    ".flac": "audio/flac",
+    ".webm": "audio/webm",
+}
+_INLINE_AUDIO_LIMIT_BYTES = 18 * 1024 * 1024  # keep safely under 20 MB inline request cap
+
+
+def _resolve_audio_mime_type(file_path: str, hinted_mime: str | None = None) -> str:
+    ext = Path(file_path or "").suffix.lower()
+    if ext in _AUDIO_MIME_BY_EXT:
+        return _AUDIO_MIME_BY_EXT[ext]
+    if hinted_mime and hinted_mime.lower().startswith("audio/"):
+        low = hinted_mime.lower().split(";", 1)[0].strip()
+        if low in ("audio/opus", "audio/x-ogg"):
+            return "audio/ogg"
+        if low == "audio/x-m4a":
+            return "audio/mp4"
+        return low
+    return "audio/ogg"
+
+
+def download_telegram_file(
+    token: str,
+    file_id: str,
+    *,
+    hinted_mime: str | None = None,
+) -> tuple[bytes, str, str]:
+    """Resolve a Telegram file_id via getFile and download the raw bytes.
+
+    Returns (file_bytes, mime_type, remote_file_path).
+    """
+    if not token or not file_id:
+        raise IngestError("voice_download", "Missing TELEGRAM_BOT_TOKEN or VOICE_FILE_ID.")
+
+    try:
+        meta_resp = requests.get(
+            f"https://api.telegram.org/bot{token}/getFile",
+            params={"file_id": file_id},
+            timeout=25,
+        )
+    except Exception as exc:
+        raise IngestError("voice_download", f"Telegram getFile request failed: {exc}") from exc
+
+    if not meta_resp.ok:
+        raise IngestError(
+            "voice_download",
+            f"Telegram getFile HTTP {meta_resp.status_code}: {meta_resp.text[:260]}",
+        )
+    payload = meta_resp.json()
+    if not payload.get("ok"):
+        raise IngestError("voice_download", f"Telegram getFile API error: {payload}")
+
+    file_path = str((payload.get("result") or {}).get("file_path") or "").strip()
+    if not file_path:
+        raise IngestError("voice_download", f"Telegram getFile did not return a file_path for file_id={file_id!r}.")
+
+    try:
+        dl_resp = requests.get(
+            f"https://api.telegram.org/file/bot{token}/{file_path.lstrip('/')}",
+            timeout=60,
+        )
+    except Exception as exc:
+        raise IngestError("voice_download", f"Downloading Telegram audio file failed: {exc}") from exc
+
+    if not dl_resp.ok or not dl_resp.content:
+        raise IngestError(
+            "voice_download",
+            f"Telegram file download HTTP {dl_resp.status_code} ({len(dl_resp.content)} bytes).",
+        )
+
+    mime_type = _resolve_audio_mime_type(file_path, hinted_mime=hinted_mime)
+    return dl_resp.content, mime_type, file_path
 
 
 def _call_gemini_json(
     system_instruction: str,
-    user_prompt: str,
+    input_payload: str | list[dict[str, Any]],
     schema: dict[str, Any],
 ) -> tuple[dict[str, Any] | None, str]:
-    """Call Gemini Interactions API with strict JSON schema output and model fallback."""
+    """Call Gemini Interactions API with strict JSON schema output (text or multimodal input)."""
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if not api_key:
         return None, "no_api_key"
@@ -563,7 +674,7 @@ def _call_gemini_json(
             interaction = client.interactions.create(
                 model=chosen_model,
                 system_instruction=system_instruction,
-                input=user_prompt,
+                input=input_payload,
                 response_format={
                     "type": "text",
                     "mime_type": "application/json",
@@ -586,19 +697,18 @@ def _call_gemini_json(
     return None, last_err or "gemini_failed"
 
 
-def classify_natural_language_intent(text: str) -> tuple[dict[str, str], str]:
-    """Classify a plain-text message (English, Hindi, or Marathi) into a structured bot intent.
-
-    Returns (normalized_intent_dict, model_used). Raises IngestError('intent_router', ...)
-    if Gemini is unavailable or fails to return valid intent JSON.
-    """
-    cleaned_msg = (text or "").strip()
-    if not cleaned_msg:
-        return {"action": "unknown"}, "empty"
-
+def _build_intent_router_system_instruction(*, for_voice: bool = False) -> str:
     today_ist = dt.datetime.now(IST).date().isoformat()
-    system_instruction = f"""You are the Natural Language Intent Router for the @{LOCKED_IG_USERNAME} Telegram remote-control bot.
-Users write in English, Hindi (Devanagari or Hinglish), or Marathi (Devanagari or Romanized Marathi).
+    voice_block = (
+        "\nVOICE TRANSCRIPTION REQUIREMENT:\n"
+        "- Listen carefully to the user's audio (which may be in Marathi, Hindi, Hinglish, English, or mixed).\n"
+        "- Set `transcript` to an accurate, natural verbatim transcription of what the user said.\n"
+        "- Then classify the spoken request into the exact `action` below.\n"
+        if for_voice
+        else ""
+    )
+    return f"""You are the full Gemini AI brain & Natural Language Intent Router for the @{LOCKED_IG_USERNAME} (The Impact Story — India's CSR & social impact Instagram/Facebook page) Telegram remote-control bot.
+Users communicate in English, Hindi (Devanagari or Hinglish), or Marathi (Devanagari or Romanized Marathi).{voice_block}
 
 Today's date (IST): {today_ist}.
 Standard scheduled item IDs in publish.json:
@@ -608,30 +718,63 @@ Standard scheduled item IDs in publish.json:
 - `reel`: 19:00 evening Reel video
 - `story`: 20:30 evening NEW REEL story
 
-Classify the user's message into EXACTLY ONE `action` and extract relevant fields:
-1. `create_post` -> user asks to create, make, draft, or prepare a new post (image + caption) on a topic.
-   - Extract `topic` cleanly (translate surrounding Hindi/Marathi command words like "par post banao" / "वर पोस्ट तयार करा" away, keeping the core subject/names/places clearly in English).
-2. `caption_only` -> user ONLY wants a caption written for a topic or URL (not a full post image).
+Classify the user's request into EXACTLY ONE `action` and extract relevant fields:
+1. `create_post` -> user asks to create, make, draft, or prepare a new post (editorial image + full caption) on a topic.
+   - Extract `topic` cleanly (remove Hindi/Marathi command wrappers like "par post banao" / "वर पोस्ट बनवा", preserving names/places/orgs in clean English).
+2. `caption_only` -> user ONLY wants a caption written for a topic or URL (no image, no publishing).
    - Extract `topic_or_url`.
-3. `status` -> user asks for today's status, progress, what has posted, or what's pending.
-4. `slots` -> user asks to see today's schedule, slot timings, or lineup.
-5. `move_slot` -> user asks to move, shift, or reschedule a scheduled item to a different IST time.
-   - Extract `id` (`p1`, `p2`, `story_mid`, `reel`, `story`) and `time_hhmm` in 24-hour `HH:MM` IST format (convert AM/PM or Hindi/Marathi time words like "शाम 7:30" / "संध्याकाळी 8" -> "19:30" / "20:00"). Leave empty string if not stated.
-6. `post_now` -> user asks to publish/post a scheduled item immediately / right now.
-   - Extract `id` (`p1`, `p2`, `story_mid`, `reel`, `story`). Leave empty string if not stated.
-7. `hold` -> user asks to pause, stop, or hold today's auto-publishing (all or a specific item `id`, default `""`).
-8. `resume` -> user asks to resume, unpause, or restart today's auto-publishing (all or a specific item `id`, default `""`).
-9. `help` -> user asks what the bot can do, commands, or how to use it.
-10. `unknown` -> greeting, casual chat, or unclear message that does not map to any action above.
+3. `publish_reel` -> user asks to repost/download/publish an Instagram Reel URL to @{LOCKED_IG_USERNAME}.
+   - Extract `url` (exact Instagram URL if present) and optional `note`.
+4. `status` -> user asks for today's status, progress, what has posted, or what's pending.
+5. `slots` -> user asks to see today's schedule, slot timings, or lineup.
+6. `move_slot` -> user asks to move, shift, or reschedule a scheduled item to a different IST time.
+   - Extract `id` (`p1`, `p2`, `story_mid`, `reel`, `story`) and `time_hhmm` in 24-hour `HH:MM` IST format (convert AM/PM or Hindi/Marathi time phrases like "शाम 7:30" / "संध्याकाळी 8" -> "19:30" / "20:00"). Leave empty string if unspecified.
+7. `post_now` -> user asks to publish/post an already-scheduled item from today's queue immediately / right now.
+   - Extract `id` (`p1`, `p2`, `story_mid`, `reel`, `story`). Leave empty string if unspecified.
+8. `hold` -> user asks to pause, stop, or hold today's auto-publishing (all or a specific item `id`).
+9. `resume` -> user asks to resume, unpause, or restart today's auto-publishing (all or a specific item `id`).
+10. `ask_gemini` -> user asks a general question, wants brainstorming, content ideas, Reel hooks, CSR campaign strategy, hashtag ideas, growth advice, or conversational help with @{LOCKED_IG_USERNAME}.
+    - Set `reply_language` to the language the user asked in (e.g. "English", "Hindi", "Marathi", or "Hinglish"; default "English").
+11. `help` -> user asks what commands/features this bot supports or how to control the bot.
+12. `unknown` -> completely unintelligible or empty noise that cannot be understood.
 
 STRICT RULES:
 - Return ONLY valid JSON matching the schema.
-- NEVER invent a topic, item id, or time that is not implied by the user's message.
-- If the user says "make a post on X" or "draft a post about X" or "X वर पोस्ट बनवा" or "X पर पोस्ट बनाओ", ALWAYS choose `create_post` (never `post_now`)."""
+- NEVER invent a URL, topic, item id, or time that is not implied by the user.
+- If the user says "make a post on X" / "draft a post about X" / "X वर पोस्ट बनवा" / "X पर पोस्ट बनाओ", ALWAYS choose `create_post` (NEVER `post_now`).
+- For brainstorming, strategy, content ideas, or open-ended questions (e.g. "give me 5 CSR Reel ideas for next week", "how do we grow saves?", "माझ्या पेजसाठी चांगल्या पोस्ट कल्पना सुचव"), choose `ask_gemini`."""
+
+
+def _normalize_intent_dict(parsed: dict[str, Any]) -> dict[str, str]:
+    action = str(parsed.get("action") or "unknown").strip().lower()
+    if action not in INTENT_ACTIONS:
+        action = "unknown"
+    return {
+        "action": action,
+        "topic": str(parsed.get("topic") or "").strip(),
+        "topic_or_url": str(parsed.get("topic_or_url") or "").strip(),
+        "url": str(parsed.get("url") or "").strip(),
+        "note": str(parsed.get("note") or "").strip(),
+        "id": str(parsed.get("id") or "").strip().lower(),
+        "time_hhmm": str(parsed.get("time_hhmm") or "").strip(),
+        "date": str(parsed.get("date") or "").strip(),
+        "reply_language": str(parsed.get("reply_language") or "English").strip() or "English",
+    }
+
+
+def classify_natural_language_intent(text: str) -> tuple[dict[str, str], str]:
+    """Classify a plain-text message (English, Hindi, or Marathi) into a structured bot intent.
+
+    Returns (normalized_intent_dict, model_used). Raises IngestError('intent_router', ...)
+    if Gemini is unavailable or fails to return valid intent JSON.
+    """
+    cleaned_msg = (text or "").strip()
+    if not cleaned_msg:
+        return _normalize_intent_dict({"action": "unknown"}), "empty"
 
     parsed, model_or_err = _call_gemini_json(
-        system_instruction=system_instruction,
-        user_prompt=f"USER MESSAGE:\n{cleaned_msg}",
+        system_instruction=_build_intent_router_system_instruction(for_voice=False),
+        input_payload=f"USER MESSAGE:\n{cleaned_msg}",
         schema=INTENT_ROUTER_JSON_SCHEMA,
     )
     if parsed is None:
@@ -645,19 +788,100 @@ STRICT RULES:
             f"Gemini intent router could not classify your message ({model_or_err}). Try a slash command or run /help.",
         )
 
-    action = str(parsed.get("action") or "unknown").strip().lower()
-    if action not in INTENT_ACTIONS:
-        action = "unknown"
+    return _normalize_intent_dict(parsed), model_or_err
 
-    intent: dict[str, str] = {
-        "action": action,
-        "topic": str(parsed.get("topic") or "").strip(),
-        "topic_or_url": str(parsed.get("topic_or_url") or "").strip(),
-        "id": str(parsed.get("id") or "").strip().lower(),
-        "time_hhmm": str(parsed.get("time_hhmm") or "").strip(),
-        "date": str(parsed.get("date") or "").strip(),
+
+def transcribe_and_classify_voice_audio(
+    audio_bytes: bytes,
+    mime_type: str,
+) -> tuple[str, dict[str, str], str]:
+    """Send Telegram audio directly to Gemini (multimodal audio input) to transcribe & classify intent.
+
+    Supports Marathi, Hindi, Hinglish, and English natively.
+    Returns (transcript, normalized_intent_dict, model_used).
+    """
+    if not audio_bytes:
+        raise IngestError("voice_transcribe", "Downloaded Telegram audio file was empty.")
+
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if not api_key:
+        raise IngestError(
+            "voice_transcribe",
+            "Missing GEMINI_API_KEY secret — cannot transcribe voice messages.",
+        )
+
+    prompt_part = {
+        "type": "text",
+        "text": (
+            "Listen to this Telegram voice/audio message (may be in Marathi, Hindi, Hinglish, or English). "
+            "Transcribe it accurately into `transcript` and classify the user's request into the structured JSON intent."
+        ),
     }
-    return intent, model_or_err
+
+    if len(audio_bytes) <= _INLINE_AUDIO_LIMIT_BYTES:
+        audio_part: dict[str, Any] = {
+            "type": "audio",
+            "data": base64.b64encode(audio_bytes).decode("utf-8"),
+            "mime_type": mime_type,
+        }
+        input_payload: list[dict[str, Any]] = [prompt_part, audio_part]
+    else:
+        # Use Gemini Files API for unusually large (>18 MB) audio recordings
+        from google import genai
+
+        ext = ".ogg" if "ogg" in mime_type else ".mp3"
+        client = genai.Client(api_key=api_key)
+        with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
+            tf.write(audio_bytes)
+            tmp_audio = Path(tf.name)
+        try:
+            uploaded = client.files.upload(file=str(tmp_audio))
+            input_payload = [
+                prompt_part,
+                {"type": "audio", "uri": uploaded.uri, "mime_type": uploaded.mime_type or mime_type},
+            ]
+        finally:
+            try:
+                tmp_audio.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    parsed, model_or_err = _call_gemini_json(
+        system_instruction=_build_intent_router_system_instruction(for_voice=True),
+        input_payload=input_payload,
+        schema=VOICE_INTENT_JSON_SCHEMA,
+    )
+    if parsed is None:
+        raise IngestError(
+            "voice_transcribe",
+            f"Gemini could not transcribe/understand the voice message ({model_or_err}).",
+        )
+
+    transcript = str(parsed.get("transcript") or "").strip()
+    if not transcript:
+        raise IngestError("voice_transcribe", "Gemini returned an empty transcript for this voice message.")
+
+    return transcript, _normalize_intent_dict(parsed), model_or_err
+
+
+def answer_with_gemini(question: str, *, reply_language: str = "English") -> tuple[str, str]:
+    """Answer general questions, content brainstorming, or growth strategy chats directly via Gemini."""
+    lang = (reply_language or "English").strip() or "English"
+    system_instruction = f"""You are the warm, sharp AI creative strategist and editorial assistant for @{LOCKED_IG_USERNAME} (The Impact Story — India's warm CSR, ESG, NGO & good-news Instagram and Facebook page, in the spirit of The Better India).
+
+GUIDELINES:
+- Give practical, crisp, actionable, human-sounding answers tailored to Indian social impact, CSR, storytelling, Reels, carousels, and Instagram/Facebook growth.
+- Reply cleanly in {lang} (if the user asked in English, reply in English; if they explicitly asked in Hindi or Marathi, reply naturally in that language; if unclear, reply in clean English).
+- Keep formatting super clean and readable in Telegram (short paragraphs or bullet points, no bloated filler, no markdown tables).
+- Never invent fake statistics or claim you published anything to Instagram."""
+
+    raw_text, model_used = _call_gemini_text(system_instruction, question.strip())
+    if not raw_text:
+        raise IngestError(
+            "ask_gemini",
+            "Gemini assistant is temporarily unavailable (check GEMINI_API_KEY or retry shortly).",
+        )
+    return _strip_code_fences(raw_text), model_used
 
 
 def generate_warm_caption(
@@ -1167,10 +1391,11 @@ def _format_error_reply(source_text: str, err: Exception, *, action_label: str |
 
 
 def _format_help_reply(*, intro: str | None = None) -> str:
-    heading = intro or f"🤖 @{LOCKED_IG_USERNAME} Interactive Remote Controller"
+    heading = intro or f"🤖 @{LOCKED_IG_USERNAME} Gemini AI Remote Controller"
     return (
         f"{heading}\n\n"
-        "You can use slash commands OR simply message me in plain English, Hindi, or Marathi!\n\n"
+        "Use slash commands, send a voice note, or message me in plain English, Hindi, or Marathi — "
+        "including content ideas, strategy questions, or brainstorming!\n\n"
         "Supported commands & actions:\n"
         "• impact | <reel_url> | <optional_note>\n"
         "  or plain <reel_url>\n"
@@ -2078,6 +2303,338 @@ def _handle_postnow_command(
         }
 
 
+def _handle_reel_request(
+    req: ParsedRequest,
+    source_text: str,
+    *,
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    dry_run: bool,
+    git_push: bool,
+    update_id: int | None = None,
+    existing_ack_id: int | None = None,
+) -> dict[str, Any]:
+    """Execute the full Reel download + Gemini caption + Composio publish flow with live progress."""
+    mode_label = "[DRY-RUN] " if dry_run else ""
+    ack_msg = (
+        f"⏳ Got it! {mode_label}Processing Reel for @{LOCKED_IG_USERNAME} "
+        "(downloading, writing full Gemini caption"
+        + (")..." if dry_run else ", publishing)...")
+    )
+    ack_id = existing_ack_id
+    if ack_id:
+        edit_telegram_message(ack_id, ack_msg, chat_id=chat_id, token=token)
+    else:
+        ack_id = send_telegram_message_returning_id(
+            ack_msg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+
+    try:
+        record = process_reel_request(
+            req,
+            dry_run=dry_run,
+            git_push=git_push,
+            source_update_id=update_id,
+        )
+        if ack_id:
+            done_banner = (
+                f"🧪 [DRY-RUN] Reel ready for {record['target_handle']} — sending full caption & preview below."
+                if dry_run
+                else f"✅ Reel published to {record['target_handle']}! Sending live link & full caption below."
+            )
+            edit_telegram_message(ack_id, done_banner, chat_id=chat_id, token=token)
+
+        send_telegram_message(
+            _format_success_reply(record, dry_run=dry_run),
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+
+        # In dry-run mode, send the actual MP4 video via sendVideo when under 50 MB
+        if dry_run:
+            reel_file = REPO_ROOT / record["local_path"]
+            if reel_file.is_file() and reel_file.stat().st_size < TELEGRAM_MAX_VIDEO_BYTES:
+                send_telegram_video(
+                    reel_file,
+                    caption=f"🎬 [DRY-RUN] Reel preview ({record.get('size_mb', '?')} MB) — {record['local_path']}",
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                )
+
+        return record
+    except Exception as exc:
+        print(f"[telegram_ingest] Error processing Reel ({source_text[:120]}): {exc}")
+        if ack_id:
+            edit_telegram_message(
+                ack_id,
+                f"❌ Reel processing failed at stage: {getattr(exc, 'stage', 'ingest')}",
+                chat_id=chat_id,
+                token=token,
+            )
+        send_telegram_message(
+            _format_error_reply(source_text, exc),
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "reel",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "source_url": req.url,
+            "page_key": req.page_key,
+            "status": "error",
+            "error": str(exc),
+        }
+
+
+def _handle_ask_gemini_command(
+    question: str,
+    *,
+    reply_language: str = "English",
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    update_id: int | None,
+    existing_ack_id: int | None = None,
+) -> dict[str, Any]:
+    """Answer general questions, brainstorming, content ideas, or strategy chat directly via Gemini."""
+    ack_id = existing_ack_id
+    if ack_id:
+        edit_telegram_message(ack_id, "⏳ Thinking with Gemini...", chat_id=chat_id, token=token)
+    else:
+        ack_id = send_telegram_message_returning_id(
+            "⏳ Thinking with Gemini...",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+
+    try:
+        answer, model_used = answer_with_gemini(question, reply_language=reply_language)
+        update_or_send_telegram_message(
+            ack_id,
+            answer,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "ask_gemini",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "source_url": question[:160],
+            "model": model_used,
+            "status": "ok",
+        }
+    except Exception as exc:
+        print(f"[telegram_ingest] ask_gemini failed ({question[:120]}): {exc}")
+        err_text = _format_error_reply(question, exc, action_label="Could not answer with Gemini")
+        update_or_send_telegram_message(
+            ack_id,
+            err_text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "ask_gemini",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "source_url": question[:160],
+            "status": "error",
+            "error": str(exc),
+        }
+
+
+def _dispatch_intent(
+    intent: dict[str, str],
+    original_text: str,
+    *,
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    dry_run: bool,
+    git_push: bool,
+    update_id: int | None,
+    existing_ack_id: int | None = None,
+) -> dict[str, Any]:
+    """Dispatch a normalized Gemini intent dictionary to the exact bot handler."""
+    action = intent.get("action", "unknown")
+    date_part = intent.get("date", "")
+    item_id = intent.get("id", "")
+
+    if action == "create_post":
+        # STRICT SAFETY: always route to /post draft flow (NEVER auto-publish!)
+        topic = intent.get("topic") or original_text
+        return _handle_post_command(
+            topic,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action == "caption_only":
+        target_arg = intent.get("topic_or_url") or intent.get("topic") or original_text
+        return _handle_caption_command(
+            target_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action == "publish_reel":
+        candidate_url = intent.get("url") or ""
+        req = parse_telegram_message(candidate_url) if candidate_url else parse_telegram_message(original_text)
+        if req is None:
+            update_or_send_telegram_message(
+                existing_ack_id,
+                "⚠️ Please paste the Instagram Reel URL you want me to repost to "
+                f"@{LOCKED_IG_USERNAME} (e.g. https://instagram.com/reel/...).",
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+            return {"type": "reel", "status": "needs_url", "update_id": update_id}
+        if intent.get("note") and not req.note:
+            req = ParsedRequest(page_key=req.page_key, url=req.url, note=intent["note"])
+        return _handle_reel_request(
+            req,
+            original_text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action == "status":
+        return _handle_status_command(
+            date_part,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action == "slots":
+        return _handle_slots_command(
+            date_part,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action == "move_slot":
+        time_hhmm = intent.get("time_hhmm", "")
+        if not item_id or not time_hhmm:
+            update_or_send_telegram_message(
+                existing_ack_id,
+                "⚠️ To reschedule a slot, please include both the item ID (`p1`, `p2`, `story_mid`, `reel`, or `story`) "
+                "and the new IST time (HH:MM).\n\nExample: /move reel 19:30",
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+            return {"type": "schedule_move", "status": "needs_details", "update_id": update_id}
+        move_arg = " ".join(p for p in (date_part, item_id, time_hhmm) if p)
+        return _handle_move_command(
+            move_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action == "post_now":
+        if not item_id or item_id == "all":
+            update_or_send_telegram_message(
+                existing_ack_id,
+                "⚠️ Please specify which scheduled item you want to publish right now "
+                "(`p1`, `p2`, `story_mid`, `reel`, or `story`).\n\nExample: /postnow p1",
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+            return {"type": "post_now", "status": "needs_details", "update_id": update_id}
+        postnow_arg = " ".join(p for p in (date_part, item_id) if p)
+        return _handle_postnow_command(
+            postnow_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action in ("hold", "resume"):
+        hold_arg = " ".join(p for p in (date_part, item_id) if p)
+        return _handle_hold_resume_command(
+            action,
+            hold_arg,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            dry_run=dry_run,
+            git_push=git_push,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    if action == "ask_gemini":
+        return _handle_ask_gemini_command(
+            original_text,
+            reply_language=intent.get("reply_language", "English"),
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            update_id=update_id,
+            existing_ack_id=existing_ack_id,
+        )
+
+    # help / unknown -> polite English reply listing supported actions
+    intro = (
+        f"👋 Here is what I can do for @{LOCKED_IG_USERNAME}:"
+        if action == "help"
+        else f"👋 I wasn't completely sure which action you wanted for @{LOCKED_IG_USERNAME}. Here is what I can help with:"
+    )
+    update_or_send_telegram_message(
+        existing_ack_id,
+        _format_help_reply(intro=intro),
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+    )
+    return {
+        "type": f"intent_{action}",
+        "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+        "update_id": update_id,
+        "status": "ok",
+    }
+
+
 def _handle_natural_language_message(
     text: str,
     *,
@@ -2117,136 +2674,101 @@ def _handle_natural_language_message(
             "error": str(exc),
         }
 
-    action = intent.get("action", "unknown")
-    date_part = intent.get("date", "")
-    item_id = intent.get("id", "")
-    print(f"[telegram_ingest] Routed plain-text message via {model_used} -> action={action!r} intent={intent}")
-
-    if action == "create_post":
-        # STRICT SAFETY: always route to /post draft flow (NEVER auto-publish!)
-        topic = intent.get("topic") or text
-        return _handle_post_command(
-            topic,
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-            dry_run=dry_run,
-            git_push=git_push,
-            update_id=update_id,
-            existing_ack_id=ack_id,
-        )
-
-    if action == "caption_only":
-        target_arg = intent.get("topic_or_url") or intent.get("topic") or text
-        return _handle_caption_command(
-            target_arg,
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-            update_id=update_id,
-            existing_ack_id=ack_id,
-        )
-
-    if action == "status":
-        return _handle_status_command(
-            date_part,
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-            update_id=update_id,
-            existing_ack_id=ack_id,
-        )
-
-    if action == "slots":
-        return _handle_slots_command(
-            date_part,
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-            update_id=update_id,
-            existing_ack_id=ack_id,
-        )
-
-    if action == "move_slot":
-        time_hhmm = intent.get("time_hhmm", "")
-        if not item_id or not time_hhmm:
-            update_or_send_telegram_message(
-                ack_id,
-                "⚠️ To reschedule a slot, please include both the item ID (`p1`, `p2`, `story_mid`, `reel`, or `story`) "
-                "and the new IST time (HH:MM).\n\nExample: /move reel 19:30",
-                chat_id=chat_id,
-                token=token,
-                reply_to_message_id=reply_to_message_id,
-            )
-            return {"type": "schedule_move", "status": "needs_details", "update_id": update_id}
-        move_arg = " ".join(p for p in (date_part, item_id, time_hhmm) if p)
-        return _handle_move_command(
-            move_arg,
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-            dry_run=dry_run,
-            git_push=git_push,
-            update_id=update_id,
-            existing_ack_id=ack_id,
-        )
-
-    if action == "post_now":
-        if not item_id or item_id == "all":
-            update_or_send_telegram_message(
-                ack_id,
-                "⚠️ Please specify which scheduled item you want to publish right now "
-                "(`p1`, `p2`, `story_mid`, `reel`, or `story`).\n\nExample: /postnow p1",
-                chat_id=chat_id,
-                token=token,
-                reply_to_message_id=reply_to_message_id,
-            )
-            return {"type": "post_now", "status": "needs_details", "update_id": update_id}
-        postnow_arg = " ".join(p for p in (date_part, item_id) if p)
-        return _handle_postnow_command(
-            postnow_arg,
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-            dry_run=dry_run,
-            git_push=git_push,
-            update_id=update_id,
-            existing_ack_id=ack_id,
-        )
-
-    if action in ("hold", "resume"):
-        hold_arg = " ".join(p for p in (date_part, item_id) if p)
-        return _handle_hold_resume_command(
-            action,
-            hold_arg,
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-            dry_run=dry_run,
-            git_push=git_push,
-            update_id=update_id,
-            existing_ack_id=ack_id,
-        )
-
-    # help / unknown -> polite English reply listing supported actions
-    intro = (
-        f"👋 Here is what I can do for @{LOCKED_IG_USERNAME}:"
-        if action == "help"
-        else f"👋 I wasn't completely sure which action you wanted for @{LOCKED_IG_USERNAME}. Here is what I can help with:"
+    print(f"[telegram_ingest] Routed plain-text message via {model_used} -> action={intent.get('action')!r} intent={intent}")
+    return _dispatch_intent(
+        intent,
+        text,
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+        dry_run=dry_run,
+        git_push=git_push,
+        update_id=update_id,
+        existing_ack_id=ack_id,
     )
-    update_or_send_telegram_message(
-        ack_id,
-        _format_help_reply(intro=intro),
+
+
+def handle_voice_message(
+    voice_file_id: str,
+    *,
+    chat_id: str,
+    token: str,
+    reply_to_message_id: int | None,
+    dry_run: bool,
+    git_push: bool,
+    update_id: int | None = None,
+    hinted_mime: str | None = None,
+) -> dict[str, Any]:
+    """Download a Telegram voice/audio file, transcribe & understand via Gemini multimodal, and execute the intent."""
+    ack_id = send_telegram_message_returning_id(
+        "⏳ Got it! Listening to your voice message...",
         chat_id=chat_id,
         token=token,
         reply_to_message_id=reply_to_message_id,
     )
-    return {
-        "type": f"intent_{action}",
-        "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
-        "update_id": update_id,
-        "status": "ok",
-    }
+
+    try:
+        audio_bytes, mime_type, remote_path = download_telegram_file(
+            token,
+            voice_file_id,
+            hinted_mime=hinted_mime,
+        )
+        print(
+            f"[telegram_ingest] Downloaded Telegram audio ({len(audio_bytes)} bytes, {mime_type}, path={remote_path})"
+        )
+        transcript, intent, model_used = transcribe_and_classify_voice_audio(audio_bytes, mime_type)
+    except Exception as exc:
+        print(f"[telegram_ingest] Voice processing failed (file_id={voice_file_id!r}): {exc}")
+        err_text = _format_error_reply(
+            f"voice_file_id={voice_file_id}",
+            exc,
+            action_label="Could not process voice message",
+        )
+        update_or_send_telegram_message(
+            ack_id,
+            err_text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "voice",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "source_url": voice_file_id,
+            "status": "error",
+            "error": str(exc),
+        }
+
+    # Reply briefly showing exactly what was heard (stays visible in chat!)
+    heard_msg = f'🎙️ Heard: "{transcript}"'
+    update_or_send_telegram_message(
+        ack_id,
+        heard_msg,
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+    )
+
+    print(
+        f"[telegram_ingest] Routed voice message via {model_used} -> "
+        f"action={intent.get('action')!r} transcript={transcript[:120]!r}"
+    )
+
+    record = _dispatch_intent(
+        intent,
+        transcript,
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+        dry_run=dry_run,
+        git_push=git_push,
+        update_id=update_id,
+        existing_ack_id=None,
+    )
+    record["transcript"] = transcript
+    record["voice_file_id"] = voice_file_id
+    return record
 
 
 def handle_single_message(
@@ -2364,79 +2886,20 @@ def handle_single_message(
             update_id=update_id,
         )
 
-    mode_label = "[DRY-RUN] " if dry_run else ""
-    ack_id = send_telegram_message_returning_id(
-        f"⏳ Got it! {mode_label}Processing Reel for @{LOCKED_IG_USERNAME} "
-        "(downloading, writing full Gemini caption"
-        + (")..." if dry_run else ", publishing)..."),
+    return _handle_reel_request(
+        req,
+        stripped,
         chat_id=chat_id,
         token=token,
         reply_to_message_id=reply_to_message_id,
+        dry_run=dry_run,
+        git_push=git_push,
+        update_id=update_id,
     )
-
-    try:
-        record = process_reel_request(
-            req,
-            dry_run=dry_run,
-            git_push=git_push,
-            source_update_id=update_id,
-        )
-        if ack_id:
-            done_banner = (
-                f"🧪 [DRY-RUN] Reel ready for {record['target_handle']} — sending full caption & preview below."
-                if dry_run
-                else f"✅ Reel published to {record['target_handle']}! Sending live link & full caption below."
-            )
-            edit_telegram_message(ack_id, done_banner, chat_id=chat_id, token=token)
-
-        send_telegram_message(
-            _format_success_reply(record, dry_run=dry_run),
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-        )
-
-        # In dry-run mode, send the actual MP4 video via sendVideo when under 50 MB
-        if dry_run:
-            reel_file = REPO_ROOT / record["local_path"]
-            if reel_file.is_file() and reel_file.stat().st_size < TELEGRAM_MAX_VIDEO_BYTES:
-                send_telegram_video(
-                    reel_file,
-                    caption=f"🎬 [DRY-RUN] Reel preview ({record.get('size_mb', '?')} MB) — {record['local_path']}",
-                    chat_id=chat_id,
-                    token=token,
-                    reply_to_message_id=reply_to_message_id,
-                )
-
-        return record
-    except Exception as exc:
-        print(f"[telegram_ingest] Error processing message ({stripped[:120]}): {exc}")
-        if ack_id:
-            edit_telegram_message(
-                ack_id,
-                f"❌ Reel processing failed at stage: {getattr(exc, 'stage', 'ingest')}",
-                chat_id=chat_id,
-                token=token,
-            )
-        send_telegram_message(
-            _format_error_reply(stripped, exc),
-            chat_id=chat_id,
-            token=token,
-            reply_to_message_id=reply_to_message_id,
-        )
-        return {
-            "type": "reel",
-            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
-            "update_id": update_id,
-            "source_url": req.url,
-            "page_key": req.page_key,
-            "status": "error",
-            "error": str(exc),
-        }
 
 
 def run_polling(*, dry_run: bool = False, git_push: bool = False, max_items: int = 5) -> int:
-    """Poll Telegram getUpdates, process authorized commands & Reels, and persist state."""
+    """Poll Telegram getUpdates, process authorized commands, voice notes & Reels, and persist state."""
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     allowed_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
     if not token or not allowed_chat_id:
@@ -2470,6 +2933,9 @@ def run_polling(*, dry_run: bool = False, git_push: bool = False, max_items: int
         chat_id = str((msg.get("chat") or {}).get("id", "")).strip()
         msg_id = msg.get("message_id")
         text = str(msg.get("text") or msg.get("caption") or "").strip()
+        voice_obj = msg.get("voice") or msg.get("audio") or {}
+        voice_file_id = str(voice_obj.get("file_id") or "").strip() if isinstance(voice_obj, dict) else ""
+        voice_mime = str(voice_obj.get("mime_type") or "").strip() if isinstance(voice_obj, dict) else ""
 
         # STRICT SECURITY CHECK: only accept messages from TELEGRAM_CHAT_ID
         if chat_id != allowed_chat_id:
@@ -2484,15 +2950,27 @@ def run_polling(*, dry_run: bool = False, git_push: bool = False, max_items: int
             print(f"[telegram_ingest] Reached max_items={max_items} for this run; deferring remaining updates.")
             break
 
-        record = handle_single_message(
-            text,
-            chat_id=allowed_chat_id,
-            token=token,
-            reply_to_message_id=int(msg_id) if msg_id is not None else None,
-            dry_run=dry_run,
-            git_push=git_push,
-            update_id=uid,
-        )
+        if voice_file_id and not text:
+            record = handle_voice_message(
+                voice_file_id,
+                chat_id=allowed_chat_id,
+                token=token,
+                reply_to_message_id=int(msg_id) if msg_id is not None else None,
+                dry_run=dry_run,
+                git_push=git_push,
+                update_id=uid,
+                hinted_mime=voice_mime or None,
+            )
+        else:
+            record = handle_single_message(
+                text,
+                chat_id=allowed_chat_id,
+                token=token,
+                reply_to_message_id=int(msg_id) if msg_id is not None else None,
+                dry_run=dry_run,
+                git_push=git_push,
+                update_id=uid,
+            )
         processed_set.add(uid)
         if uid > max_uid:
             max_uid = uid
@@ -2557,12 +3035,17 @@ def has_pending_updates() -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Interactive Telegram remote controller & Instagram Reel reposter for @theimpactstory"
+        description="Interactive Telegram remote controller, Gemini AI assistant & Reel reposter for @theimpactstory"
     )
     parser.add_argument(
         "--message",
         default="",
         help="Optional direct message/command to process instead of polling getUpdates (e.g. '/status' or 'impact | https://... | note')",
+    )
+    parser.add_argument(
+        "--voice-file-id",
+        default="",
+        help="Optional Telegram voice/audio file_id (defaults to VOICE_FILE_ID env var when set)",
     )
     parser.add_argument("--dry-run", action="store_true", help="Download/preview without pushing or publishing to Instagram")
     parser.add_argument("--git-push", action="store_true", help="Commit and push repo updates (manual media, schedule changes, state)")
@@ -2580,6 +3063,25 @@ def main() -> None:
 
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    voice_file_id = (args.voice_file_id or os.getenv("VOICE_FILE_ID", "")).strip()
+
+    if voice_file_id:
+        record = handle_voice_message(
+            voice_file_id,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=None,
+            dry_run=args.dry_run,
+            git_push=args.git_push,
+        )
+        if args.git_push and not args.dry_run and MANUAL_DIR.exists():
+            paths = list(MANUAL_DIR.glob("*/meta.json"))
+            if STATE_FILE.exists():
+                paths.append(STATE_FILE)
+            git_commit_and_push(paths, "Update manual Telegram voice bot metadata")
+        if record and record.get("status") == "error":
+            raise SystemExit(1)
+        return
 
     if args.message.strip():
         record = handle_single_message(

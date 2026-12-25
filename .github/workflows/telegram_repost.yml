@@ -15,6 +15,10 @@ on:
         type: boolean
         required: false
         default: false
+      voice_file_id:
+        description: "Optional Telegram voice/audio file_id to transcribe & process via Gemini"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -44,8 +48,9 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           INPUT_MESSAGE: ${{ inputs.message }}
+          VOICE_FILE_ID: ${{ inputs.voice_file_id }}
         run: |
-          if [ -n "$INPUT_MESSAGE" ]; then
+          if [ -n "$INPUT_MESSAGE" ] || [ -n "$VOICE_FILE_ID" ]; then
             echo "has_work=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -79,7 +84,7 @@ jobs:
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
 
-      - name: Poll Telegram and process commands / Reels for @theimpactstory
+      - name: Poll Telegram and process commands / voice / Reels for @theimpactstory
         if: steps.check.outputs.has_work == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -90,6 +95,7 @@ jobs:
           COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
           INPUT_MESSAGE: ${{ inputs.message }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          VOICE_FILE_ID: ${{ inputs.voice_file_id }}
         run: |
           ARGS=(--git-push)
           if [ "$INPUT_DRY_RUN" = "true" ]; then
