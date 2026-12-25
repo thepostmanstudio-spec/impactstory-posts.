@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import os
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -300,14 +301,321 @@ def try_fetch_original_article_photo(
 
 
 class WikimediaCommonsClient:
-    """Zero-API-key real photography fetcher via Wikimedia Commons public API."""
+    """Zero-API-key real photography fetcher via Wikimedia Commons + Wikipedia public APIs."""
 
     API = "https://commons.wikimedia.org/w/api.php"
+    WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php"
+
+    _BAD_TITLE_TOKENS = (
+        "logo", "flag", "map", "diagram", "chart", "coat of arms",
+        "emblem", "seal", "stamp", "icon", "minister", "modi", "rahul",
+        "gandhi", "president", "governor", "politician", "screenshot",
+        "addressing", "inaugurat", "calling on", "press conference",
+        "shri ", "smt ", "smt.", "shri.", "cabinet", "parliament",
+        "deputy secretary", "secretary of state", "ambassador", "valedictory",
+        ".svg", "wikipedia-logo", "commons-logo",
+    )
+
+    _QUERY_STOPWORDS = {
+        "the", "and", "for", "with", "from", "into", "that", "this",
+        "of", "in", "on", "at", "to", "a", "an", "by", "or",
+        "making", "using", "showing", "fresh", "friendly", "natural",
+        "happy", "smiling", "young", "modern", "bright", "warm",
+        "colorful", "local", "traditional", "small", "big", "real",
+        "scene", "photo", "image", "picture", "portrait", "view",
+    }
+
+    _CATEGORY_RULES: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+        (("solar", "sun", "panel"), ("Category:Solar_energy_in_India", "Category:Renewable_energy_in_India")),
+        (
+            ("eco", "green", "clean", "waste", "bio", "recycl", "climate", "esg", "sustain", "plastic", "tree", "forest", "environment"),
+            ("Category:Environment_of_India", "Category:Nature_of_India", "Category:Renewable_energy_in_India"),
+        ),
+        (("water", "river", "lake", "rain", "well"), ("Category:Water_in_India",)),
+        (("women", "woman", "girl", "female", "mother", "entrepreneur", "livelihood"), ("Category:Women_of_India",)),
+        (("farm", "agri", "crop", "soil", "village", "rural", "harvest"), ("Category:Agriculture_in_India", "Category:Villages_in_India")),
+        (("school", "student", "college", "teach", "edu", "class", "scholar", "book"), ("Category:Education_in_India",)),
+        (("health", "hospital", "doctor", "clinic", "medic", "nurse"), ("Category:Healthcare_in_India",)),
+        (("tech", "science", "space", "innovat", "lab", "digital", "startup", "patent"), ("Category:Science_in_India", "Category:Economy_of_India")),
+    )
+
+    _DEFAULT_CATEGORIES: tuple[str, ...] = (
+        "Category:Environment_of_India",
+        "Category:Nature_of_India",
+        "Category:Solar_energy_in_India",
+        "Category:Women_of_India",
+        "Category:Agriculture_in_India",
+        "Category:Education_in_India",
+        "Category:Science_in_India",
+        "Category:Villages_in_India",
+    )
 
     def __init__(self, excluded_ids: set[str] | None = None):
         self.excluded_ids = set(excluded_ids or set())
         self.session = requests.Session()
         self.session.headers.update({"User-Agent": USER_AGENT})
+
+    @classmethod
+    def _is_bad_title(cls, title: str) -> bool:
+        low = title.lower()
+        return any(bad in low for bad in cls._BAD_TITLE_TOKENS)
+
+    @classmethod
+    def _expand_queries(cls, queries: list[str]) -> list[str]:
+        """Turn verbose 6-8 word Pexels-style queries into concise 2-3 word Commons queries."""
+        expanded: list[str] = []
+        seen: set[str] = set()
+
+        def _add(q: str) -> None:
+            q_clean = " ".join(q.split()).strip()
+            key = q_clean.lower()
+            if q_clean and key not in seen:
+                seen.add(key)
+                expanded.append(q_clean)
+
+        for raw_q in queries:
+            words = re.findall(r"[A-Za-z0-9]+", raw_q)
+            if not words:
+                continue
+            if len(words) <= 3:
+                _add(" ".join(words))
+                continue
+            has_india = any(w.lower() in ("india", "indian") for w in words)
+            core = [
+                w for w in words
+                if w.lower() not in cls._QUERY_STOPWORDS and w.lower() not in ("india", "indian")
+            ]
+            if not core:
+                core = [w for w in words if w.lower() not in ("india", "indian")] or words
+            if has_india and len(core) >= 2:
+                _add(f"{core[0]} {core[1]} India")
+            if len(core) >= 2:
+                _add(f"{core[0]} {core[1]}")
+            if len(core) >= 4:
+                _add(f"{core[2]} {core[3]}")
+            elif len(core) == 3:
+                _add(f"{core[1]} {core[2]}")
+
+        for fb in ("India solar", "India agriculture", "India village", "India students", "India nature"):
+            _add(fb)
+        return expanded
+
+    @classmethod
+    def _select_fallback_categories(cls, queries: list[str]) -> list[str]:
+        blob = " ".join(queries).lower()
+        cats: list[str] = []
+        for keywords, mapped in cls._CATEGORY_RULES:
+            if any(kw in blob for kw in keywords):
+                for c in mapped:
+                    if c not in cats:
+                        cats.append(c)
+        for c in cls._DEFAULT_CATEGORIES:
+            if c not in cats:
+                cats.append(c)
+        return cats
+
+    def _api_get_json(self, api_url: str, params: dict[str, Any], max_retries: int = 3) -> tuple[dict[str, Any] | None, str]:
+        """Call MediaWiki API with backoff on cirrussearch-too-busy-error / 429 / 5xx."""
+        last_err = ""
+        for attempt in range(max_retries):
+            try:
+                resp = self.session.get(api_url, params=params, timeout=20)
+            except Exception as exc:
+                last_err = str(exc)
+                time.sleep(1.0 * (attempt + 1))
+                continue
+
+            if resp.status_code in (429, 500, 502, 503, 504):
+                last_err = f"http_{resp.status_code}"
+                time.sleep(1.2 * (attempt + 1))
+                continue
+            if not resp.ok:
+                return None, f"http_{resp.status_code}"
+
+            try:
+                body = resp.json()
+            except Exception as exc:
+                return None, str(exc)
+
+            err_code = str((body.get("error") or {}).get("code") or "")
+            if err_code in ("cirrussearch-too-busy-error", "maxlag", "ratelimited"):
+                last_err = err_code
+                time.sleep(1.5 * (attempt + 1))
+                continue
+            if err_code:
+                return None, err_code
+            return body, ""
+        return None, last_err
+
+    def _download_candidate(
+        self,
+        img_urls: list[str],
+        dest_dir: Path,
+        out_name: str,
+        source_id: str,
+        source_label: str,
+        source_url: str,
+    ) -> DownloadedMedia | None:
+        from io import BytesIO
+
+        for img_url in img_urls:
+            if not img_url:
+                continue
+            try:
+                ir = self.session.get(img_url, timeout=25)
+                if not ir.ok or len(ir.content) < 25_000:
+                    continue
+                with Image.open(BytesIO(ir.content)) as im:
+                    rgb = im.convert("RGB")
+                    if rgb.width < 800 or rgb.height < 500:
+                        continue
+                    out = dest_dir / out_name
+                    rgb.save(out, format="JPEG", quality=93)
+                self.excluded_ids.add(source_id)
+                return DownloadedMedia(
+                    path=out,
+                    is_photo=True,
+                    source_id=source_id,
+                    source_label=source_label,
+                    source_url=source_url,
+                    is_representative=False,
+                )
+            except Exception:
+                continue
+        return None
+
+    def _consume_commons_pages(
+        self,
+        pages: dict[str, Any],
+        dest_dir: Path,
+        results: list[DownloadedMedia],
+        count: int,
+        prefix: str,
+    ) -> None:
+        for page_id, page in pages.items():
+            if len(results) >= count:
+                break
+            wm_id = f"wm_{page_id}"
+            if wm_id in self.excluded_ids:
+                continue
+            title = str(page.get("title", ""))
+            if self._is_bad_title(title):
+                continue
+            infos = page.get("imageinfo") or []
+            if not infos:
+                continue
+            info = infos[0]
+            mime = str(info.get("mime", "")).lower()
+            if mime not in ("image/jpeg", "image/png", "image/webp"):
+                continue
+            if int(info.get("width") or 0) < 800 or int(info.get("height") or 0) < 500:
+                continue
+            urls = [u for u in (info.get("thumburl"), info.get("url")) if u]
+            if not urls:
+                continue
+            item = self._download_candidate(
+                urls,
+                dest_dir,
+                f"{prefix}_{len(results):02d}_{page_id}.jpg",
+                source_id=wm_id,
+                source_label=f"Wikimedia Commons ({title or wm_id})",
+                source_url=info.get("descriptionurl") or urls[0],
+            )
+            if item is not None:
+                results.append(item)
+
+    def _fetch_wikipedia_pageimages(
+        self,
+        queries: list[str],
+        dest_dir: Path,
+        results: list[DownloadedMedia],
+        count: int,
+        prefix: str,
+    ) -> None:
+        """Fallback: English Wikipedia search + curated lead pageimages (separate search cluster)."""
+        for q in queries:
+            if len(results) >= count:
+                break
+            body, _ = self._api_get_json(
+                self.WIKIPEDIA_API,
+                {
+                    "action": "query",
+                    "format": "json",
+                    "generator": "search",
+                    "gsrsearch": q,
+                    "gsrlimit": 8,
+                    "prop": "pageimages",
+                    "piprop": "original|thumbnail",
+                    "pithumbsize": 1280,
+                },
+                max_retries=2,
+            )
+            if not body:
+                continue
+            pages = (body.get("query") or {}).get("pages") or {}
+            for page_id, page in pages.items():
+                if len(results) >= count:
+                    break
+                wp_id = f"wp_{page_id}"
+                if wp_id in self.excluded_ids:
+                    continue
+                title = str(page.get("title", ""))
+                thumb = page.get("thumbnail") or {}
+                orig = page.get("original") or {}
+                orig_url = str(orig.get("source") or "")
+                thumb_url = str(thumb.get("source") or "")
+                if not orig_url and not thumb_url:
+                    continue
+                url_name = (orig_url or thumb_url).rsplit("/", 1)[-1]
+                if self._is_bad_title(title) or self._is_bad_title(url_name):
+                    continue
+                if orig and (int(orig.get("width") or 0) < 800 or int(orig.get("height") or 0) < 500):
+                    continue
+                urls = [u for u in (thumb_url, orig_url) if u]
+                item = self._download_candidate(
+                    urls,
+                    dest_dir,
+                    f"{prefix}_wp_{len(results):02d}_{page_id}.jpg",
+                    source_id=wp_id,
+                    source_label=f"Wikipedia Commons ({title or wp_id})",
+                    source_url=f"https://en.wikipedia.org/?curid={page_id}",
+                )
+                if item is not None:
+                    results.append(item)
+            time.sleep(0.3)
+
+    def _fetch_category_photos(
+        self,
+        queries: list[str],
+        dest_dir: Path,
+        results: list[DownloadedMedia],
+        count: int,
+        prefix: str,
+    ) -> None:
+        """Guaranteed SQL-backed Commons category fallback (zero CirrusSearch load)."""
+        for cat in self._select_fallback_categories(queries):
+            if len(results) >= count:
+                break
+            body, _ = self._api_get_json(
+                self.API,
+                {
+                    "action": "query",
+                    "format": "json",
+                    "generator": "categorymembers",
+                    "gcmtitle": cat,
+                    "gcmtype": "file",
+                    "gcmlimit": 25,
+                    "prop": "imageinfo",
+                    "iiprop": "url|size|mime",
+                    "iiurlwidth": 1280,
+                },
+                max_retries=2,
+            )
+            if not body:
+                continue
+            pages = (body.get("query") or {}).get("pages") or {}
+            self._consume_commons_pages(pages, dest_dir, results, count, prefix)
+            time.sleep(0.3)
 
     def fetch_photos(
         self,
@@ -318,92 +626,48 @@ class WikimediaCommonsClient:
     ) -> list[DownloadedMedia]:
         dest_dir.mkdir(parents=True, exist_ok=True)
         results: list[DownloadedMedia] = []
-        search_pool = list(queries) + [
-            "India solar energy landscape",
-            "India village agriculture farmers",
-            "India students classroom science",
-            "India technology innovation",
-        ]
-        from io import BytesIO
+        search_pool = self._expand_queries(queries)
+        consecutive_busy = 0
 
+        # Stage 1: Wikimedia Commons CirrusSearch with shortened queries + retry/backoff
         for q in search_pool:
             if len(results) >= count:
                 break
-            try:
-                resp = self.session.get(
-                    self.API,
-                    params={
-                        "action": "query",
-                        "format": "json",
-                        "generator": "search",
-                        "gsrnamespace": 6,
-                        "gsrsearch": f"filetype:bitmap {q}",
-                        "gsrlimit": 10,
-                        "prop": "imageinfo",
-                        "iiprop": "url|size|mime",
-                        "iiurlwidth": 1600,
-                    },
-                    timeout=20,
-                )
-                if not resp.ok:
-                    continue
-                pages = (resp.json().get("query") or {}).get("pages") or {}
-            except Exception:
+            if consecutive_busy >= 3:
+                break
+            body, err = self._api_get_json(
+                self.API,
+                {
+                    "action": "query",
+                    "format": "json",
+                    "generator": "search",
+                    "gsrnamespace": 6,
+                    "gsrsearch": f"filetype:bitmap {q}",
+                    "gsrlimit": 10,
+                    "prop": "imageinfo",
+                    "iiprop": "url|size|mime",
+                    "iiurlwidth": 1280,
+                },
+                max_retries=3,
+            )
+            if err == "cirrussearch-too-busy-error":
+                consecutive_busy += 1
                 continue
+            consecutive_busy = 0
+            if body:
+                pages = (body.get("query") or {}).get("pages") or {}
+                self._consume_commons_pages(pages, dest_dir, results, count, prefix)
+            time.sleep(0.4)
 
-            for page_id, page in pages.items():
-                if len(results) >= count:
-                    break
-                wm_id = f"wm_{page_id}"
-                if wm_id in self.excluded_ids:
-                    continue
-                title = str(page.get("title", "")).lower()
-                if any(
-                    bad in title
-                    for bad in (
-                        "logo", "flag", "map", "diagram", "chart", "coat of arms",
-                        "emblem", "seal", "stamp", "icon", "minister", "modi", "rahul",
-                        "gandhi", "president", "governor", "politician", "screenshot",
-                        "addressing", "inaugurat", "calling on", "press conference",
-                        "shri ", "smt ", "smt.", "shri.", "cabinet", "parliament",
-                    )
-                ):
-                    continue
-                infos = page.get("imageinfo") or []
-                if not infos:
-                    continue
-                info = infos[0]
-                mime = str(info.get("mime", "")).lower()
-                if mime not in ("image/jpeg", "image/png", "image/webp"):
-                    continue
-                if int(info.get("width") or 0) < 800 or int(info.get("height") or 0) < 500:
-                    continue
-                img_url = info.get("thumburl") or info.get("url")
-                if not img_url:
-                    continue
-                try:
-                    ir = self.session.get(img_url, timeout=25)
-                    if not ir.ok or len(ir.content) < 25_000:
-                        continue
-                    with Image.open(BytesIO(ir.content)) as im:
-                        rgb = im.convert("RGB")
-                        if rgb.width < 800 or rgb.height < 500:
-                            continue
-                        out = dest_dir / f"{prefix}_{len(results):02d}_{page_id}.jpg"
-                        rgb.save(out, format="JPEG", quality=93)
-                    self.excluded_ids.add(wm_id)
-                    results.append(
-                        DownloadedMedia(
-                            path=out,
-                            is_photo=True,
-                            source_id=wm_id,
-                            source_label=f"Wikimedia Commons ({page.get('title', wm_id)})",
-                            source_url=info.get("descriptionurl") or img_url,
-                            is_representative=False,
-                        )
-                    )
-                except Exception:
-                    continue
+        # Stage 2: English Wikipedia pageimages search (separate search index)
+        if len(results) < count:
+            wp_queries = list(queries) + search_pool[:4]
+            self._fetch_wikipedia_pageimages(wp_queries, dest_dir, results, count, prefix)
+
+        # Stage 3: Wikimedia Commons SQL categorymembers (immune to CirrusSearch overload)
+        if len(results) < count:
+            self._fetch_category_photos(queries, dest_dir, results, count, prefix)
+
         return results
 
     def fetch_photo(self, queries: list[str], dest_dir: Path, filename: str = "post_photo.jpg") -> DownloadedMedia:
