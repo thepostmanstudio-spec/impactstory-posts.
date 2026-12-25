@@ -1,0 +1,63 @@
+{
+  "date": "2026-12-26",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher runs at HH:03 IST and posts every item whose slot time is now or earlier today and whose status is 'planned'. 'hold' = do not post. All slots are on the hour.",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:03",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-26/p1.png"
+      ],
+      "caption": "Discarded lemon peels just sparked one of this eco-brand's biggest moments 🌱 Mumbai mothers Sonia Verma and Farheen Ali started Urthy to turn everyday lemon peels into sustainable bioenzyme cleaners. When their story reached readers across India, orders jumped to 90–100 — proving how powerfully communities back grassroots zero-waste ideas. Would you swap one regular cleaner for a citrus bioenzyme option? Save this 🔖 and tag a friend building something green in India. #TheImpactStory #CSRIndia #GreenIndia #ZeroWasteIndia #SustainableLiving #WomenEntrepreneurs #ESGIndia #SocialImpact",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:03",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-26/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-26/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "99% of India's top companies now report on sustainability — ahead of the global average 📊 According to KPMG findings reported this week, leading Indian businesses are stepping up emissions reporting and transparent green disclosures. Stronger reporting means real accountability, cleaner growth, and better climate action across India. Share this with someone working in sustainability or ESG, and save it for your year-end India wrap 🔖 #TheImpactStory #CSRIndia #ESGIndia #Sustainability #GreenIndia #CleanEnergyIndia #CorporateResponsibility #ClimateActionIndia",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "story",
+      "slot": "20:00",
+      "publish_at": "20:03",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-26/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "status": "planned"
+    }
+  ],
+  "note": "p1 rests on a single source; owner alerted in review guide and can hold 'p1'."
+}
