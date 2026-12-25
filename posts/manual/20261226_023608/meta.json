@@ -1,0 +1,21 @@
+{
+  "type": "post_draft",
+  "timestamp": "20261226_023608",
+  "received_at": "2026-12-26T02:36:21+05:30",
+  "update_id": null,
+  "page_key": "impact",
+  "target_handle": "@theimpactstory",
+  "topic": "New Year wish",
+  "series": "Green & ESG India",
+  "tag": "GREEN & ESG",
+  "headline": "May this New Year bring *thriving ecosystems* and stronger communities across India.",
+  "body": "As we step into a fresh chapter, we celebrate every step taken toward sustainability, clean energy, and shared prosperity. Wishing our changemakers, partners, and readers a bright, mindful, and purposeful New Year ahead.",
+  "caption": "Wishing you a bright, hopeful, and greener New Year ahead! 🌱\n\nEvery small step toward sustainability adds up to a lasting legacy for the generations to come.\nAs a new year begins, we celebrate the quiet dedication of changemakers, communities, and teams building a kinder tomorrow.\nMay this year bring fresh energy, mindful progress, and meaningful impact in everything you do.\n\nSave this wish for inspiration and share it with someone who makes the world a little greener.\n\n#TheImpactStory #CSRIndia #NewYearWishes #GreenIndia #SustainableFuture #SocialImpact #ESGIndia #PositiveChange",
+  "caption_model": "gemini-helium",
+  "photo_source": "Wikimedia Commons (File:DZ6 2438 Sunrise drive over the water - taking aim on the perfect tee shot.jpg)",
+  "local_path": "posts/manual/20261226_023608/post_draft.png",
+  "github_blob_url": "https://github.com/thepostmanstudio-spec/impactstory-posts./blob/main/posts/manual/20261226_023608/post_draft.png",
+  "raw_image_url": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/manual/20261226_023608/post_draft.png",
+  "status": "draft",
+  "published": false
+}
