@@ -1,8 +1,9 @@
 {
-  "last_update_id": 691293684,
+  "last_update_id": 691293685,
   "processed_update_ids": [
     691293683,
-    691293684
+    691293684,
+    691293685
   ],
   "history": [
     {
@@ -11,6 +12,14 @@
       "source_url": "https://www.instagram.com/reel/DgF6GZtorUf/",
       "status": "published",
       "permalink": "https://www.instagram.com/reel/DhX48FJPC9J/",
+      "error": null
+    },
+    {
+      "timestamp": "20261225_200203",
+      "update_id": 691293685,
+      "source_url": "https://www.instagram.com/reel/DhVlHY5Rkn2/",
+      "status": "published",
+      "permalink": "https://www.instagram.com/reel/DhYAK8SB3i0/",
       "error": null
     }
   ]
