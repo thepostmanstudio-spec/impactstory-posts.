@@ -34,7 +34,7 @@
         "instagram": "https://www.instagram.com/p/DhW0XXVjVkZ/"
       },
       "last_error": {
-        "facebook": "Composio tool error on COMPOSIO_PROXY_EXECUTE: {'content': [{'type': 'text', 'text': '{\"successful\":false,\"data\":{},\"error\":\"Invalid request for COMPOSIO_PROXY_EXECUTE: Validation error: Required at \\\\\"toolkit_slug\\\\\"; Unrecognized key(s) in object: \\'toolkit\\'\",\"log_id\":\"log_vmdTeIcj7MGx\"}'}], 'isError': True}"
+        "facebook": "Composio tool error on COMPOSIO_PROXY_EXECUTE: {'content': [{'type': 'text', 'text': '{\"successful\":false,\"data\":{},\"error\":\"Invalid request for COMPOSIO_PROXY_EXECUTE: Validation error: Required at \\\\\"toolkit_slug\\\\\"; Unrecognized key(s) in object: \\'toolkit\\'\",\"log_id\":\"log_DvdI6RN1fh0v\"}'}], 'isError': True}"
       }
     },
     {
