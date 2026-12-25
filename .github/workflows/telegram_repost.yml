@@ -71,7 +71,7 @@ jobs:
 
       - name: Install lightweight dependencies
         if: steps.check.outputs.has_work == 'true'
-        run: pip install --upgrade requests google-genai yt-dlp
+        run: pip install --upgrade requests google-genai yt-dlp Pillow numpy
 
       - name: Configure git bot identity
         if: steps.check.outputs.has_work == 'true'
@@ -79,13 +79,14 @@ jobs:
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
 
-      - name: Poll Telegram and repost Reels to @theimpactstory
+      - name: Poll Telegram and process commands / Reels for @theimpactstory
         if: steps.check.outputs.has_work == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
           INPUT_MESSAGE: ${{ inputs.message }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}

@@ -24,27 +24,74 @@ def github_run_url() -> str | None:
     return None
 
 
-def send_telegram_message(
-    text: str,
-    *,
-    chat_id: str | None = None,
-    token: str | None = None,
-    reply_to_message_id: int | None = None,
-    disable_web_page_preview: bool = False,
-) -> bool:
-    """Send a Telegram message via Bot API. Returns True if delivered."""
+TELEGRAM_MAX_MESSAGE_LEN = 4096
+TELEGRAM_MAX_MEDIA_CAPTION_LEN = 1024
+TELEGRAM_MAX_VIDEO_BYTES = 50 * 1024 * 1024  # Telegram Bot API 50 MB upload cap
+
+
+def _resolve_telegram_creds(chat_id: str | None = None, token: str | None = None) -> tuple[str, str]:
     tg_token = (token if token is not None else os.getenv("TELEGRAM_BOT_TOKEN", "")).strip()
     tg_chat = (chat_id if chat_id is not None else os.getenv("TELEGRAM_CHAT_ID", "")).strip()
-    if not tg_token or not tg_chat:
-        return False
+    return tg_token, tg_chat
 
-    clipped = text.strip()
-    if len(clipped) > 4000:
-        clipped = clipped[:3997] + "..."
 
+def split_telegram_message(text: str, max_length: int = TELEGRAM_MAX_MESSAGE_LEN) -> list[str]:
+    """Split a long Telegram message cleanly into sequential chunks <= max_length without truncating."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return []
+    if len(cleaned) <= max_length:
+        return [cleaned]
+
+    chunks: list[str] = []
+    remaining = cleaned
+    min_soft_split = max(1, max_length // 4)
+
+    while len(remaining) > max_length:
+        window = remaining[:max_length]
+        split_at = -1
+
+        # Prefer paragraph break, then line break, then word boundary
+        for sep in ("\n\n", "\n", " "):
+            idx = window.rfind(sep)
+            if idx >= min_soft_split:
+                split_at = idx
+                break
+
+        if split_at == -1:
+            # Try any line/space break before hard-splitting an unbroken token
+            for sep in ("\n", " "):
+                idx = window.rfind(sep)
+                if idx > 0:
+                    split_at = idx
+                    break
+
+        if split_at == -1:
+            chunk = remaining[:max_length]
+            remaining = remaining[max_length:]
+        else:
+            chunk = remaining[:split_at].rstrip()
+            remaining = remaining[split_at:].lstrip()
+
+        if chunk:
+            chunks.append(chunk)
+
+    if remaining:
+        chunks.append(remaining)
+    return chunks
+
+
+def _send_single_telegram_chunk(
+    text: str,
+    *,
+    tg_token: str,
+    tg_chat: str,
+    reply_to_message_id: int | None = None,
+    disable_web_page_preview: bool = False,
+) -> int | None:
     payload: dict[str, object] = {
         "chat_id": tg_chat,
-        "text": clipped,
+        "text": text,
         "disable_web_page_preview": disable_web_page_preview,
     }
     if reply_to_message_id is not None:
@@ -59,15 +106,288 @@ def send_telegram_message(
         )
         if not resp.ok:
             print(f"[notify] Telegram HTTP {resp.status_code}: {resp.text[:300]}")
-            return False
+            return None
         data = resp.json()
         if not data.get("ok"):
             print(f"[notify] Telegram API error: {data}")
+            return None
+        result = data.get("result") or {}
+        mid = result.get("message_id")
+        return int(mid) if mid is not None else 0
+    except Exception as exc:
+        print(f"[notify] Telegram send failed: {exc}")
+        return None
+
+
+def send_telegram_message_returning_id(
+    text: str,
+    *,
+    chat_id: str | None = None,
+    token: str | None = None,
+    reply_to_message_id: int | None = None,
+    disable_web_page_preview: bool = False,
+) -> int | None:
+    """Send a Telegram message (splitting cleanly if >4096 chars) and return the first message_id."""
+    tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
+    if not tg_token or not tg_chat:
+        return None
+
+    chunks = split_telegram_message(text, TELEGRAM_MAX_MESSAGE_LEN)
+    if not chunks:
+        return None
+
+    first_id: int | None = None
+    for idx, chunk in enumerate(chunks):
+        mid = _send_single_telegram_chunk(
+            chunk,
+            tg_token=tg_token,
+            tg_chat=tg_chat,
+            reply_to_message_id=reply_to_message_id if idx == 0 else None,
+            disable_web_page_preview=disable_web_page_preview,
+        )
+        if mid is None:
+            return None
+        if idx == 0:
+            first_id = mid
+    return first_id
+
+
+def send_telegram_message(
+    text: str,
+    *,
+    chat_id: str | None = None,
+    token: str | None = None,
+    reply_to_message_id: int | None = None,
+    disable_web_page_preview: bool = False,
+) -> bool:
+    """Send a Telegram message via Bot API without truncation, splitting >4096 chars cleanly.
+
+    Returns True if all chunks were delivered.
+    """
+    return (
+        send_telegram_message_returning_id(
+            text,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+            disable_web_page_preview=disable_web_page_preview,
+        )
+        is not None
+    )
+
+
+def edit_telegram_message(
+    message_id: int,
+    text: str,
+    *,
+    chat_id: str | None = None,
+    token: str | None = None,
+    disable_web_page_preview: bool = False,
+) -> bool:
+    """Edit an existing Telegram message in place (used for live progress updates)."""
+    tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
+    cleaned = (text or "").strip()
+    if not tg_token or not tg_chat or not cleaned or len(cleaned) > TELEGRAM_MAX_MESSAGE_LEN:
+        return False
+
+    payload: dict[str, object] = {
+        "chat_id": tg_chat,
+        "message_id": int(message_id),
+        "text": cleaned,
+        "disable_web_page_preview": disable_web_page_preview,
+    }
+    try:
+        resp = requests.post(
+            f"https://api.telegram.org/bot{tg_token}/editMessageText",
+            json=payload,
+            timeout=20,
+        )
+        if not resp.ok:
+            if "message is not modified" in resp.text.lower():
+                return True
+            print(f"[notify] Telegram editMessageText HTTP {resp.status_code}: {resp.text[:300]}")
+            return False
+        data = resp.json()
+        if not data.get("ok"):
+            desc = str(data.get("description") or "").lower()
+            if "message is not modified" in desc:
+                return True
+            print(f"[notify] Telegram editMessageText API error: {data}")
             return False
         return True
     except Exception as exc:
-        print(f"[notify] Telegram send failed: {exc}")
+        print(f"[notify] Telegram edit failed: {exc}")
         return False
+
+
+def update_or_send_telegram_message(
+    ack_message_id: int | None,
+    text: str,
+    *,
+    chat_id: str | None = None,
+    token: str | None = None,
+    reply_to_message_id: int | None = None,
+    disable_web_page_preview: bool = False,
+) -> bool:
+    """Update an acknowledgement message with chunk 1 and send any remaining >4096-char chunks sequentially."""
+    chunks = split_telegram_message(text, TELEGRAM_MAX_MESSAGE_LEN)
+    if not chunks:
+        return False
+
+    if ack_message_id:
+        if edit_telegram_message(
+            ack_message_id,
+            chunks[0],
+            chat_id=chat_id,
+            token=token,
+            disable_web_page_preview=disable_web_page_preview,
+        ):
+            all_ok = True
+            for chunk in chunks[1:]:
+                if not send_telegram_message(
+                    chunk,
+                    chat_id=chat_id,
+                    token=token,
+                    disable_web_page_preview=disable_web_page_preview,
+                ):
+                    all_ok = False
+            return all_ok
+
+    return send_telegram_message(
+        text,
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+        disable_web_page_preview=disable_web_page_preview,
+    )
+
+
+def send_telegram_video(
+    video_path: str | Path,
+    *,
+    caption: str = "",
+    chat_id: str | None = None,
+    token: str | None = None,
+    reply_to_message_id: int | None = None,
+    supports_streaming: bool = True,
+) -> bool:
+    """Upload and send a local MP4 video via Telegram `sendVideo` when strictly under 50 MB."""
+    tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
+    path = Path(video_path)
+    if not tg_token or not tg_chat or not path.is_file():
+        return False
+
+    size_bytes = path.stat().st_size
+    if size_bytes <= 0 or size_bytes >= TELEGRAM_MAX_VIDEO_BYTES:
+        print(
+            f"[notify] Skipping sendVideo for {path.name}: size {size_bytes / (1024 * 1024):.2f} MB "
+            "is outside Telegram's 50 MB limit."
+        )
+        return False
+
+    clean_cap = (caption or "").strip()
+    overflow_caption = ""
+    if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
+        overflow_caption = clean_cap
+        clean_cap = ""
+
+    data: dict[str, object] = {
+        "chat_id": tg_chat,
+        "supports_streaming": "true" if supports_streaming else "false",
+    }
+    if clean_cap:
+        data["caption"] = clean_cap
+    if reply_to_message_id is not None:
+        data["reply_to_message_id"] = str(reply_to_message_id)
+        data["allow_sending_without_reply"] = "true"
+
+    try:
+        with path.open("rb") as fh:
+            resp = requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendVideo",
+                data=data,
+                files={"video": (path.name, fh, "video/mp4")},
+                timeout=120,
+            )
+        if not resp.ok:
+            print(f"[notify] Telegram sendVideo HTTP {resp.status_code}: {resp.text[:300]}")
+            return False
+        body = resp.json()
+        if not body.get("ok"):
+            print(f"[notify] Telegram sendVideo API error: {body}")
+            return False
+    except Exception as exc:
+        print(f"[notify] Telegram sendVideo failed: {exc}")
+        return False
+
+    if overflow_caption:
+        return send_telegram_message(
+            overflow_caption,
+            chat_id=tg_chat,
+            token=tg_token,
+            reply_to_message_id=reply_to_message_id,
+        )
+    return True
+
+
+def send_telegram_photo(
+    photo_path: str | Path,
+    *,
+    caption: str = "",
+    chat_id: str | None = None,
+    token: str | None = None,
+    reply_to_message_id: int | None = None,
+) -> bool:
+    """Upload and send a local image via Telegram `sendPhoto` (never truncating captions)."""
+    tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
+    path = Path(photo_path)
+    if not tg_token or not tg_chat or not path.is_file():
+        return False
+
+    clean_cap = (caption or "").strip()
+    overflow_caption = ""
+    if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
+        overflow_caption = clean_cap
+        clean_cap = ""
+
+    data: dict[str, object] = {"chat_id": tg_chat}
+    if clean_cap:
+        data["caption"] = clean_cap
+    if reply_to_message_id is not None:
+        data["reply_to_message_id"] = str(reply_to_message_id)
+        data["allow_sending_without_reply"] = "true"
+
+    suffix = path.suffix.lower()
+    mime = "image/png" if suffix == ".png" else "image/jpeg"
+
+    try:
+        with path.open("rb") as fh:
+            resp = requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendPhoto",
+                data=data,
+                files={"photo": (path.name, fh, mime)},
+                timeout=60,
+            )
+        if not resp.ok:
+            print(f"[notify] Telegram sendPhoto HTTP {resp.status_code}: {resp.text[:300]}")
+            return False
+        body = resp.json()
+        if not body.get("ok"):
+            print(f"[notify] Telegram sendPhoto API error: {body}")
+            return False
+    except Exception as exc:
+        print(f"[notify] Telegram sendPhoto failed: {exc}")
+        return False
+
+    if overflow_caption:
+        return send_telegram_message(
+            overflow_caption,
+            chat_id=tg_chat,
+            token=tg_token,
+            reply_to_message_id=reply_to_message_id,
+        )
+    return True
+
 
 
 def send_notification(
