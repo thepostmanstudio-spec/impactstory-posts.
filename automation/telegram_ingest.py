@@ -58,7 +58,7 @@ STATE_FILE = MANUAL_DIR / "state.json"
 
 MAX_VIDEO_MB = 85.0  # safely below GitHub's 100 MB file cap and Instagram Reels limits
 IG_URL_RE = re.compile(
-    r"https?://(?:www\.|m\.)?(?:instagram\.com|instagr\.am)/(?:reel|reels|p|tv)/([A-Za-z0-9_-]+)/?[^\s|]*",
+    r"https?://(?:www\.|m\.)?(?:instagram\.com|instagr\.am)/(?:(?:[A-Za-z0-9._]+/)?(?:reel|reels|p|tv)|share(?:/reel|/p)?)/([A-Za-z0-9_-]+)/?[^\s|]*",
     re.IGNORECASE,
 )
 
@@ -112,12 +112,31 @@ class IngestError(RuntimeError):
 
 def normalize_instagram_url(url: str) -> str:
     """Normalize Instagram reel/post URL to a clean canonical form without tracking query noise."""
-    m = IG_URL_RE.search(url.strip())
+    raw = url.strip()
+    m = IG_URL_RE.search(raw)
     if not m:
-        return url.strip()
+        return raw
     raw_match = m.group(0)
     shortcode = m.group(1)
     low = raw_match.lower()
+    if "/share/" in low:
+        try:
+            resp = requests.get(
+                raw_match,
+                allow_redirects=True,
+                timeout=15,
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            if resp.url and "/share/" not in resp.url.lower():
+                m2 = IG_URL_RE.search(resp.url)
+                if m2:
+                    raw_match = m2.group(0)
+                    shortcode = m2.group(1)
+                    low = raw_match.lower()
+        except Exception:
+            return raw_match
+        if "/share/" in low:
+            return raw_match
     if "/reel/" in low or "/reels/" in low:
         return f"https://www.instagram.com/reel/{shortcode}/"
     if "/tv/" in low:
@@ -836,6 +855,31 @@ def run_polling(*, dry_run: bool = False, git_push: bool = False, max_items: int
     return processed_count
 
 
+def has_pending_updates() -> bool:
+    """Read-only check for unseen authorized Telegram updates (never advances offset)."""
+    token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
+    allowed_chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
+    if not token or not allowed_chat_id:
+        return False
+    state = load_state()
+    last_uid = int(state.get("last_update_id") or 0)
+    processed_set = set(int(x) for x in state.get("processed_update_ids", []))
+    try:
+        updates = poll_telegram_updates(token, offset=last_uid + 1 if last_uid > 0 else 0)
+    except Exception as exc:
+        print(f"[telegram_ingest] --check-pending poll failed: {exc}")
+        return False
+    for upd in updates:
+        uid = int(upd.get("update_id") or 0)
+        if uid in processed_set:
+            continue
+        msg = upd.get("message") or {}
+        chat_id = str((msg.get("chat") or {}).get("id", "")).strip()
+        if chat_id == allowed_chat_id:
+            return True
+    return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Poll Telegram Bot API and repost Instagram Reels to @theimpactstory")
     parser.add_argument(
@@ -845,8 +889,17 @@ def main() -> None:
     )
     parser.add_argument("--dry-run", action="store_true", help="Download & caption without pushing or publishing to Instagram")
     parser.add_argument("--git-push", action="store_true", help="Commit and push posts/manual/<ts>/reel.mp4 before publishing")
-    parser.add_argument("--max-items", type=int, default=5, help="Max reels to process per 30-min run")
+    parser.add_argument("--max-items", type=int, default=5, help="Max reels to process per run")
+    parser.add_argument(
+        "--check-pending",
+        action="store_true",
+        help="Read-only check: print PENDING or NONE without consuming Telegram updates",
+    )
     args = parser.parse_args()
+
+    if args.check_pending:
+        print("PENDING" if has_pending_updates() else "NONE")
+        return
 
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
     chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()

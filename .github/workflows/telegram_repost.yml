@@ -1,9 +1,9 @@
-name: Telegram Reel Repost (Every 30m)
+name: Telegram Reel Repost (Every 10m + Auto-Triggered)
 
 on:
   schedule:
-    # Runs every 30 minutes (staggered from hourly_publish.yml at :04/:34).
-    - cron: "12,42 * * * *"
+    # Run every 10 minutes (plus auto-dispatched by hourly_publish.yml on every cron-job.org tick).
+    - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       message:
@@ -33,25 +33,54 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install ffmpeg
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
-
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Quick check for pending Telegram updates
+        id: check
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INPUT_MESSAGE: ${{ inputs.message }}
+        run: |
+          if [ -n "$INPUT_MESSAGE" ]; then
+            echo "has_work=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "::notice::Telegram repost awaiting TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets."
+            echo "has_work=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          pip install -q requests
+          STATUS=$(python3 -m automation.telegram_ingest --check-pending | tail -n 1)
+          echo "Telegram pending status: ${STATUS}"
+          if [ "$STATUS" = "PENDING" ]; then
+            echo "has_work=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_work=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install ffmpeg
+        if: steps.check.outputs.has_work == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
       - name: Install lightweight dependencies
+        if: steps.check.outputs.has_work == 'true'
         run: pip install --upgrade requests google-genai yt-dlp
 
       - name: Configure git bot identity
+        if: steps.check.outputs.has_work == 'true'
         run: |
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
 
       - name: Poll Telegram and repost Reels to @theimpactstory
+        if: steps.check.outputs.has_work == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -61,14 +90,6 @@ jobs:
           INPUT_MESSAGE: ${{ inputs.message }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
-          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "::notice::Telegram repost awaiting TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets."
-            if [ "${{ github.event_name }}" = "schedule" ]; then
-              exit 0
-            fi
-            exit 1
-          fi
-
           ARGS=(--git-push)
           if [ "$INPUT_DRY_RUN" = "true" ]; then
             ARGS=(--dry-run)

@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: impactstory-repo-write
@@ -88,3 +89,19 @@ jobs:
           git commit -m "Update publish.json after ${NOW_IST} run"
           git pull --rebase origin main
           git push origin main
+
+      - name: Trigger Telegram Reel Repost if bot has pending messages
+        if: ${{ always() && inputs.dry_run != true }}
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            exit 0
+          fi
+          STATUS=$(python3 -m automation.telegram_ingest --check-pending | tail -n 1)
+          echo "Telegram pending status: ${STATUS}"
+          if [ "$STATUS" = "PENDING" ]; then
+            gh workflow run telegram_repost.yml --ref main || echo "::warning::Failed to dispatch telegram_repost.yml"
+          fi
