@@ -513,18 +513,31 @@ class MetaPublisher:
         raise MetaGraphError(f"Unsupported Facebook item type: {itype}")
 
 
-def check_media_urls(urls: list[str]) -> list[str]:
-    """Verify every media URL is publicly reachable (HTTP 200). Returns list of missing URLs."""
+def check_media_urls(urls: list[str], retries: int = 4) -> list[str]:
+    """Verify every media URL is publicly reachable (HTTP 200), retrying transient 5xx/429 CDN blips."""
     missing: list[str] = []
     for url in urls:
-        try:
-            r = requests.head(url, allow_redirects=True, timeout=15)
-            if r.status_code != 200:
+        last_err = ""
+        ok = False
+        for attempt in range(max(1, retries)):
+            try:
+                r = requests.head(url, allow_redirects=True, timeout=15)
+                if r.status_code == 200:
+                    ok = True
+                    break
                 r2 = requests.get(url, headers={"Range": "bytes=0-1024"}, timeout=20)
-                if r2.status_code not in (200, 206):
-                    missing.append(f"{url} (HTTP {r2.status_code})")
-        except Exception as exc:
-            missing.append(f"{url} ({exc})")
+                if r2.status_code in (200, 206):
+                    ok = True
+                    break
+                last_err = f"HTTP {r2.status_code}"
+                if r2.status_code not in (429, 500, 502, 503, 504):
+                    break
+            except Exception as exc:
+                last_err = str(exc)
+            if attempt + 1 < retries:
+                time.sleep(2.0 * (attempt + 1))
+        if not ok:
+            missing.append(f"{url} ({last_err or 'unreachable'})")
     return missing
 
 
