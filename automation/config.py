@@ -45,10 +45,61 @@ class SeriesStyle:
     post_format: str = "single"  # "single" | "carousel"
 
 
-# CSR-first 7-day content calendar (upgraded 23 Dec 2026 per competitor analysis & growth plan)
-# Tue, Fri, Sun automatically build high-save 5-7 slide Carousels; Mon, Wed, Thu, Sat build single hero cards.
+# 4 human-curated caption voice & hook styles rotated across slots so no two slots sound templated
+CAPTION_VOICE_STYLES: dict[str, dict[str, str]] = {
+    "direct_storytelling": {
+        "label": "Direct Storytelling",
+        "guidance": (
+            "Open right inside a real human moment or beneficiary journey (like The Better India). "
+            "Warm, grounded, conversational Indian-English prose — 2 to 4 natural short paragraphs, "
+            "ending with a gentle reflection or human CTA."
+        ),
+    },
+    "surprising_number": {
+        "label": "Surprising Number Hook",
+        "guidance": (
+            "Lead line 1 with ONE striking, verified number or tangible scale figure that stops the scroll, "
+            "then immediately translate that number into what it means for real people on the ground. "
+            "Clean, crisp, informative sentences."
+        ),
+    },
+    "relatable_question": {
+        "label": "Relatable Question Hook",
+        "guidance": (
+            "Open with a genuine, everyday question any Indian reader instantly relates to, "
+            "then bridge smoothly into how this initiative answers it in real life. "
+            "Close by inviting readers to share their own view or tag someone it helps."
+        ),
+    },
+    "short_punchy": {
+        "label": "Short Crisp Punchy",
+        "guidance": (
+            "Ultra-tight, high-rhythm 2 to 3 crisp lines — zero fluff, zero corporate jargon. "
+            "Every line earns its place; end with a quick, effortless Save/Share nudge."
+        ),
+    },
+}
+
+
+@dataclass(frozen=True)
+class SlotBlueprint:
+    """Blueprint for one scheduled IST slot in the 5-slot daily mix-and-match matrix."""
+
+    id: str  # "p1" | "p2" | "story_mid" | "reel" | "story"
+    slot: str  # "09:00" | "13:00" | "16:30" | "19:00" | "20:30"
+    title: str  # Human-readable slot format title
+    category: str  # Unique category key per day (never repeated across slots on the same day)
+    media_type: str  # "image" | "carousel" | "story" | "reel"
+    tag_default: str  # Short uppercase badge/pill default
+    pillar: str  # Editorial direction for this specific slot
+    voice_style: str = ""  # Key in CAPTION_VOICE_STYLES (for captioned feed/reel slots)
+    target_slides: int = 1  # Total slides for carousels (5 on Tue/Thu, 6 on Sun)
+    story_kind: str = ""  # "poll" | "quiz" | "this_or_that" | "tip" | "question" | "recap" | "reel_promo"
+
+
+# 7-day 09:00 primary visual series palette (kept backward compatible for get_series_for_date)
 SERIES_BY_WEEKDAY: dict[int, SeriesStyle] = {
-    0: SeriesStyle(  # Monday
+    0: SeriesStyle(  # Monday — 09:00 CSR Spotlight
         name="CSR Spotlight",
         tag_default="CSR SPOTLIGHT",
         pillar="Indian corporate CSR flagship programme told through human/beneficiary impact",
@@ -62,10 +113,10 @@ SERIES_BY_WEEKDAY: dict[int, SeriesStyle] = {
         logo_variant="white",
         post_format="single",
     ),
-    1: SeriesStyle(  # Tuesday — Save-bait Carousel
-        name="CSR Scholarships & Benefits",
-        tag_default="CSR BENEFITS",
-        pillar="Indian corporate CSR scholarships, fellowships, free skill training, or public benefits people can apply for",
+    1: SeriesStyle(  # Tuesday — 09:00 5-Slide CSR Scholarships Carousel
+        name="CSR Scholarships Carousel",
+        tag_default="CSR SCHOLARSHIPS",
+        pillar="Indian corporate CSR scholarships, fellowships, or public education grants students can apply for",
         panel_hex="#005B50",
         pill_hex="#E8B04B",
         pill_text_hex="#0F3333",
@@ -76,22 +127,8 @@ SERIES_BY_WEEKDAY: dict[int, SeriesStyle] = {
         logo_variant="white",
         post_format="carousel",
     ),
-    2: SeriesStyle(  # Wednesday
-        name="CSR in Numbers",
-        tag_default="CSR IN NUMBERS",
-        pillar="Indian CSR, philanthropy, ESG, renewable energy, and social impact data milestones",
-        panel_hex="#22302F",
-        pill_hex="#F28C28",
-        pill_text_hex="#3A1C02",
-        headline_hex="#FFFFFF",
-        highlight_hex="#F28C28",
-        body_hex="#E6EFEF",
-        credit_hex="#B8C9C8",
-        logo_variant="white",
-        post_format="single",
-    ),
-    3: SeriesStyle(  # Thursday
-        name="NGO & Grassroots Partner",
+    2: SeriesStyle(  # Wednesday — 09:00 NGO Partner Story
+        name="NGO Partner Story",
         tag_default="NGO PARTNER",
         pillar="Indian NGO, foundation partner, or grassroots changemaker driving community transformation",
         panel_hex="#6B1E2E",
@@ -104,9 +141,9 @@ SERIES_BY_WEEKDAY: dict[int, SeriesStyle] = {
         logo_variant="white",
         post_format="single",
     ),
-    4: SeriesStyle(  # Friday — Transformation Carousel
-        name="Impact Transformation",
-        tag_default="REAL IMPACT",
+    3: SeriesStyle(  # Thursday — 09:00 5-Slide Before→After Carousel
+        name="Before→After Transformation",
+        tag_default="BEFORE → AFTER",
         pillar="Before-and-after village, school, water, healthcare, or livelihood transformation powered by Indian CSR or NGOs",
         panel_hex="#005B50",
         pill_hex="#E8B04B",
@@ -118,7 +155,21 @@ SERIES_BY_WEEKDAY: dict[int, SeriesStyle] = {
         logo_variant="white",
         post_format="carousel",
     ),
-    5: SeriesStyle(  # Saturday
+    4: SeriesStyle(  # Friday — 09:00 CSR in Numbers Infographic
+        name="CSR in Numbers Infographic",
+        tag_default="CSR IN NUMBERS",
+        pillar="Indian CSR, philanthropy, ESG, renewable energy, and social impact data milestone",
+        panel_hex="#22302F",
+        pill_hex="#F28C28",
+        pill_text_hex="#3A1C02",
+        headline_hex="#FFFFFF",
+        highlight_hex="#F28C28",
+        body_hex="#E6EFEF",
+        credit_hex="#B8C9C8",
+        logo_variant="white",
+        post_format="single",
+    ),
+    5: SeriesStyle(  # Saturday — 09:00 Green & ESG India Post
         name="Green & ESG India",
         tag_default="GREEN & ESG",
         pillar="Indian corporate sustainability, clean energy, water positivity, zero waste, and green CSR initiatives",
@@ -132,10 +183,10 @@ SERIES_BY_WEEKDAY: dict[int, SeriesStyle] = {
         logo_variant="white",
         post_format="single",
     ),
-    6: SeriesStyle(  # Sunday — Weekly Roundup Carousel (tags 5 brands!)
-        name="Top 5 CSR Wins This Week",
-        tag_default="CSR WEEKLY TOP 5",
-        pillar="Weekly roundup of 5 inspiring Indian corporate CSR, foundation, and NGO impact wins from this week",
+    6: SeriesStyle(  # Sunday — 09:00 6-Slide Top 5 CSR Wins Carousel (tags 5 brands!)
+        name="Top 5 CSR Wins Carousel",
+        tag_default="TOP 5 CSR WINS",
+        pillar="Weekly roundup of 5 inspiring Indian corporate CSR, foundation, and NGO impact wins from this week (tag 5 brands)",
         panel_hex="#E8B04B",
         pill_hex="#005B50",
         pill_text_hex="#FFFFFF",
@@ -145,6 +196,378 @@ SERIES_BY_WEEKDAY: dict[int, SeriesStyle] = {
         credit_hex="#2D524C",
         logo_variant="on-gold",
         post_format="carousel",
+    ),
+}
+
+
+# Per-slot mix-and-match matrix across 5 dynamic IST slots (never repeating a category on the same day)
+DAILY_SLOT_MATRIX: dict[int, tuple[SlotBlueprint, ...]] = {
+    0: (  # Monday
+        SlotBlueprint(
+            id="p1",
+            slot="09:00",
+            title="CSR Spotlight",
+            category="csr_spotlight",
+            media_type="image",
+            tag_default="CSR SPOTLIGHT",
+            pillar="Indian corporate CSR flagship programme told through real human/beneficiary impact",
+            voice_style="direct_storytelling",
+        ),
+        SlotBlueprint(
+            id="p2",
+            slot="13:00",
+            title="Quick Eco Fact",
+            category="eco_fact",
+            media_type="image",
+            tag_default="QUICK ECO FACT",
+            pillar="One crisp, verified Indian green energy, water conservation, biodiversity, or climate-action fact people love sharing",
+            voice_style="short_punchy",
+        ),
+        SlotBlueprint(
+            id="story_mid",
+            slot="16:30",
+            title="Poll Story",
+            category="interactive_poll",
+            media_type="story",
+            tag_default="COMMUNITY POLL",
+            pillar="Warm 2-option poll asking followers about an everyday sustainability, education, or kindness habit in India",
+            story_kind="poll",
+        ),
+        SlotBlueprint(
+            id="reel",
+            slot="19:00",
+            title="Human Transformation Reel",
+            category="human_transformation",
+            media_type="reel",
+            tag_default="REAL CHANGE",
+            pillar="Heartwarming individual or village life-transformation story in India — lead with the person's moment, NOT a company name",
+            voice_style="surprising_number",
+        ),
+        SlotBlueprint(
+            id="story",
+            slot="20:30",
+            title="NEW REEL Story",
+            category="reel_promo",
+            media_type="story",
+            tag_default="NEW REEL",
+            pillar="Promo story framing tonight's 19:00 Reel cover",
+            story_kind="reel_promo",
+        ),
+    ),
+    1: (  # Tuesday
+        SlotBlueprint(
+            id="p1",
+            slot="09:00",
+            title="5-Slide CSR Scholarships Carousel",
+            category="csr_scholarships",
+            media_type="carousel",
+            tag_default="CSR SCHOLARSHIPS",
+            pillar="5-slide save-worthy guide to active Indian corporate CSR scholarships, fellowships, or student grants people can apply for",
+            voice_style="relatable_question",
+            target_slides=5,
+        ),
+        SlotBlueprint(
+            id="p2",
+            slot="13:00",
+            title="Grassroots Quote",
+            category="grassroots_quote",
+            media_type="image",
+            tag_default="GRASSROOTS VOICE",
+            pillar="Inspiring, authentic quote or lived wisdom from an Indian rural changemaker, teacher, farmer, or NGO founder",
+            voice_style="direct_storytelling",
+        ),
+        SlotBlueprint(
+            id="story_mid",
+            slot="16:30",
+            title="Quiz Story",
+            category="interactive_quiz",
+            media_type="story",
+            tag_default="IMPACT QUIZ",
+            pillar="Fun 3-option multiple-choice trivia quiz celebrating a real Indian sustainability, literacy, or social-impact milestone",
+            story_kind="quiz",
+        ),
+        SlotBlueprint(
+            id="reel",
+            slot="19:00",
+            title="Green & ESG Innovation Reel",
+            category="green_esg_innovation",
+            media_type="reel",
+            tag_default="GREEN INDIA",
+            pillar="Breakthrough Indian clean-tech, solar, waste-to-wealth, or circular-economy innovation changing real lives on the ground",
+            voice_style="short_punchy",
+        ),
+        SlotBlueprint(
+            id="story",
+            slot="20:30",
+            title="NEW REEL Story",
+            category="reel_promo",
+            media_type="story",
+            tag_default="NEW REEL",
+            pillar="Promo story framing tonight's 19:00 Reel cover",
+            story_kind="reel_promo",
+        ),
+    ),
+    2: (  # Wednesday
+        SlotBlueprint(
+            id="p1",
+            slot="09:00",
+            title="NGO Partner Story",
+            category="ngo_partner",
+            media_type="image",
+            tag_default="NGO PARTNER",
+            pillar="Deep human-interest spotlight on a credible Indian NGO or foundation partner solving a real community problem",
+            voice_style="direct_storytelling",
+        ),
+        SlotBlueprint(
+            id="p2",
+            slot="13:00",
+            title="CSR in Numbers Card",
+            category="csr_numbers",
+            media_type="image",
+            tag_default="CSR IN NUMBERS",
+            pillar="One verified, eye-opening Indian CSR or philanthropy data point turned into an instant-read stat card",
+            voice_style="surprising_number",
+        ),
+        SlotBlueprint(
+            id="story_mid",
+            slot="16:30",
+            title="This-or-That Story",
+            category="interactive_this_or_that",
+            media_type="story",
+            tag_default="THIS OR THAT",
+            pillar="Playful 2-choice This-or-That story around eco-living, volunteering, or supporting local Indian artisans",
+            story_kind="this_or_that",
+        ),
+        SlotBlueprint(
+            id="reel",
+            slot="19:00",
+            title="Quick Feel-Good Reel",
+            category="feel_good_quick",
+            media_type="reel",
+            tag_default="GOOD NEWS INDIA",
+            pillar="Crisp, uplifting everyday Indian kindness, student win, or community joy Reel (18-24s) that makes viewers smile instantly",
+            voice_style="relatable_question",
+        ),
+        SlotBlueprint(
+            id="story",
+            slot="20:30",
+            title="NEW REEL Story",
+            category="reel_promo",
+            media_type="story",
+            tag_default="NEW REEL",
+            pillar="Promo story framing tonight's 19:00 Reel cover",
+            story_kind="reel_promo",
+        ),
+    ),
+    3: (  # Thursday
+        SlotBlueprint(
+            id="p1",
+            slot="09:00",
+            title="5-Slide Before→After Carousel",
+            category="before_after_transformation",
+            media_type="carousel",
+            tag_default="BEFORE → AFTER",
+            pillar="5-slide visual journey (Before -> Action -> Numbers -> Today) of an Indian village, lake, school, or livelihood transformed",
+            voice_style="surprising_number",
+            target_slides=5,
+        ),
+        SlotBlueprint(
+            id="p2",
+            slot="13:00",
+            title="Free Skill Program Card",
+            category="free_skill_program",
+            media_type="image",
+            tag_default="FREE SKILL PROGRAM",
+            pillar="Verified free vocational, digital, coding, or livelihood skill programme offered by an Indian foundation or CSR arm",
+            voice_style="relatable_question",
+        ),
+        SlotBlueprint(
+            id="story_mid",
+            slot="16:30",
+            title="Sustainability Tip Story",
+            category="sustainability_tip",
+            media_type="story",
+            tag_default="GREEN TIP",
+            pillar="One practical, zero-preachy Indian household sustainability habit broken into 3 easy steps",
+            story_kind="tip",
+        ),
+        SlotBlueprint(
+            id="reel",
+            slot="19:00",
+            title="Corporate CSR Spotlight Reel",
+            category="corporate_csr_spotlight",
+            media_type="reel",
+            tag_default="CSR IMPACT",
+            pillar="Flagship Indian corporate CSR initiative told human-first — open with the beneficiary outcome before naming the company",
+            voice_style="direct_storytelling",
+        ),
+        SlotBlueprint(
+            id="story",
+            slot="20:30",
+            title="NEW REEL Story",
+            category="reel_promo",
+            media_type="story",
+            tag_default="NEW REEL",
+            pillar="Promo story framing tonight's 19:00 Reel cover",
+            story_kind="reel_promo",
+        ),
+    ),
+    4: (  # Friday
+        SlotBlueprint(
+            id="p1",
+            slot="09:00",
+            title="CSR in Numbers Infographic",
+            category="csr_numbers_infographic",
+            media_type="image",
+            tag_default="CSR IN NUMBERS",
+            pillar="High-impact verified Indian CSR, ESG, healthcare, or rural-impact milestone visualised around standout figures",
+            voice_style="surprising_number",
+        ),
+        SlotBlueprint(
+            id="p2",
+            slot="13:00",
+            title="Unsung Hero Card",
+            category="unsung_hero",
+            media_type="image",
+            tag_default="UNSUNG HERO",
+            pillar="Warm portrait of an everyday Indian changemaker — teacher, nurse, farmer, innovator, or volunteer quietly transforming lives",
+            voice_style="direct_storytelling",
+        ),
+        SlotBlueprint(
+            id="story_mid",
+            slot="16:30",
+            title="Poll Story",
+            category="interactive_poll",
+            media_type="story",
+            tag_default="FRIDAY POLL",
+            pillar="Engaging 2-option community poll asking which social-impact theme or cause followers want featured next week",
+            story_kind="poll",
+        ),
+        SlotBlueprint(
+            id="reel",
+            slot="19:00",
+            title="NGO Grassroots Collab Reel",
+            category="ngo_grassroots_collab",
+            media_type="reel",
+            tag_default="NGO COLLAB",
+            pillar="Powerful corporate-NGO or community partnership story in India showing what happens when grassroots teams get backed",
+            voice_style="short_punchy",
+        ),
+        SlotBlueprint(
+            id="story",
+            slot="20:30",
+            title="NEW REEL Story",
+            category="reel_promo",
+            media_type="story",
+            tag_default="NEW REEL",
+            pillar="Promo story framing tonight's 19:00 Reel cover",
+            story_kind="reel_promo",
+        ),
+    ),
+    5: (  # Saturday
+        SlotBlueprint(
+            id="p1",
+            slot="09:00",
+            title="Green & ESG India Post",
+            category="green_esg_india",
+            media_type="image",
+            tag_default="GREEN & ESG",
+            pillar="Indian corporate sustainability, solar, water positivity, reforestation, or zero-waste initiative delivering measurable climate impact",
+            voice_style="relatable_question",
+        ),
+        SlotBlueprint(
+            id="p2",
+            slot="13:00",
+            title="Scholarship Alert Card",
+            category="scholarship_alert",
+            media_type="image",
+            tag_default="SCHOLARSHIP ALERT",
+            pillar="Actionable, verified Indian foundation/CSR scholarship or fellowship alert with clear eligibility and benefit details",
+            voice_style="short_punchy",
+        ),
+        SlotBlueprint(
+            id="story_mid",
+            slot="16:30",
+            title="Question Story",
+            category="interactive_question",
+            media_type="story",
+            tag_default="ASK INDIA",
+            pillar="Open-ended warm question box inviting followers to nominate a local hero, NGO, or inspiring community story from their city",
+            story_kind="question",
+        ),
+        SlotBlueprint(
+            id="reel",
+            slot="19:00",
+            title="Before→After Emotional Reel",
+            category="before_after_emotional",
+            media_type="reel",
+            tag_default="TRANSFORMATION",
+            pillar="Deeply human before-and-after transformation Reel — start inside the struggle or turning point and build to the joyful outcome",
+            voice_style="direct_storytelling",
+        ),
+        SlotBlueprint(
+            id="story",
+            slot="20:30",
+            title="NEW REEL Story",
+            category="reel_promo",
+            media_type="story",
+            tag_default="NEW REEL",
+            pillar="Promo story framing tonight's 19:00 Reel cover",
+            story_kind="reel_promo",
+        ),
+    ),
+    6: (  # Sunday
+        SlotBlueprint(
+            id="p1",
+            slot="09:00",
+            title="6-Slide Top 5 CSR Wins Carousel",
+            category="top5_csr_wins",
+            media_type="carousel",
+            tag_default="TOP 5 CSR WINS",
+            pillar="6-slide Sunday roundup (Cover + 5 individual CSR win slides) celebrating 5 verified Indian corporate/NGO impact wins and tagging 5 brands",
+            voice_style="short_punchy",
+            target_slides=6,
+        ),
+        SlotBlueprint(
+            id="p2",
+            slot="13:00",
+            title="Feel-Good Sunday Card",
+            category="feel_good_sunday",
+            media_type="image",
+            tag_default="SUNDAY GOOD NEWS",
+            pillar="Warm, uplifting Sunday human-interest story — everyday generosity, animal care, senior joy, or neighbourhood warmth in India",
+            voice_style="relatable_question",
+        ),
+        SlotBlueprint(
+            id="story_mid",
+            slot="16:30",
+            title="Weekly Recap Story",
+            category="weekly_recap",
+            media_type="story",
+            tag_default="WEEKLY RECAP",
+            pillar="Crisp 3-bullet Sunday recap highlighting the week's brightest Indian impact milestones and inviting followers to save their favourite",
+            story_kind="recap",
+        ),
+        SlotBlueprint(
+            id="reel",
+            slot="19:00",
+            title="Best-of-Week Highlight Reel",
+            category="best_of_week_highlight",
+            media_type="reel",
+            tag_default="WEEK IN IMPACT",
+            pillar="Celebratory Sunday highlight Reel showcasing an unforgettable verified Indian impact win from the week — human hook first",
+            voice_style="surprising_number",
+        ),
+        SlotBlueprint(
+            id="story",
+            slot="20:30",
+            title="NEW REEL Story",
+            category="reel_promo",
+            media_type="story",
+            tag_default="NEW REEL",
+            pillar="Promo story framing tonight's 19:00 Reel cover",
+            story_kind="reel_promo",
+        ),
     ),
 }
 
@@ -231,6 +654,38 @@ def hex_to_rgb(value: str) -> tuple[int, int, int]:
 
 def get_series_for_date(target_date: dt.date) -> SeriesStyle:
     return SERIES_BY_WEEKDAY[target_date.weekday()]
+
+
+def get_daily_matrix_for_date(target_date: dt.date) -> tuple[SlotBlueprint, ...]:
+    """Return the 5 dynamic IST slot blueprints for target_date (zero category repeats on same day)."""
+    return DAILY_SLOT_MATRIX[target_date.weekday()]
+
+
+def get_slot_blueprint(target_date: dt.date, slot_id: str) -> SlotBlueprint:
+    """Return a specific SlotBlueprint ('p1', 'p2', 'story_mid', 'reel', 'story') for target_date."""
+    for bp in DAILY_SLOT_MATRIX[target_date.weekday()]:
+        if bp.id == slot_id:
+            return bp
+    raise KeyError(f"Unknown slot_id '{slot_id}' for {target_date.isoformat()}")
+
+
+def get_slot_palette_for_date(target_date: dt.date, slot_id: str) -> SeriesStyle:
+    """Return a visually varied brand palette for a given slot so midday/afternoon cards contrast with 09:00."""
+    wd = target_date.weekday()
+    primary = SERIES_BY_WEEKDAY[wd]
+    if slot_id in ("p1", "reel", "story"):
+        return primary
+    offset = 2 if slot_id == "p2" else 4
+    for step in range(offset, offset + 7):
+        cand = SERIES_BY_WEEKDAY[(wd + step) % 7]
+        if cand.panel_hex != primary.panel_hex:
+            return cand
+    return primary
+
+
+def get_voice_style_info(voice_style: str) -> dict[str, str]:
+    """Return label + editorial guidance for a caption voice/hook style key."""
+    return CAPTION_VOICE_STYLES.get(voice_style, CAPTION_VOICE_STYLES["direct_storytelling"])
 
 
 def raw_github_url(rel_path: str) -> str:

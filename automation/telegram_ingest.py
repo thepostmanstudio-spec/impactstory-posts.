@@ -63,7 +63,7 @@ MANUAL_DIR = POSTS_DIR / "manual"
 STATE_FILE = MANUAL_DIR / "state.json"
 
 MAX_VIDEO_MB = 85.0  # safely below GitHub's 100 MB file cap and Instagram Reels limits
-DEFAULT_SCHEDULE_SLOTS = ("09:00", "19:00", "20:00")
+DEFAULT_SCHEDULE_SLOTS = ("09:00", "13:00", "16:30", "19:00", "20:30")
 IG_URL_RE = re.compile(
     r"https?://(?:www\.|m\.)?(?:instagram\.com|instagr\.am)/(?:(?:[A-Za-z0-9._]+/)?(?:reel|reels|p|tv)|share(?:/reel|/p)?)/([A-Za-z0-9_-]+)/?[^\s|]*",
     re.IGNORECASE,
@@ -1087,10 +1087,7 @@ def _build_schedule_status_report(target_date: dt.date) -> str:
         slot = str(item.get("slot") or "").strip() or "?"
         by_slot.setdefault(slot, []).append(item)
 
-    ordered_slots = list(DEFAULT_SCHEDULE_SLOTS)
-    for slot in by_slot:
-        if slot not in ordered_slots:
-            ordered_slots.append(slot)
+    ordered_slots = sorted(by_slot.keys()) if by_slot else list(DEFAULT_SCHEDULE_SLOTS)
 
     lines: list[str] = [header, ""]
     for slot in ordered_slots:

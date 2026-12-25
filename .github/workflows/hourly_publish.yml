@@ -2,10 +2,9 @@ name: Auto-Publisher (Every 30m 24x7, IST Slot-Gated)
 
 on:
   schedule:
-    # Run 24x7 every 30 minutes (no overnight gap). Even if GitHub delays free cron
-    # queues by 3-4 hours, earlier overnight ticks still arrive right on time for 09:00 IST.
-    # publish.py checks the real IST clock and skips in ~15s when no slot is due.
-    - cron: "4,34 * * * *"
+    # Check dynamically every 30 minutes (0,30 * * * *) against slot times in publish.json
+    # (09:00, 13:00, 16:30, 19:00, 20:30 IST). publish.py stays completely silent when nothing is due.
+    - cron: "0,30 * * * *"
   workflow_dispatch:
     inputs:
       date:

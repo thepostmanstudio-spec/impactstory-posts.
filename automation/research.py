@@ -1,11 +1,14 @@
 """Daily India-positive story research and scriptwriting via Gemini Interactions API.
 
-Uses google-genai (gemini-4-hydrogen) with Google Search + URL Context grounding
-and strict Pydantic JSON structured output, enforcing all @theimpactstory rules:
-- Fresh news (<48h, max 72h) with verified facts from primary or 2+ reliable sources
-- Warm, celebratory, non-political tone (The Better India style)
-- 60-day topic deduplication
-- Separate topics for 09:00 Feed Post and 19:00 VO-first Reel
+Uses google-genai with live Indian CSR & good-news RSS briefings and strict Pydantic JSON
+structured output, enforcing all @theimpactstory rules across 5 varied daily IST slots:
+- 09:00 Morning Feed Post / 5-or-6-Slide Carousel (`feed_post`)
+- 13:00 Midday Quick Card (`midday_card`)
+- 16:30 Afternoon Interactive Story (`afternoon_story`)
+- 19:00 Evening VO-first Reel (`reel`, 18-28s total, human story in first 1.5s)
+- 20:30 Evening NEW REEL Story (rendered from tonight's Reel cover)
+
+Never repeats the same category or caption voice across slots on the same day.
 """
 from __future__ import annotations
 
@@ -15,7 +18,16 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from automation.config import VERIFIED_CSR_HANDLES, VOICE_POOL, SeriesStyle, get_series_for_date
+from automation.config import (
+    VERIFIED_CSR_HANDLES,
+    VOICE_POOL,
+    SeriesStyle,
+    SlotBlueprint,
+    get_daily_matrix_for_date,
+    get_series_for_date,
+    get_slot_blueprint,
+    get_voice_style_info,
+)
 
 
 class CarouselSlidePlan(BaseModel):
@@ -28,12 +40,12 @@ class CarouselSlidePlan(BaseModel):
     )
     photo_query: str = Field(
         default="",
-        description="Optional Indian documentary photo query if this slide benefits from a real field photo.",
+        description="Optional short 2-3 word Indian documentary photo query (e.g. 'India solar farm', 'Indian students').",
     )
 
 
 class FeedPostPlan(BaseModel):
-    tag: str = Field(description="Short uppercase tag pill matching the weekday series (e.g. CSR SPOTLIGHT, CSR BENEFITS).")
+    tag: str = Field(description="Short uppercase tag pill matching the 09:00 slot format.")
     headline: str = Field(description="<= 14 words. Human/impact-first hook! Wrap ONE key punchy phrase in *asterisks* for accent highlight.")
     body: str = Field(description="<= 42 words. Warm, factual, celebratory summary with concrete numbers.")
     person: str = Field(description="Company, foundation, NGO, person, or group featured.")
@@ -41,7 +53,7 @@ class FeedPostPlan(BaseModel):
     programme: str = Field(description="CSR initiative, scholarship, foundation programme, or impact milestone name.")
     facts: list[str] = Field(description="3-6 verified facts with exact numbers and dates from sources.")
     source_label: str = Field(description="Short citation for internal audit log only (NOT shown on post or caption).")
-    source_urls: list[str] = Field(description="2+ verified article/release URLs actually consulted.")
+    source_urls: list[str] = Field(description="1-3 verified article/release URLs actually consulted.")
     single_source_warning: bool = Field(
         default=False,
         description="True only if a second independent source could not be found.",
@@ -55,26 +67,92 @@ class FeedPostPlan(BaseModel):
         description="Credit label if real_photo_url is provided (internal audit only).",
     )
     pexels_photo_queries: list[str] = Field(
-        description="3 specific documentary photo search queries depicting Indian scenes matching the story."
+        description="3 concise 2-4 word Indian documentary photo queries matching the story (e.g. 'Indian students classroom', 'rural solar India')."
     )
     carousel_slides: list[CarouselSlidePlan] = Field(
         default_factory=list,
         description=(
-            "ONLY on Carousel days (Tue/Fri/Sun): 3 to 5 crisp middle slides that sit between the cover slide (Slide 1) "
-            "and the auto-generated closing Save/Share CTA slide. Leave empty [] on single-image days."
+            "Tue & Thu (5-slide carousels): EXACTLY 3 crisp middle slides (Cover + 3 middle + closing CTA = 5 slides). "
+            "Sun (6-slide Top 5 CSR Wins): EXACTLY 5 individual CSR win slides (Cover + 5 wins = 6 slides, tagging 5 brands). "
+            "Mon, Wed, Fri, Sat (single-image days): empty list []."
         ),
     )
     organization_handles: list[str] = Field(
         default_factory=list,
-        description="Verified official Instagram @handles of featured corporate foundations/NGOs ONLY from the verified list or confirmed on their official website. Never guess handles.",
+        description="Verified official Instagram @handles of featured corporate foundations/NGOs ONLY from the verified list or confirmed on their official website. On Sunday Top 5, include 5 brands.",
+    )
+    voice_style: str = Field(
+        default="direct_storytelling",
+        description="Assigned caption voice style key for 09:00 (direct_storytelling | surprising_number | relatable_question | short_punchy).",
     )
     caption: str = Field(
         description=(
-            "Instagram/Facebook caption: 1-line scroll-stopping hook with one emoji, 2-4 warm impact lines, "
-            "mention verified official @handle(s) naturally when available, a strong 'Save this 🔖' or question CTA, "
+            "Human-written Instagram/Facebook caption matching the assigned 09:00 caption voice style, "
+            "naturally mentioning verified official @handle(s) when available, ending with a warm CTA "
             "and 6-8 CSR/impact hashtags starting with #TheImpactStory #CSRIndia. "
             "NEVER add 'Source:', 'Sources:', or 'Representative photo' lines."
         )
+    )
+
+
+class MiddayCardPlan(BaseModel):
+    """13:00 IST Midday Card — completely distinct category, topic, and voice style from 09:00 and 19:00."""
+
+    tag: str = Field(description="Short uppercase pill matching the 13:00 slot (e.g. QUICK ECO FACT, GRASSROOTS VOICE, UNSUNG HERO, SCHOLARSHIP ALERT).")
+    headline: str = Field(description="<= 13 words. Punchy, human-first headline or memorable quote. Wrap ONE key phrase in *asterisks*.")
+    body: str = Field(description="<= 38 words. Crisp, factual, instantly readable midday card copy.")
+    person: str = Field(description="Changemaker, community, foundation, NGO, or subject featured.")
+    place: str = Field(description="City, village, state, or pan-India scope.")
+    programme: str = Field(description="Eco fact, quote context, scholarship, skill program, or story name.")
+    facts: list[str] = Field(description="2-4 verified facts supporting the 13:00 card.")
+    source_label: str = Field(description="Short citation for internal audit only.")
+    source_urls: list[str] = Field(default_factory=list, description="1-2 verified URLs supporting the 13:00 card.")
+    real_photo_url: str | None = Field(default=None, description="Optional direct real photo URL (no politicians/celebrities).")
+    real_photo_credit: str | None = Field(default=None, description="Internal audit credit if real_photo_url provided.")
+    pexels_photo_queries: list[str] = Field(
+        description="3 concise 2-4 word Indian documentary photo queries (e.g. 'India forest', 'Indian farmer smiling')."
+    )
+    organization_handles: list[str] = Field(
+        default_factory=list,
+        description="Verified official @handle(s) if an organization is featured.",
+    )
+    voice_style: str = Field(
+        default="short_punchy",
+        description="Assigned caption voice style key for 13:00 (must differ from 09:00 and 19:00).",
+    )
+    caption: str = Field(
+        description=(
+            "Human-written caption strictly following the assigned 13:00 caption voice style, "
+            "distinct in rhythm from 09:00 and 19:00, with 5-7 hashtags starting with #TheImpactStory #CSRIndia. "
+            "NEVER add 'Source:', 'Sources:', or 'Representative photo' lines."
+        )
+    )
+
+
+class InteractiveStoryPlan(BaseModel):
+    """16:30 IST Afternoon Interactive Story — Poll, Quiz, This-or-That, Sustainability Tip, Question, or Weekly Recap."""
+
+    tag: str = Field(description="Short uppercase badge (e.g. COMMUNITY POLL, IMPACT QUIZ, THIS OR THAT, GREEN TIP, ASK INDIA, WEEKLY RECAP).")
+    headline: str = Field(description="<= 13 words. Engaging, warm question or title with ONE phrase wrapped in *asterisks*.")
+    subtext: str = Field(
+        default="",
+        description="<= 22 words. Brief friendly context line (or empty string if the headline stands cleanly on its own).",
+    )
+    options: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Visual cards on the Story: 2 punchy choices for Poll / This-or-That, "
+            "3 options for Quiz (keep concise), 3 actionable steps for Sustainability Tip / Weekly Recap, "
+            "or 1 warm prompt line for Question Story."
+        ),
+    )
+    cta_text: str = Field(
+        default="Reply to this Story & tell us!",
+        description="Short 3-7 word interactive nudge at the bottom of the card.",
+    )
+    pexels_photo_queries: list[str] = Field(
+        default_factory=list,
+        description="2 concise 2-3 word Indian documentary photo queries for a subtle Story header backdrop.",
     )
 
 
@@ -84,18 +162,22 @@ class ReelCounterPlan(BaseModel):
 
 
 class ReelPhrasePlan(BaseModel):
-    text: str = Field(description="Short on-screen caption chunk (4-9 words) matching the voiceover.")
+    text: str = Field(description="Short on-screen caption chunk (4-8 words) matching the voiceover.")
     highlight_words: list[str] = Field(description="1-2 key words from text to highlight in accent colour.")
 
 
 class ReelPlan(BaseModel):
-    topic: str = Field(description="Fresh (<48-72h) Indian CSR, foundation, ESG, or social impact Reel topic, DIFFERENT from the feed post.")
-    tag_pill: str = Field(description="Short 1-3 word uppercase pill (e.g. CSR IMPACT, INDIA GIVES, REAL CHANGE, GREEN INDIA).")
+    topic: str = Field(description="Fresh Indian social impact / CSR / grassroots / ESG Reel topic, COMPLETELY DIFFERENT from 09:00, 13:00, and 16:30.")
+    tag_pill: str = Field(description="Short 1-3 word uppercase pill matching the 19:00 Reel format.")
     hook_lines: list[str] = Field(
-        description="2 to 4 short lines for the opening 1.5-second hook card — lead with the HUMAN outcome or shocking impact number, NEVER a dry press-release intro!"
+        description=(
+            "2 to 3 punchy lines for the opening 1.5-second hook card. "
+            "CRITICAL: NEVER start with a company name, foundation name, or press-release intro! "
+            "Lead with the HUMAN story, emotion, or jaw-dropping real-life moment."
+        )
     )
-    name_card_title: str = Field(description="Lower-third title (programme, foundation, NGO, or changemaker).")
-    name_card_subtitle: str = Field(description="Lower-third subtitle (company/foundation, city/state, or milestone).")
+    name_card_title: str = Field(description="Lower-third title (changemaker, village, programme, or NGO).")
+    name_card_subtitle: str = Field(description="Lower-third subtitle (city/state, foundation/partner, or milestone).")
     voice_key: Literal["viraj", "ahmed", "ruhaan_soft", "monika_warm", "monika_upbeat"] = Field(
         description="Voice from the 5-voice pool chosen to match the story's emotion."
     )
@@ -105,30 +187,35 @@ class ReelPlan(BaseModel):
     )
     vo_script: str = Field(
         description=(
-            "52-68 word natural Indian-English narration script (~20-26 seconds for high retention). "
-            "OPEN WITH THE HUMAN/IMPACT HOOK in the first sentence, THEN reveal the company/foundation/NGO behind it. "
+            "45-62 word natural Indian-English narration script (~16-24s voiceover so total Reel is 18-28s). "
+            "CRITICAL: FIRST SENTENCE (first 1.5s) MUST BE THE HUMAN STORY HOOK — NEVER open with a company name or press-release intro! "
+            "Introduce the supporting company/foundation/NGO only in the second half. "
             "Use punctuation only for pauses (NO bracket cues like [pause]). "
-            "Spell out ALL numbers and years in words for clean TTS (e.g. 'forty-three thousand', 'twenty twenty-six')."
+            "Spell out ALL numbers and years in English words for clean TTS (e.g. 'forty-three thousand', 'twenty twenty-six')."
         )
     )
     counters: list[ReelCounterPlan] = Field(description="2-3 verified number cards timed across the middle of the Reel.")
     caption_phrases: list[ReelPhrasePlan] = Field(
-        description="6-9 sequential on-screen caption phrases covering the full voiceover script."
+        description="6-8 sequential on-screen caption phrases covering the full voiceover script."
     )
     pexels_video_queries: list[str] = Field(
-        description="6-8 specific Indian documentary video/photo queries matching each beat of the script."
+        description="6-8 concise 2-4 word Indian documentary video/photo queries matching each beat of the script."
     )
     facts: list[str] = Field(description="3-6 verified facts with exact figures and dates.")
     source_label: str = Field(description="Short source citation for internal audit log only (NOT displayed on post/caption).")
-    source_urls: list[str] = Field(description="2+ verified URLs supporting the Reel facts.")
+    source_urls: list[str] = Field(description="1-3 verified URLs supporting the Reel facts.")
     organization_handles: list[str] = Field(
         default_factory=list,
         description="Verified official Instagram @handles of featured foundations/NGOs ONLY from the verified list or confirmed on their official website.",
     )
+    voice_style: str = Field(
+        default="surprising_number",
+        description="Assigned caption voice style key for 19:00 Reel (must differ from 09:00 and 13:00).",
+    )
     caption: str = Field(
         description=(
-            "Instagram/Facebook Reel caption: 1-line hook with 1 emoji, 2-4 lines with key impact stats, "
-            "mention verified official @handle(s) naturally when available, a warm Save/Share CTA, "
+            "Human-written Instagram/Facebook Reel caption strictly matching the assigned 19:00 caption voice style, "
+            "naturally mentioning verified official @handle(s) when available, ending with a warm CTA "
             "and 6-8 CSR/impact hashtags starting with #TheImpactStory #CSRIndia. "
             "NEVER add 'Source:', 'Sources:', or 'Representative footage' lines."
         )
@@ -137,6 +224,8 @@ class ReelPlan(BaseModel):
 
 class DailyKitPlan(BaseModel):
     feed_post: FeedPostPlan
+    midday_card: MiddayCardPlan
+    afternoon_story: InteractiveStoryPlan
     reel: ReelPlan
     engagement_accounts: list[str] = Field(
         description="10 relevant Indian CSR foundation, NGO, or impact Instagram accounts to engage with (featured orgs first)."
@@ -144,6 +233,22 @@ class DailyKitPlan(BaseModel):
     photo_wishlist: str = Field(
         description="One-line suggestion of a real photo/clip that would elevate tomorrow's kit if the owner has one."
     )
+
+
+def _format_slot_matrix_instructions(target_date: dt.date) -> str:
+    slots: tuple[SlotBlueprint, ...] = get_daily_matrix_for_date(target_date)
+    lines: list[str] = []
+    for bp in slots:
+        voice_note = ""
+        if bp.voice_style:
+            vi = get_voice_style_info(bp.voice_style)
+            voice_note = f" | Caption Voice: `{bp.voice_style}` ({vi['label']}) — {vi['guidance']}"
+        slides_note = f" | Target Slides: {bp.target_slides}" if bp.media_type == "carousel" else ""
+        lines.append(
+            f"- {bp.slot} IST (`{bp.id}` · {bp.title} · category=`{bp.category}`{slides_note}): "
+            f"{bp.pillar}{voice_note}"
+        )
+    return "\n".join(lines)
 
 
 def _build_system_prompt(target_date: dt.date, style: SeriesStyle, recent_topics: list[str]) -> str:
@@ -156,39 +261,56 @@ def _build_system_prompt(target_date: dt.date, style: SeriesStyle, recent_topics
     yesterday = target_date - dt.timedelta(days=1)
     min_pub = target_date - dt.timedelta(days=4)
 
-    carousel_guidance = ""
-    if style.post_format == "carousel":
+    p1_bp = get_slot_blueprint(target_date, "p1")
+    matrix_desc = _format_slot_matrix_instructions(target_date)
+
+    if p1_bp.media_type == "carousel" and p1_bp.target_slides == 6:
         carousel_guidance = (
-            "\n9. CAROUSEL DAY REQUIREMENT (CRITICAL): Today's 09:00 post is a MULTI-SLIDE CAROUSEL!\n"
-            "   - `headline` & `body` become Slide 1 (the Cover Hook that makes people swipe).\n"
-            "   - Populate `carousel_slides` with **3 to 5 crisp slides** (e.g. 3–5 scholarships/benefits on Tuesday, "
-            "Problem → Action → Numbers → Result on Friday, or 5 separate verified Indian CSR wins on Sunday).\n"
+            "\n9. SUNDAY 6-SLIDE CAROUSEL REQUIREMENT (CRITICAL):\n"
+            "   - `headline` & `body` become Slide 1 (the Cover Hook: 'Top 5 Indian CSR Wins This Week').\n"
+            "   - Populate `carousel_slides` with **EXACTLY 5 slides** — one distinct verified Indian CSR/foundation/NGO win per slide (Slides 2..6 -> 6 slides total).\n"
+            "   - Feature and tag **5 different verified brands/foundations** in `organization_handles` and naturally in the caption!\n"
             "   - Keep each slide punchy (headline <= 11 words with *highlight*, body <= 36 words, optional short `stat_pill`).\n"
-            "   - A closing Save/Share CTA slide is added automatically — do NOT create an empty CTA slide yourself.\n"
+        )
+    elif p1_bp.media_type == "carousel":
+        carousel_guidance = (
+            f"\n9. {p1_bp.target_slides}-SLIDE CAROUSEL REQUIREMENT (CRITICAL): Today's 09:00 post is a {p1_bp.target_slides}-slide swipeable Carousel!\n"
+            "   - `headline` & `body` become Slide 1 (the Cover Hook that makes people swipe).\n"
+            "   - Populate `carousel_slides` with **EXACTLY 3 crisp middle slides** (e.g., 3 scholarships/benefits on Tuesday; Before -> Action -> After/Numbers on Thursday). "
+            "A closing Save/Share CTA slide is added automatically (1 Cover + 3 Middle + 1 CTA = 5 slides total).\n"
+            "   - Keep each slide punchy (headline <= 11 words with *highlight*, body <= 36 words, optional short `stat_pill`).\n"
         )
     else:
-        carousel_guidance = "\n9. SINGLE-IMAGE DAY: Leave `carousel_slides` as an empty list `[]`.\n"
+        carousel_guidance = "\n9. SINGLE-IMAGE 09:00 POST: Leave `carousel_slides` as an empty list `[]`.\n"
 
-    return f"""You are the senior editorial producer for @theimpactstory — India's warm, visual CSR & Social Impact page (Instagram + Facebook, Mogli Media, India).
+    return f"""You are the senior editorial producer for @theimpactstory — India's warm, human-curated CSR & Social Impact page (Instagram + Facebook, Mogli Media, India), written with the warmth and editorial variety of The Better India.
 
 TARGET POSTING DATE: {target_date.isoformat()} ({target_date.strftime('%A')})
-TODAY'S FEED SERIES: {style.name} (pillar: {style.pillar}, default tag: {style.tag_default}, format: {style.post_format.upper()})
+TODAY'S 5-SLOT MIX-AND-MATCH MATRIX (NEVER REPEAT A CATEGORY OR TOPIC ACROSS SLOTS):
+{matrix_desc}
 
 NON-NEGOTIABLE EDITORIAL RULES:
-1. NICHE & TONE (CSR + SOCIAL IMPACT FIRST):
-   - We celebrate how Indian companies, corporate foundations, ESG initiatives, and NGO partners change real lives on the ground.
-   - Tone is warm, inspiring, celebratory — like The Better India, focused on CSR & Social Impact. Companies must see us as a trusted friend showcasing their good work, NEVER a watchdog.
+1. HUMAN-CURATED VARIETY & ZERO REPETITION:
+   - The 09:00 Feed Post (`feed_post`), 13:00 Midday Card (`midday_card`), 16:30 Interactive Story (`afternoon_story`), and 19:00 Reel (`reel`) MUST cover 4 COMPLETELY DIFFERENT stories/categories matching today's slot matrix above.
+   - Follow each slot's exact assigned `voice_style` so captions feel genuinely human-written, varied in rhythm, and never robotic or templated!
+   - Tone is warm, inspiring, celebratory — like The Better India. Companies must see us as a trusted friend showcasing real human impact, NEVER a watchdog.
    - NEVER use: "exposed", "audit", "only X% spent", unspent CSR fund criticism, controversies, politics, religion-based angles, celebrity gossip, tragedy-led hooks, or unverified medical claims.
-   - HOOK RULE: Lead with the HUMAN outcome or surprising impact figure in the first 1.5 seconds — NEVER open with a boring corporate press-release line like "XYZ Ltd announced an MoU today".
-2. FRESHNESS: Prioritize genuine news, launches, impact reports, or active CSR scholarship/programme windows published between {min_pub.isoformat()} and {yesterday.isoformat()} (within 48–96 hours; for Tuesday CSR Scholarships/Benefits, active currently-open Indian corporate CSR scholarships/fellowships are also great!).
-3. ACCURACY: Every name, number, place, and date MUST be verified directly from primary sources (company/foundation newsrooms, PIB, csr.gov.in, NGO sites) or reliable Indian publications (CSRBOX, The CSR Universe, India CSR, The Better India, YourStory SocialStory, Down To Earth, Mongabay India, The Hindu, Indian Express, ET, BusinessLine, PTI). Never invent stats or Instagram handles.
-4. SEPARATE TOPICS: The 09:00 Feed Post and the 19:00 Reel MUST be two completely different stories — and BOTH should reinforce our CSR / Corporate Foundation / ESG / NGO Impact identity!
-5. ACTUAL ORIGINAL PHOTOS FIRST (owner rule, 23 Dec 2026): Always find and populate `real_photo_url` with a direct high-res original field photo URL from the source article, NGO, or corporate foundation newsroom (skip ribbon-cutting/stage-cheque/politician photos — choose real beneficiaries, classrooms, solar farms, artisans, doctors, or green landscapes!).
-6. NO SOURCE OR REPRESENTATIVE LINES (owner rule, 23 Dec 2026): NEVER include "Source:", "Sources:", "Representative photo", or "Representative footage" lines in captions or slides (keep sources in `source_urls` / `source_label` metadata only).
-7. VERIFIED @HANDLES FOR TAGGING & AMPLIFICATION: When featuring any organization below, include its exact official @handle in `organization_handles` and naturally in the caption so its team gets notified:
+2. REEL HOOK & PACING RULE (CRITICAL):
+   - NEVER start a Reel `hook_lines` or `vo_script` opening sentence with a company name, foundation name, or press-release intro (e.g., NEVER "Tata Trusts announced..." or "HDFC Bank launched...").
+   - Lead with the HUMAN story, vivid real-life turning point, or surprising lived outcome in the first 1.5 seconds! Reveal the supporting company/foundation/NGO naturally after the viewer cares about the human story.
+   - Keep `vo_script` crisp at 45-62 words so the finished Reel runs 18-28 seconds total (never bloated!).
+3. FRESHNESS & ACCURACY:
+   - Prioritize genuine news, launches, impact reports, or active CSR scholarship/skill windows between {min_pub.isoformat()} and {yesterday.isoformat()} (within 48-96 hours; for active scholarships/free skill programs, verified currently-open Indian programmes are great!).
+   - Every name, number, place, and date MUST be verified from the briefings or well-established official programmes. NEVER invent stats, fake quotes, or guessed Instagram handles.
+4. ACTUAL ORIGINAL PHOTOS FIRST + SHORT WIKIMEDIA-SAFE QUERIES:
+   - Populate `real_photo_url` whenever a clean field photo is available (no ribbon-cutting/stage-cheque/politician photos).
+   - Keep every `pexels_photo_queries` / `pexels_video_queries` item concise (2-4 words like "solar village India", "Indian students classroom", "rural women India") so Wikimedia Commons fallback always succeeds!
+5. NO SOURCE OR REPRESENTATIVE LINES (owner rule):
+   - NEVER include "Source:", "Sources:", "Photo:", "Credit:", "Representative photo", or "Representative footage" lines in any caption or slide (keep sources in `source_urls` / `source_label` metadata only).
+6. VERIFIED @HANDLES FOR TAGGING & AMPLIFICATION:
    {handles_desc}
    (Never invent an @handle not listed here or directly confirmed on the org's official website.)
-8. VOICE POOL (pick by story emotion for the Reel):
+7. VOICE POOL (pick by story emotion for the 19:00 Reel):
 {voices_desc}{carousel_guidance}
 DO NOT REPEAT ANY TOPIC/PERSON/PROGRAMME COVERED IN THE LAST 60 DAYS:
 {exclusion_text}
@@ -196,7 +318,7 @@ DO NOT REPEAT ANY TOPIC/PERSON/PROGRAMME COVERED IN THE LAST 60 DAYS:
 
 
 def _fetch_live_csr_briefs(target_date: dt.date, style: SeriesStyle) -> str:
-    """Fetch fresh, verified Indian CSR & social impact news via free RSS feeds + article text/og:image.
+    """Fetch fresh, verified Indian CSR, sustainability, scholarship, and grassroots news via free RSS feeds.
 
     Works 100% free with zero API keys so Gemini Free Tier never hits Paid-only Google Search tool limits.
     """
@@ -208,31 +330,31 @@ def _fetch_live_csr_briefs(target_date: dt.date, style: SeriesStyle) -> str:
 
     wd = target_date.weekday()
     queries_by_wd = {
-        0: [
+        0: [  # Mon: CSR Spotlight | Quick Eco Fact | Human Transformation Reel
             '(CSR OR "corporate social responsibility" OR foundation) India (education OR health OR village OR women OR skill) when:7d',
-            '("Tata Trusts" OR "Reliance Foundation" OR "HDFC Bank Parivartan" OR "HCLFoundation" OR "SBI Foundation" OR "ITC") India when:10d',
+            '(solar OR water OR forest OR "clean energy" OR biodiversity) India milestone OR village OR renewable when:10d',
         ],
-        1: [
-            '("CSR scholarship" OR "foundation scholarship" OR fellowship OR "skill training") India (Tata OR HDFC OR Reliance OR SBI OR Infosys OR Wipro OR Azim Premji) when:30d',
-            '(scholarship OR grant OR fellowship) India foundation students apply when:21d',
+        1: [  # Tue: CSR Scholarships Carousel | Grassroots Quote | Green & ESG Innovation Reel
+            '("CSR scholarship" OR "foundation scholarship" OR fellowship OR grant) India students apply when:30d',
+            '(ESG OR "clean tech" OR "waste to wealth" OR solar OR sustainability) India innovation OR startup OR foundation when:10d',
         ],
-        2: [
-            '(CSR OR philanthropy OR ESG OR "clean energy") India (crore OR lakh OR percent OR report OR milestone) when:7d',
-            '("CSR spend" OR "CSR spending" OR "sustainability report") India when:14d',
-        ],
-        3: [
+        2: [  # Wed: NGO Partner Story | CSR in Numbers Card | Quick Feel-Good Reel
             '(NGO OR "social enterprise" OR foundation) India (impact OR farmers OR students OR women OR village) when:7d',
-            '(Goonj OR "Akshaya Patra" OR "Teach For India" OR Pratham OR "Smile Foundation" OR "Robin Hood Army") India when:14d',
+            '(CSR OR philanthropy OR ESG) India (crore OR lakh OR percent OR report OR milestone) when:14d',
         ],
-        4: [
-            '(CSR OR foundation OR NGO) India (village OR school OR water OR farmers OR healthcare OR solar) (impact OR transform OR empower) when:10d',
-            '("CSR initiative" OR "CSR programme") India (crore OR lakh OR students OR families) when:10d',
+        3: [  # Thu: Before->After Carousel | Free Skill Program Card | Corporate CSR Spotlight Reel
+            '(village OR lake OR school OR water OR farmers) India (transformed OR revived OR restored OR empowered) CSR OR NGO when:14d',
+            '("free skill" OR "skill training" OR "vocational training" OR "digital literacy") India foundation OR CSR youth women when:21d',
         ],
-        5: [
-            '(ESG OR sustainability OR "green CSR" OR solar OR "water positive" OR "zero waste") India (company OR corporate OR foundation) when:7d',
-            '("renewable energy" OR reforestation OR recycling) India CSR OR corporate when:10d',
+        4: [  # Fri: CSR in Numbers Infographic | Unsung Hero Card | NGO Grassroots Collab Reel
+            '("CSR spend" OR "CSR initiative" OR "impact report") India (crore OR lakh OR students OR families) when:10d',
+            '(partnered OR collaboration OR grassroots) India NGO foundation community impact when:10d',
         ],
-        6: [
+        5: [  # Sat: Green & ESG India Post | Scholarship Alert Card | Before->After Emotional Reel
+            '(ESG OR sustainability OR "green CSR" OR solar OR "water positive" OR "zero waste") India corporate OR foundation when:10d',
+            '(scholarship OR fellowship) India foundation students 2026 OR 2027 when:30d',
+        ],
+        6: [  # Sun: Top 5 CSR Wins Carousel | Feel-Good Sunday Card | Best-of-Week Highlight Reel
             '(CSR OR foundation) India (launched OR partnered OR crore OR schools OR students OR healthcare) when:7d',
             '("corporate social responsibility" OR "social impact") India when:7d',
         ],
@@ -270,11 +392,17 @@ def _fetch_live_csr_briefs(target_date: dt.date, style: SeriesStyle) -> str:
             if not title or low_t in seen_titles:
                 continue
             # Filter out political/controversy/scam/crime noise
-            if any(bad in low_t for bad in ("scam", "fraud", "arrest", "murder", "bjp", "congress", "election", "bigg boss", "bollywood", "rape", "killed", "died", "crash")):
+            if any(
+                bad in low_t
+                for bad in (
+                    "scam", "fraud", "arrest", "murder", "bjp", "congress",
+                    "election", "bigg boss", "bollywood", "rape", "killed", "died", "crash",
+                )
+            ):
                 continue
             seen_titles.add(low_t)
 
-            # For direct non-Google-News articles (e.g. The Better India), try extracting og:image + lead snippet
+            # For direct non-Google-News articles (e.g. The Better India), try extracting og:image
             og_img = ""
             if link and "news.google.com" not in link:
                 try:
@@ -299,7 +427,7 @@ def _fetch_live_csr_briefs(target_date: dt.date, style: SeriesStyle) -> str:
                     "og_image": og_img,
                 }
             )
-            if len(entries) >= 18:
+            if len(entries) >= 22:
                 break
 
     if not entries:
@@ -321,7 +449,7 @@ def research_daily_kit(
     recent_topics: list[str],
     model: str | None = None,
 ) -> DailyKitPlan:
-    """Research tomorrow's verified CSR kit via live RSS briefings + Gemini Interactions API (Free Tier safe)."""
+    """Research tomorrow's varied 5-slot kit via live RSS briefings + Gemini Interactions API."""
     from google import genai  # imported lazily so offline/test runs work without API key
 
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
@@ -329,33 +457,42 @@ def research_daily_kit(
         raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
 
     style = get_series_for_date(target_date)
+    p1_bp = get_slot_blueprint(target_date, "p1")
+    p2_bp = get_slot_blueprint(target_date, "p2")
+    mid_story_bp = get_slot_blueprint(target_date, "story_mid")
+    reel_bp = get_slot_blueprint(target_date, "reel")
+
     primary_model = (model or os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
     fallback_models = [primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
-    # Deduplicate while preserving order
     models_to_try = list(dict.fromkeys(fallback_models))
 
     use_search_tool = os.getenv("GEMINI_USE_SEARCH_TOOL", "").strip().lower() in ("1", "true", "yes")
     live_briefs = _fetch_live_csr_briefs(target_date, style)
     client = genai.Client(api_key=api_key)
 
-    format_note = (
-        "with 3-5 crisp `carousel_slides` for a swipeable multi-slide Carousel"
-        if style.post_format == "carousel"
-        else "as a single high-impact hero card (`carousel_slides: []`)"
-    )
+    if p1_bp.media_type == "carousel" and p1_bp.target_slides == 6:
+        p1_format_note = "with EXACTLY 5 `carousel_slides` (Cover + 5 brand wins = 6 slides total; tag 5 distinct brands!)"
+    elif p1_bp.media_type == "carousel":
+        p1_format_note = f"with EXACTLY 3 `carousel_slides` (Cover + 3 middle + closing CTA = {p1_bp.target_slides} slides total)"
+    else:
+        p1_format_note = "as a single high-impact hero card (`carousel_slides: []`)"
 
     user_prompt = (
-        f"Using the LIVE VERIFIED INDIAN CSR & IMPACT NEWS BRIEFINGS below (fetched for {target_date.isoformat()}), "
-        f"select TWO completely different positive Indian CSR / corporate foundation / NGO / ESG stories.\n\n"
+        f"Using the LIVE VERIFIED INDIAN CSR & IMPACT NEWS BRIEFINGS below (fetched for {target_date.isoformat()}, {target_date.strftime('%A')}), "
+        f"create a genuinely varied, human-curated 4-part editorial kit (plus the 20:30 NEW REEL Story built automatically from the Reel cover). "
+        f"NEVER repeat the same category or story across any two slots today!\n\n"
         f"{live_briefs}\n\n"
         f"Produce:\n"
-        f"1) One 09:00 Feed Post matching the {target_date.strftime('%A')} series: '{style.name}' ({style.pillar}) — {format_note}.\n"
-        f"2) One 19:00 VO-first Reel on a DIFFERENT, high-impact Indian CSR / corporate foundation / NGO / ESG story from the briefings above.\n\n"
-        f"RULES:\n"
-        f"- Copy the exact article URL(s) from the briefings into `source_urls` (and `ORIGINAL_PHOTO_URL` into `real_photo_url` whenever provided).\n"
-        f"- Stick strictly to facts and numbers present in the briefings or well-known verified programme details — NEVER invent fake numbers.\n"
-        f"- Ensure the Reel opens with a scroll-stopping human/impact hook (52-68 words, ~20-26 seconds, ALL numbers and years spelled out in English words).\n"
-        f"- Feed Post headline <= 14 words with one *highlighted* phrase, verified official @handles included where matching, and NO 'Source:' or 'Representative photo' lines anywhere."
+        f"1) `feed_post` (09:00 IST — {p1_bp.title}, voice_style=`{p1_bp.voice_style}`): {p1_bp.pillar} — {p1_format_note}.\n"
+        f"2) `midday_card` (13:00 IST — {p2_bp.title}, voice_style=`{p2_bp.voice_style}`): {p2_bp.pillar}. MUST be a completely different story/category from 09:00 and 19:00.\n"
+        f"3) `afternoon_story` (16:30 IST — {mid_story_bp.title}, story_kind=`{mid_story_bp.story_kind}`): {mid_story_bp.pillar}. Warm, thumb-stopping interactive Story card.\n"
+        f"4) `reel` (19:00 IST — {reel_bp.title}, voice_style=`{reel_bp.voice_style}`): {reel_bp.pillar}. MUST be a completely different story/category from 09:00, 13:00, and 16:30.\n\n"
+        f"CRITICAL RULES:\n"
+        f"- Copy exact article URL(s) from the briefings into `source_urls` (and `ORIGINAL_PHOTO_URL` into `real_photo_url` whenever clean and available).\n"
+        f"- Stick strictly to verified facts and numbers — NEVER invent fake numbers or unverified handles.\n"
+        f"- Reel hook MUST lead with the human story in the first 1.5s — NEVER start `hook_lines` or `vo_script` with a company/foundation name or press-release intro! Keep `vo_script` 45-62 words (18-28s total Reel) with ALL numbers/years spelled out in words.\n"
+        f"- Each captioned slot MUST strictly match its assigned `voice_style` ({p1_bp.voice_style} / {p2_bp.voice_style} / {reel_bp.voice_style}) so captions feel freshly human-written.\n"
+        f"- Keep photo/video search queries concise (2-4 words) for reliable Wikimedia Commons fallback, and NEVER include 'Source:' or 'Representative photo' lines in captions."
     )
 
     last_err: Exception | None = None
@@ -384,3 +521,4 @@ def research_daily_kit(
             last_err = exc
 
     raise RuntimeError(f"All Gemini models failed while researching daily kit: {last_err}") from last_err
+
