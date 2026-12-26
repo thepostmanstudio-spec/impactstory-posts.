@@ -1,0 +1,64 @@
+name: Daily Scheduled Posts Reminder (08:30 IST)
+
+on:
+  schedule:
+    # 08:30 IST daily (03:00 UTC) — sends upcoming scheduled posts reminder + missing posts/ asset check
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Start date YYYY-MM-DD (blank = today IST)"
+        required: false
+        default: ""
+      days:
+        description: "Number of days to inspect (default: 2 = today + tomorrow)"
+        required: false
+        default: "2"
+      dry_run:
+        description: "Print reminder in logs without sending to Telegram"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  daily-reminder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install requests
+        run: pip install -q requests
+
+      - name: Send daily upcoming posts reminder & missing assets check
+        env:
+          PYTHONUNBUFFERED: "1"
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          INPUT_DATE: ${{ inputs.date }}
+          INPUT_DAYS: ${{ inputs.days }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$INPUT_DRY_RUN" != "true" ] && { [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; }; then
+            echo "::notice::Daily reminder awaiting TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets."
+            exit 0
+          fi
+          ARGS=(--days "${INPUT_DAYS:-2}")
+          if [ -n "$INPUT_DATE" ]; then
+            ARGS+=(--date "$INPUT_DATE")
+          fi
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          python3 -m automation.telegram_alerts "${ARGS[@]}"

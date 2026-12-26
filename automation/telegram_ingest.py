@@ -73,9 +73,19 @@ from automation.notify import (
     update_or_send_telegram_message,
 )
 from automation.publish import ComposioPublisher, check_media_urls, run_publisher
+from automation.telegram_alerts import build_daily_reminder_message
 
 MANUAL_DIR = POSTS_DIR / "manual"
 STATE_FILE = MANUAL_DIR / "state.json"
+
+DEFAULT_TELEGRAM_BOT_MODE = "notifications_only"
+
+
+def _is_notifications_only_mode() -> bool:
+    """Return True unless TELEGRAM_BOT_MODE is explicitly set to 'interactive' / 'full' / 'ai_router'."""
+    mode = (os.getenv("TELEGRAM_BOT_MODE") or DEFAULT_TELEGRAM_BOT_MODE).strip().lower()
+    return mode not in ("interactive", "full", "ai_router")
+
 
 MAX_VIDEO_MB = 85.0  # safely below GitHub's 100 MB file cap and Instagram Reels limits
 DEFAULT_SCHEDULE_SLOTS = ("09:00", "13:00", "16:30", "19:00", "20:30")
@@ -3549,6 +3559,23 @@ def handle_voice_message(
     hinted_mime: str | None = None,
 ) -> dict[str, Any]:
     """Download a Telegram voice/audio file, transcribe & understand via Gemini multimodal, and execute the intent."""
+    if _is_notifications_only_mode():
+        print("[telegram_ingest] Notifications-only mode: skipped voice message (zero Gemini API calls).")
+        send_telegram_message(
+            "ℹ️ Telegram bot is in Updates & Notifications Only mode — voice AI generation is disabled.\n\n"
+            "Use /status or /upcoming to check scheduled posts and missing assets.",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "notifications_only",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "voice_file_id": voice_file_id,
+            "status": "skipped",
+        }
+
     ack_id = send_telegram_message_returning_id(
         "⏳ Got it! Listening to your voice message...",
         chat_id=chat_id,
@@ -3620,6 +3647,24 @@ def handle_voice_message(
     return record
 
 
+def _format_notifications_only_help() -> str:
+    return (
+        "🔔 Telegram Bot — Updates & Notifications Only Mode\n\n"
+        "Gemini AI & image generation calls are DISABLED for @theimpactstory and @culturegatha.\n\n"
+        "Automatic notifications active:\n"
+        "• 📅 Daily morning reminder of upcoming scheduled posts (topic, date/time IST, missing assets check)\n"
+        "• ✅ Publish confirmation with live Instagram link + caption summary\n"
+        "• 🚨 Error alerts if a scheduled post fails or an image/video file is missing from posts/\n\n"
+        "Available commands (zero AI calls):\n"
+        "• /upcoming or /remind — upcoming scheduled posts + missing assets check\n"
+        "• /status [YYYY-MM-DD] — today's schedule status\n"
+        "• /slots [YYYY-MM-DD] — view scheduled slots\n"
+        "• /hold [item] — pause today's scheduled posts\n"
+        "• /resume [item] — resume held posts\n"
+        "• /help — show this message"
+    )
+
+
 def handle_single_message(
     text: str,
     *,
@@ -3635,8 +3680,74 @@ def handle_single_message(
     if not stripped:
         return None
 
-    # 1. Explicit slash commands FIRST (never invokes Gemini intent classifier)
+    # 0. Updates & Notifications Only mode: strictly zero Gemini / image generation calls
     parsed_cmd = parse_command(stripped)
+    if _is_notifications_only_mode():
+        if parsed_cmd is not None:
+            cmd, arg = parsed_cmd
+            if cmd in ("/start", "/help", "/ping"):
+                send_telegram_message(
+                    _format_notifications_only_help(),
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                )
+                return None
+            if cmd in ("/upcoming", "/remind"):
+                title, lines, _ = build_daily_reminder_message(days=2)
+                send_telegram_message(
+                    f"{title}\n\n" + "\n".join(lines),
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                    disable_web_page_preview=True,
+                )
+                return {"type": "daily_reminder", "status": "ok", "update_id": update_id}
+            if cmd == "/status":
+                return _handle_status_command(
+                    arg,
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                    update_id=update_id,
+                )
+            if cmd == "/slots":
+                return _handle_slots_command(
+                    arg,
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                    update_id=update_id,
+                )
+            if cmd in ("/hold", "/resume"):
+                return _handle_hold_resume_command(
+                    cmd.lstrip("/"),
+                    arg,
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                    dry_run=dry_run,
+                    git_push=git_push,
+                    update_id=update_id,
+                )
+
+        print(f"[telegram_ingest] Notifications-only mode: skipped non-status message (update_id={update_id}).")
+        send_telegram_message(
+            "ℹ️ Telegram bot is in Updates & Notifications Only mode (Gemini AI & image generation disabled).\n\n"
+            "Commands: /status, /upcoming, /slots, /hold, /resume, /help",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "notifications_only",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "source_url": stripped[:120],
+            "status": "skipped",
+        }
+
+    # 1. Explicit slash commands FIRST (never invokes Gemini intent classifier)
     if parsed_cmd is not None:
         cmd, arg = parsed_cmd
         if cmd in ("/start", "/help", "/ping"):
@@ -3647,6 +3758,16 @@ def handle_single_message(
                 reply_to_message_id=reply_to_message_id,
             )
             return None
+        if cmd in ("/upcoming", "/remind"):
+            title, lines, _ = build_daily_reminder_message(days=2)
+            send_telegram_message(
+                f"{title}\n\n" + "\n".join(lines),
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+                disable_web_page_preview=True,
+            )
+            return {"type": "daily_reminder", "status": "ok", "update_id": update_id}
         if cmd == "/status":
             return _handle_status_command(
                 arg,

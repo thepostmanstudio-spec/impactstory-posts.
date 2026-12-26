@@ -39,6 +39,11 @@ from automation.config import (
     POSTS_DIR,
 )
 from automation.notify import send_failure_alert, send_notification
+from automation.telegram_alerts import (
+    check_item_local_assets,
+    extract_item_topic,
+    summarize_caption,
+)
 
 GRAPH_VERSION = os.getenv("META_GRAPH_VERSION", "v22.0")
 GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_VERSION}"
@@ -700,24 +705,53 @@ def run_publisher(
     published_count = 0
     failed_count = 0
     summary_lines: list[str] = []
+    date_dir = POSTS_DIR / target_date.isoformat()
+    handle = str(doc.get("handle") or f"@{LOCKED_IG_USERNAME}")
 
     for item in due_items:
         item_id = item["id"]
+        slot_str = str(item.get("slot") or "?")
+        item_type = str(item.get("type") or "post")
+        topic = extract_item_topic(item)
         urls = list(item.get("media", []))
         if item.get("cover"):
             urls.append(item["cover"])
 
-        missing = check_media_urls(urls)
-        if missing:
-            msg = f"❌ SKIPPED {item_id} ({item['slot']}): missing media URLs: {', '.join(missing)}"
+        # 1. Verify local image/video assets exist in posts/ before calling external APIs
+        missing_local = check_item_local_assets(item, date_dir=date_dir)
+        if missing_local:
+            msg = (
+                f"🚨 MISSING ASSET in posts/ for {item_id} ({slot_str} IST {item_type} — {topic}): "
+                f"{', '.join(missing_local)}"
+            )
             print(msg)
             summary_lines.append(msg)
+            item["last_error"] = {"missing_assets": missing_local}
+            changed = True
+            had_errors = True
+            failed_count += 1
+            continue
+
+        # 2. Verify public raw GitHub URLs are reachable (HTTP 200)
+        missing = check_media_urls(urls)
+        if missing:
+            msg = (
+                f"❌ SKIPPED {item_id} ({slot_str} IST {item_type} — {topic}): "
+                f"unreachable media URL(s): {', '.join(missing)}"
+            )
+            print(msg)
+            summary_lines.append(msg)
+            item["last_error"] = {"unreachable_media": missing}
+            changed = True
             had_errors = True
             failed_count += 1
             continue
 
         if dry_run:
-            msg = f"🧪 [DRY-RUN] Would publish {item_id} ({item['slot']} {item['type']}) to {item['networks']} using {len(urls)} reachable media URL(s)."
+            msg = (
+                f"🧪 [DRY-RUN] Would publish {item_id} ({slot_str} IST {item_type} — {topic}) "
+                f"to {item['networks']} using {len(urls)} verified media file(s)."
+            )
             print(msg)
             summary_lines.append(msg)
             continue
@@ -726,6 +760,7 @@ def run_publisher(
         post_ids: dict[str, str] = dict(item.get("post_ids") or {})
         permalinks: dict[str, str] = dict(item.get("permalinks") or {})
         errors: dict[str, str] = {}
+        cap_summary = summarize_caption(str(item.get("caption") or ""))
 
         for net in item.get("networks", []):
             if net in post_ids:
@@ -741,12 +776,20 @@ def run_publisher(
                 permalinks[net] = link
                 changed = True
                 published_count += 1
-                summary_lines.append(f"✅ Published {item_id} ({item['slot']} {item['type']}) on {net}: {link}")
+                conf_line = (
+                    f"✅ Published {handle} {item_id} ({slot_str} IST {item_type} — {topic}) on {net}\n"
+                    f"🔗 Link: {link}"
+                )
+                if cap_summary:
+                    conf_line += f"\n📝 Caption summary: {cap_summary}"
+                summary_lines.append(conf_line)
             except Exception as exc:
                 errors[net] = str(exc)
                 had_errors = True
                 failed_count += 1
-                summary_lines.append(f"❌ FAILED {item_id} ({item['slot']} {item['type']}) on {net}: {exc}")
+                summary_lines.append(
+                    f"❌ FAILED {handle} {item_id} ({slot_str} IST {item_type} — {topic}) on {net}: {exc}"
+                )
 
         item["post_ids"] = post_ids
         item["permalinks"] = permalinks
@@ -765,16 +808,16 @@ def run_publisher(
     if summary_lines:
         ts_label = f"{target_date.isoformat()} {now_ist.strftime('%H:%M IST')}"
         if dry_run:
-            title = f"🧪 [DRY-RUN] @theimpactstory publisher ({ts_label})"
+            title = f"🧪 [DRY-RUN] {handle} publisher ({ts_label})"
             level = "info"
         elif had_errors and published_count > 0:
-            title = f"@theimpactstory publisher partial failure ({ts_label})"
+            title = f"{handle} publisher partial failure ({ts_label})"
             level = "warning"
         elif had_errors:
-            title = f"@theimpactstory publisher FAILED ({ts_label})"
+            title = f"{handle} publisher ERROR ({ts_label})"
             level = "error"
         else:
-            title = f"@theimpactstory published ({ts_label})"
+            title = f"{handle} Post Published ({ts_label})"
             level = "success"
 
         send_notification(

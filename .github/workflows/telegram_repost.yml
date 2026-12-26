@@ -1,22 +1,23 @@
-name: Telegram Reel Repost (Every 10m + Auto-Triggered)
+name: Telegram Bot (Updates & Notifications Only)
 
 on:
   schedule:
-    # Run every 10 minutes (plus auto-dispatched by hourly_publish.yml on every cron-job.org tick).
+    # Poll every 10 minutes (plus auto-dispatched by hourly_publish.yml) for lightweight status commands
+    # (/status, /upcoming, /slots, /hold, /resume, /help). Zero Gemini / image generation calls.
     - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       message:
-        description: "Optional direct message (e.g. 'impact | https://instagram.com/reel/... | note' or 'gatha | https://instagram.com/reel/... | note'). Blank = poll Telegram."
+        description: "Optional direct status command (e.g. '/status', '/upcoming', '/slots', '/hold', '/resume'). Blank = poll Telegram."
         required: false
         default: ""
       dry_run:
-        description: "Dry run only (download & generate caption without pushing or publishing)"
+        description: "Dry run only (reply without committing state changes)"
         type: boolean
         required: false
         default: false
       voice_file_id:
-        description: "Optional Telegram voice/audio file_id to transcribe & process via Gemini"
+        description: "Optional Telegram voice file_id (declined cleanly in notifications-only mode)"
         required: false
         default: ""
 
@@ -30,7 +31,7 @@ concurrency:
 jobs:
   telegram-repost:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,6 +42,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
 
       - name: Quick check for pending Telegram updates
         id: check
@@ -55,7 +57,7 @@ jobs:
             exit 0
           fi
           if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-            echo "::notice::Telegram repost awaiting TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets."
+            echo "::notice::Telegram bot awaiting TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets."
             echo "has_work=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -68,36 +70,9 @@ jobs:
             echo "has_work=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Ensure ffmpeg and Devanagari fonts (fast)
+      - name: Install lightweight dependencies (no Gemini / no Playwright)
         if: steps.check.outputs.has_work == 'true'
-        run: |
-          PKGS=(fonts-noto-core fonts-lohit-deva)
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            PKGS+=(ffmpeg)
-          fi
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends "${PKGS[@]}"
-
-      - name: Cache Playwright Chromium browser
-        if: steps.check.outputs.has_work == 'true'
-        id: pw-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-v1-${{ hashFiles('.github/workflows/telegram_repost.yml') }}
-          restore-keys: |
-            playwright-chromium-${{ runner.os }}-v1-
-
-      - name: Install AI Router & media dependencies
-        if: steps.check.outputs.has_work == 'true'
-        run: pip install -q --upgrade requests google-genai yt-dlp Pillow numpy edge-tts gTTS playwright faster-whisper
-
-      - name: Ensure Playwright Chromium runtime
-        if: steps.check.outputs.has_work == 'true'
-        run: |
-          PY_BIN="$(which python3)"
-          "$PY_BIN" -m playwright install chromium
-          sudo -E "$PY_BIN" -m playwright install-deps chromium
+        run: pip install -q requests Pillow
 
       - name: Configure git bot identity
         if: steps.check.outputs.has_work == 'true'
@@ -105,43 +80,14 @@ jobs:
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
 
-      - name: Run Gemini Function Calling AI Router for @theimpactstory & @culturegatha
+      - name: Run Telegram Bot in Updates & Notifications Only mode
         if: steps.check.outputs.has_work == 'true'
         env:
           PYTHONUNBUFFERED: "1"
+          TELEGRAM_BOT_MODE: "notifications_only"
+          ENABLE_GEMINI_IMAGE_GEN: "0"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
-          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
-          GEMINI_IMAGEN_MODEL: ${{ vars.GEMINI_IMAGEN_MODEL }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          ELEVENLABS_MODEL_ID: ${{ vars.ELEVENLABS_MODEL_ID }}
-          ELEVENLABS_SFX_ENABLE: ${{ vars.ELEVENLABS_SFX_ENABLE }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          # Optional Canva Connect REST API (Primary jacket/cover designer)
-          CANVA_ACCESS_TOKEN: ${{ secrets.CANVA_ACCESS_TOKEN }}
-          CANVA_REFRESH_TOKEN: ${{ secrets.CANVA_REFRESH_TOKEN }}
-          CANVA_CLIENT_ID: ${{ secrets.CANVA_CLIENT_ID }}
-          CANVA_CLIENT_SECRET: ${{ secrets.CANVA_CLIENT_SECRET }}
-          CANVA_TEMPLATE_GATHA_JACKET: ${{ secrets.CANVA_TEMPLATE_GATHA_JACKET || vars.CANVA_TEMPLATE_GATHA_JACKET }}
-          # Optional Flux Image Generation (Fal.ai / Replicate)
-          FAL_KEY: ${{ secrets.FAL_KEY }}
-          FAL_FLUX_MODEL: ${{ vars.FAL_FLUX_MODEL }}
-          REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
-          REPLICATE_FLUX_MODEL: ${{ vars.REPLICATE_FLUX_MODEL }}
-          # Optional AI Video Motion (Runway / Kling / Luma / Veo)
-          RUNWAY_API_KEY: ${{ secrets.RUNWAY_API_KEY }}
-          KLING_API_KEY: ${{ secrets.KLING_API_KEY }}
-          LUMA_API_KEY: ${{ secrets.LUMA_API_KEY }}
-          VEO_ENABLE: ${{ vars.VEO_ENABLE }}
-          # Optional Faster-Whisper subtitle model override (default: tiny)
-          FASTER_WHISPER_MODEL: ${{ vars.FASTER_WHISPER_MODEL }}
-          # Instagram Publishing via Composio
-          COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
-          COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA: ${{ secrets.COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA }}
-          COMPOSIO_IG_ACCOUNT_ID_IMPACT: ${{ secrets.COMPOSIO_IG_ACCOUNT_ID_IMPACT }}
           INPUT_MESSAGE: ${{ inputs.message }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           VOICE_FILE_ID: ${{ inputs.voice_file_id }}

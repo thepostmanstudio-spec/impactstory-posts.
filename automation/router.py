@@ -100,6 +100,7 @@ from automation.media_pipeline import (
     resolve_bgm_track,
     resolve_sfx_track,
 )
+from automation.telegram_alerts import build_daily_reminder_message
 from automation.telegram_ingest import (
     MANUAL_DIR,
     PAGE_REGISTRY,
@@ -140,7 +141,24 @@ MAX_TURNS = 4
 MAX_VISUALS_PER_RUN = 3
 MAX_SUBTITLE_SEGMENTS = 14
 REEL_FPS = 24
-PARALLEL_SAFE_TOOLS = frozenset({"generate_voiceover", "generate_visual"})
+PARALLEL_SAFE_TOOLS = frozenset({"generate_voiceover"})
+
+# Telegram bot defaults strictly to Updates & Notifications Only mode (zero Gemini image-gen / 429 quota calls).
+DEFAULT_TELEGRAM_BOT_MODE = "notifications_only"
+
+
+def is_notifications_only_mode() -> bool:
+    """Return True unless TELEGRAM_BOT_MODE is explicitly switched to 'interactive' / 'full' / 'ai_router'."""
+    mode = (os.getenv("TELEGRAM_BOT_MODE") or DEFAULT_TELEGRAM_BOT_MODE).strip().lower()
+    return mode not in ("interactive", "full", "ai_router")
+
+
+def is_gemini_image_gen_enabled() -> bool:
+    """Return True ONLY when automatic Gemini image generation is explicitly enabled outside notifications-only mode."""
+    if is_notifications_only_mode():
+        return False
+    return os.getenv("ENABLE_GEMINI_IMAGE_GEN", "0").strip().lower() in ("1", "true", "yes")
+
 
 _LOG_LOCK = threading.Lock()
 
@@ -904,11 +922,27 @@ def tool_generate_visual(
     or image generation fails, logs the exact error and sends it directly to Telegram.
     """
     t0 = time.monotonic()
+    brand = get_brand_profile(style)
+    if not is_gemini_image_gen_enabled():
+        msg = (
+            f"Automatic visual/image generation is disabled for {brand['handle']} "
+            "(Telegram bot is in Updates & Notifications Only mode — zero Gemini image API calls)."
+        )
+        _log(f"generate_visual DISABLED -> {msg}")
+        with ctx._lock:
+            ctx.last_visual_error = msg
+        return {
+            "ok": False,
+            "disabled": True,
+            "brand": brand["brand_key"],
+            "elapsed_sec": 0.0,
+            "error": msg,
+        }
+
     clean_prompt = (prompt or "").strip()
     if not clean_prompt:
         return {"ok": False, "error": "Visual prompt cannot be empty.", "elapsed_sec": 0.0}
 
-    brand = get_brand_profile(style)
     # Default to 9:16 vertical framing for @culturegatha unless caller explicitly requested another ratio
     raw_ratio = (aspect_ratio or "9:16").strip()
     norm_ratio = _normalize_aspect_ratio(raw_ratio)
@@ -3710,6 +3744,23 @@ CRITICAL SAFETY RULES:
 - Match the user's language in your final Telegram reply (Marathi / Hindi / English)."""
 
 
+def _format_notifications_only_help() -> str:
+    return (
+        "📢 Telegram Bot — Updates & Notifications Only Mode\n\n"
+        "Automatic Gemini AI / image generation is disabled (zero 429 quota calls).\n"
+        "You automatically receive:\n"
+        "• Daily reminder of upcoming scheduled posts (topic, date/time IST, missing assets check)\n"
+        "• Confirmation alert when a post is published (live Instagram link + caption summary)\n"
+        "• Error alert if a scheduled post fails or any image/video file is missing from posts/\n\n"
+        "Status & Schedule Commands (zero AI calls):\n"
+        "• /status — Today's scheduled posts & missing assets check\n"
+        "• /upcoming (or /slots /remind) — Today + tomorrow's upcoming schedule & assets check\n"
+        "• /hold [id|all] — Pause scheduled auto-publishing\n"
+        "• /resume [id|all] — Resume scheduled auto-publishing\n"
+        "• /help — Show this message"
+    )
+
+
 def run_ai_router(
     user_message: str,
     *,
@@ -3721,7 +3772,24 @@ def run_ai_router(
     existing_ack_id: int | None = None,
     max_turns: int = MAX_TURNS,
 ) -> dict[str, Any]:
-    """Execute the stateful Gemini Interactions API function-calling loop for one user request."""
+    """Execute the stateful Gemini Interactions API function-calling loop (disabled in notifications-only mode)."""
+    if is_notifications_only_mode():
+        msg = (
+            "ℹ️ Bot is in Updates & Notifications Only mode — Gemini AI / image generation is disabled.\n\n"
+            "Use /status or /upcoming to inspect scheduled posts and missing assets, "
+            "or /hold and /resume to pause/resume publishing."
+        )
+        _log("run_ai_router blocked (TELEGRAM_BOT_MODE=notifications_only — zero Gemini API calls)")
+        if token and chat_id:
+            update_or_send_telegram_message(
+                existing_ack_id,
+                msg,
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+        return {"type": "notifications_only", "status": "disabled", "message": msg}
+
     effective_max_turns = max(1, min(int(max_turns), MAX_TURNS))
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if not api_key:
@@ -3767,6 +3835,11 @@ def run_ai_router(
     _log(f"AI Router start workspace={ts_name} max_turns={effective_max_turns} dry_run={dry_run} msg={user_message[:100]!r}")
 
     system_instruction = _build_router_system_instruction(pending_approval=pending_approval)
+    active_tools = (
+        ROUTER_TOOLS
+        if is_gemini_image_gen_enabled()
+        else [t for t in ROUTER_TOOLS if t.get("name") != "generate_visual"]
+    )
     primary_model = (os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
     models_to_try = list(dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"]))
 
@@ -3803,7 +3876,7 @@ def run_ai_router(
                     "model": candidate_model,
                     "system_instruction": system_instruction,
                     "input": current_input,
-                    "tools": ROUTER_TOOLS,
+                    "tools": active_tools,
                     "timeout": float(GEMINI_ROUTER_TIMEOUT_SEC),
                 }
                 if previous_id:
@@ -4004,12 +4077,65 @@ def route_telegram_text(
     git_push: bool,
     update_id: int | None = None,
 ) -> dict[str, Any] | None:
-    """Route a Telegram text message: deterministic slash commands & URL reposts first, AI Router for everything else."""
+    """Route a Telegram text message (defaults to Updates & Notifications Only mode — zero Gemini calls)."""
     stripped = (text or "").strip()
     if not stripped:
         return None
 
     parsed_cmd = parse_command(stripped)
+
+    if is_notifications_only_mode():
+        if parsed_cmd is not None:
+            cmd, arg = parsed_cmd
+            if cmd in ("/start", "/help", "/ping"):
+                send_telegram_message(
+                    _format_notifications_only_help(),
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                )
+                return {"type": "status_update", "command": cmd, "status": "ok"}
+
+            if cmd in ("/status", "/slots", "/upcoming", "/remind", "/reminder"):
+                days = 1 if cmd == "/status" else 2
+                target_d: dt.date | None = None
+                if arg:
+                    try:
+                        target_d = dt.date.fromisoformat(arg.strip().split()[0])
+                    except ValueError:
+                        target_d = None
+                title, lines, _ = build_daily_reminder_message(target_d, days=days)
+                send_telegram_message(
+                    f"{title}\n\n" + "\n".join(lines),
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                    disable_web_page_preview=True,
+                )
+                return {"type": "status_update", "command": cmd, "status": "ok"}
+
+            if cmd in ("/hold", "/resume"):
+                return handle_single_message(
+                    stripped,
+                    chat_id=chat_id,
+                    token=token,
+                    reply_to_message_id=reply_to_message_id,
+                    dry_run=dry_run,
+                    git_push=git_push,
+                    update_id=update_id,
+                )
+
+        # Any other command, URL, or plain text — zero Gemini / image API calls!
+        _log(f"Notifications-only mode: declined AI/generation request (update_id={update_id}, len={len(stripped)})")
+        send_telegram_message(
+            "ℹ️ Telegram bot is in Updates & Notifications Only mode (Gemini AI & image generation disabled).\n\n"
+            "Commands: /status, /upcoming, /slots, /hold, /resume, /help",
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {"type": "notifications_only", "status": "skipped", "user_message": stripped[:120]}
+
     if parsed_cmd is not None:
         cmd, arg = parsed_cmd
         # Explicit /agent or /ai slash command always invokes the Function Calling AI Router
@@ -4077,7 +4203,19 @@ def route_telegram_voice(
     git_push: bool,
     hinted_mime: str | None = None,
 ) -> dict[str, Any]:
-    """Download & transcribe a Telegram voice note and execute it via the Gemini Function Calling AI Router."""
+    """Handle a Telegram voice note (disabled in Updates & Notifications Only mode — zero Gemini calls)."""
+    if is_notifications_only_mode():
+        _log("Notifications-only mode: ignored voice note (zero Gemini transcription/AI calls)")
+        if token and chat_id:
+            send_telegram_message(
+                "ℹ️ Telegram bot is in Updates & Notifications Only mode — voice AI generation is disabled.\n\n"
+                "Use /status or /upcoming to check scheduled posts and missing assets.",
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+        return {"type": "notifications_only", "status": "skipped", "voice_file_id": voice_file_id}
+
     ack_id = None
     if token and chat_id:
         ack_id = send_telegram_message_returning_id(
