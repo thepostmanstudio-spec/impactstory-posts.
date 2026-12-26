@@ -1,0 +1,78 @@
+{
+  "type": "ai_router",
+  "timestamp": "20261226_232030",
+  "received_at": "2026-12-26T23:20:57+05:30",
+  "model": "gemini-helium",
+  "elapsed_sec": 27.3,
+  "timed_out": false,
+  "user_message": "@culturegatha साठी राजमाता जिजाऊंचा कारभार या रीलचं 1080x1920 जॅकेट (कव्हर) डिझाइन करून प्रिव्ह्यू पाठव. पब्लिश करू नकोस.",
+  "tools_called": [
+    "generate_visual",
+    "design_overlay"
+  ],
+  "tool_trace": [
+    {
+      "tool": "generate_visual",
+      "elapsed_sec": 0.51,
+      "arguments": {
+        "aspect_ratio": "9:16",
+        "prompt": "Cinematic 17th-century Maratha royal palace court interior in Maharashtra during golden hour, carved teakwood arches and basalt stone pillars glowing in warm amber sunlight, traditional brass samai oil lamps lit along the corridor, folded royal parchment scrolls and antique brass inkwell with a wax seal on a low carved wooden desk, subtle saffron and deep maroon silk drapery in the background, majestic historical atmosphere of wise governance and justice, rich dark warm tones and balanced negative space in the center for clean readability, photorealistic heritage painting aesthetic, ultra detailed, no text, no letters, no watermark",
+        "style": "culturegatha"
+      },
+      "result": {
+        "ok": false,
+        "brand": "culturegatha",
+        "aspect_ratio": "9:16",
+        "quota_billing_error": true,
+        "historical_guardrail": true,
+        "timed_out": false,
+        "elapsed_sec": 0.51,
+        "exact_error": "[gemini-nano-banana-2.1] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-nano-banana-2.1 (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}\n[gemini-3.1-flash-lite-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-lite-image (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}\n[gemini-3.1-flash-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-image (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}",
+        "error": "GEMINI_API_KEY quota/billing error for image generation: [gemini-nano-banana-2.1] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-nano-banana-2.1 (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}\n[gemini-3.1-flash-lite-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-lite-image (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://",
+        "warnings": [
+          "[gemini-3.1-flash-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-image (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}",
+          "[gemini-nano-banana-3] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-nano-banana-3 (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}",
+          "[imagen-4.0-generate-001] ValueError: This method is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode.",
+          "[imagen-4.0-fast-generate-001] ValueError: This method is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode."
+        ]
+      }
+    },
+    {
+      "tool": "design_overlay",
+      "elapsed_sec": 5.43,
+      "arguments": {
+        "brand": "culturegatha",
+        "subtitle": "स्वराज्याचा पाया रचणारे न्यायप्रिय नेतृत्व",
+        "tag": "विसरलेला सुवर्णकाळ",
+        "title": "राजमाता जिजाऊंचा कारभार",
+        "type": "jacket_design"
+      },
+      "result": {
+        "ok": true,
+        "file_path": "/home/runner/work/impactstory-posts./impactstory-posts./posts/manual/20261226_232030/design_jacket_design.png",
+        "rel_path": "posts/manual/20261226_232030/design_jacket_design.png",
+        "type": "jacket_design",
+        "brand": "culturegatha",
+        "provider": "playwright_html",
+        "width": 1080,
+        "height": 1920,
+        "background_used": "cinematic_sahyadri_backdrop",
+        "safe_zone": "1080x1350 (y=285..1635)",
+        "transparent": false,
+        "recommended_media_type": "photo",
+        "telegram_preview_sent": true,
+        "elapsed_sec": 2.77
+      }
+    }
+  ],
+  "generated_files": [
+    "posts/manual/20261226_232030/design_jacket_design.png"
+  ],
+  "preview_sent": true,
+  "published": false,
+  "permalink": null,
+  "page_key": "gatha",
+  "target_handle": "@culturegatha",
+  "reply": "**@culturegatha** साठी **\"राजमाता जिजाऊंचा कारभार\"** या रीलचं **1080×1920 जॅकेट (कव्हर)** डिझाइन तयार करून तुम्हाला Telegram वर प्रिव्ह्यू पाठवला आहे. **(पब्लिश केलेले नाही.)**\n\n*(नोंद: Gemini इमेज जनरेशन API वर सध्या Free Tier कोटा मर्यादा/429 error आल्यामुळे नवीन AI बॅकग्राउंड तयार करता आलं नाही; त्याऐवजी ब्रँडचं इनबिल्ट `cinematic_sahyadri_backdrop` वापरून हे कव्हर डिझाइन तयार केलं आहे.)*\n\n---\n\n### 🎨 डिझाइन तपशील\n- **आकार:** `1080×1920` px (Vertical Reel Cover)\n- **Central Safe Zone:** `1080×1350` (`y=285..1635`)\n- **सिरीज टॅग:** विसरलेला सुवर्णकाळ\n- **शीर्षक:** राजमाता जिजाऊंचा कारभार\n- **उपशीर्षक:** स्वराज्याचा पाया रचणारे न्यायप्रिय नेतृत्व\n- **फाइल:** `posts/manual/20261226_232030/design_jacket_design.png`\n\n---\n\n### 📝 रेडी-टू-पोस्ट कॅप्शन\n> मंडळी, तुम्हाला माहिती आहे का की स्वराज्याचा पहिला धडा रणमैदानावर नाही, तर राजमाता जिजाऊंच्या न्यायदान करणाऱ्या दरबारात गिरवला गेला होता?\n>\n> पुण्याच्या जहागिरीची जबाबदारी सांभाळताना जिजाऊंनी फक्त कारभार पाहिला नाही, तर रयतेला निर्भयपणे जगण्याचा विश्वास दिला. लहानात लहान तक्रारीचा न्याय स्वतः ऐकून निर्णय घेण्याची त्यांची पद्धत आजही आपल्याला आदर्श नेतृत्वाची आठवण करून देते.\n>\n> राजमाता जिजाऊंचा कोणता गुण तुम्हाला आजच्या काळातही सर्वात जास्त प्रेरणा देतो? कमेंटमध्ये नक्की सांगा! 👇\n>\n> **संस्कृतीचा अभिमान, परंपरेचा सन्मान !**\n>\n> #CultureGatha #राजमाताजिजाऊ #विसरलेलासुवर्णकाळ #मराठाइतिहास #स्वराज्य #MarathiHeritage #MaharashtraCulture #MarathiReels\n\n---\n\nडिझाइन आवडल्यास आणि लाइव्ह पोस्ट करायचं असल्यास फक्त **\"Approve publish\"** असा रिप्लाय द्या. काही बदल हवा असल्यास (जसं की शीर्षक, उपशीर्षक किंवा टॅग) नक्की सांगा!",
+  "status": "preview_sent"
+}
