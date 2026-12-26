@@ -1,0 +1,45 @@
+{
+  "type": "ai_router",
+  "timestamp": "20261226_200220",
+  "received_at": "2026-12-26T20:06:42+05:30",
+  "model": "gemini-4-hydrogen",
+  "elapsed_sec": 260.6,
+  "timed_out": false,
+  "user_message": "@culturegatha साठी राजमाता जिजाऊंचा कारभार या रीलचं 1080x1920 जॅकेट (कव्हर) डिझाइन करून प्रिव्ह्यू पाठव. पब्लिश करू नकोस.",
+  "tools_called": [
+    "generate_visual"
+  ],
+  "tool_trace": [
+    {
+      "tool": "generate_visual",
+      "elapsed_sec": 2.09,
+      "arguments": {
+        "aspect_ratio": "9:16",
+        "prompt": "Majestic 17th-century Maratha royal courtyard inside Lal Mahal Pune during golden sunrise, dignified silhouette and regal portrait of a respected elderly Maratha queen mother wearing traditional Kashta saree and pearl jewelry seated near carved wooden pillars overlooking ancient scrolls, brass oil lamps glowing warmly, Sahyadri fort visible in misty background, warm saffron maroon and antique gold cinematic lighting, ultra detailed painterly heritage art style, no text no words no letters",
+        "style": "culturegatha"
+      },
+      "result": {
+        "ok": true,
+        "image_path": "/home/runner/work/impactstory-posts./impactstory-posts./posts/manual/20261226_200220/visual.png",
+        "rel_path": "posts/manual/20261226_200220/visual.png",
+        "aspect_ratio": "9:16",
+        "brand": "culturegatha",
+        "provider": "stock:Wikimedia Commons (File:'A Portrait of the East Indiaman ('Orwell'), built at Mr Bayley's Ship-Yard, Ipswich. Launched 17th August, 1817' RMG PU6398.jpg)",
+        "width": 1280,
+        "height": 896,
+        "ai_generated": false,
+        "elapsed_sec": 2.09
+      }
+    }
+  ],
+  "generated_files": [
+    "posts/manual/20261226_200220/visual.png"
+  ],
+  "preview_sent": false,
+  "published": false,
+  "permalink": null,
+  "page_key": null,
+  "target_handle": null,
+  "reply": "⚠️ Completed 1 tool step(s), then hit a model error: APITimeoutError: Request timed out. This is a client-side timeout. You can increase the timeout by setting the `timeout` argument on your request or in the client http options.",
+  "status": "ok"
+}
