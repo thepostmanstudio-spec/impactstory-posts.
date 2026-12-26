@@ -1,0 +1,104 @@
+{
+  "date": "2026-12-27",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST) and whose status is 'planned'. 'hold' = do not post.",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "top5_csr_wins",
+      "type": "carousel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s5.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s6.png"
+      ],
+      "caption": "₹50,000 crore in CSR projected for FY27. Here are 5 names turning it into real lives changed. From rural cancer care by @tata_trusts and girls' education via @nanhikali, to @hdfcbank Parivartan, @sbifoundation's rural fellows, and @reliancefoundation's community resilience. Save this roundup and share it with someone who loves good news from India. #TheImpactStory #CSRIndia #IndianPhilanthropy #SocialImpactIndia #GoodNewsIndia #IndiaCSR #SundayRoundup",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "feel_good_sunday",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p2.png"
+      ],
+      "caption": "If you spotted one of the world's largest venomous snakes near your backyard, would your first instinct be fear or protection? In the quiet hills of Kumaon, researcher Jignasu Dolia is teaming up with 15 villages and WWF India to rewrite that answer. Instead of chasing away Himalayan king cobras, local communities are choosing coexistence, turning everyday awareness into wildlife stewardship alongside local venom response readiness. That is the kind of quiet Indian courage that makes a Sunday feel hopeful. Would you support community-led wildlife protection near your town? Tell us below. #TheImpactStory #CSRIndia #WildlifeConservation #Kumaon #Coexistence #GoodNewsIndia #BetterIndia",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "weekly_recap",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "best_of_week_highlight",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "641 children. One fair online lottery. One life-changing chance at a classroom in Ranchi. That was just one moment from 2026 when quiet public service showed up where families needed it most. Across India, 11 IAS officers stood out this year by rescuing 400+ people from floodwaters including Chitrakoot, opening 24 new schools, and helping bring families back to a once-polluted riverbank in Madhya Pradesh. Big change does not always shout. Sometimes it simply does the work. Save this Reel to celebrate the bright side of India this Sunday. #TheImpactStory #CSRIndia #GoodGovernance #PublicServiceIndia #EducationForAll #IndianImpact #SundayGoodNews",
+      "ai_generated": false,
+      "status": "planned"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "status": "planned"
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "date": "2026-12-27",
+  "weekday": "Sunday",
+  "series": "Top 5 CSR Wins Carousel (#E8B04B / #005B50)",
+  "slot_matrix": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "title": "6-Slide Top 5 CSR Wins Carousel",
+      "category": "top5_csr_wins",
+      "voice_style": "short_punchy"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "title": "Feel-Good Sunday Card",
+      "category": "feel_good_sunday",
+      "voice_style": "relatable_question"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "title": "Weekly Recap Story",
+      "category": "weekly_recap",
+      "voice_style": ""
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "title": "Best-of-Week Highlight Reel",
+      "category": "best_of_week_highlight",
+      "voice_style": "surprising_number"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "title": "NEW REEL Story",
+      "category": "reel_promo",
+      "voice_style": ""
+    }
+  ],
+  "posting": "auto-publish dynamically every 30m at 09:00 / 13:00 / 16:30 / 19:00 / 20:30 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "format": "carousel",
+      "category": "top5_csr_wins",
+      "voice_style": "short_punchy",
+      "pillar": "6-slide Sunday roundup (Cover + 5 individual CSR win slides) celebrating 5 verified Indian corporate/NGO impact wins and tagging 5 brands",
+      "tag": "TOP 5 CSR WINS",
+      "headline": "India's CSR hits *₹50,000 Cr* — 5 wins leading the way",
+      "body": "India's annual CSR spend may reach ₹50,000 crore in FY27. Meet five verified foundations and impact programmes turning resources into healthcare, education, and stronger villages.",
+      "person": "Tata Trusts, Project Nanhi Kali, HDFC Bank Parivartan, SBI Foundation, and Reliance Foundation",
+      "place": "Pan-India",
+      "programme": "Top 5 Indian CSR Wins Sunday Roundup",
+      "facts": [
+        "India's annual corporate social responsibility (CSR) spend may reach Rs 50,000 crore in FY27, with reports highlighting that even 2% could support youth leaving children's homes and acid attack survivors (PTI, 21 Dec 2026).",
+        "Tata Trusts advances distributed cancer care to bring affordable screening, diagnosis, and treatment closer to underserved districts across India.",
+        "Project Nanhi Kali supports underprivileged girls from Class 1 to 10 with daily academic support and school supplies, reaching over 5 lakh girls since 1996.",
+        "HDFC Bank Parivartan drives holistic rural development spanning clean water, livelihoods, sanitation, and school infrastructure across Indian villages.",
+        "SBI Foundation's Youth for India Fellowship places young graduates in rural communities for 13 months to co-create grassroots solutions, while Reliance Foundation expands rural advisory and grassroots sports."
+      ],
+      "organization_handles": [
+        "@tata_trusts",
+        "@nanhikali",
+        "@hdfcbank",
+        "@sbifoundation",
+        "@reliancefoundation"
+      ],
+      "source": "Press Trust of India (21 Dec 2026); Deccan Herald (24 Dec 2026); official foundation programme pages",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMigAJBVV95cUxNOGtIeERhOUZsZ3lfX1RJRnB4NGRrNTR5Ti1OYmd5LTBVU3oxVFFIejZKakd5cHJjVzBiS3RVdGVpV2FSZFYyMFJhRlViZUYxV3Zsa2x1MEFENWhreWNpS2RzdkhxM19RMTFWbTQ0WDhScENMdU5RWDVNSXkzNEY2czhyMzU2SHhEYzFMR3JWRW1FLUhaanIyYjdVOEo0b2JicEZSVHg5TVpvWEZMeTR4MXhvUDV6dUhFNkhIOEpReW5WZjdSNURsU25IYjlyYTZzZHJXMjZ3ZDcxLW56a3lScU95WVFudlVxX0xHMnF3bWZ1TUZsaXR0TzIwZ1BWTVly?oc=5",
+        "https://news.google.com/rss/articles/CBMinAFBVV95cUxPbkkxMVN4cTRsMzJUU2VHa2ExUENXRUlNb0d2Ui1XdDZMLUZraEZXcEFSOHp4NTBMa01OdHlDYmdWNEVxaFphQ3dOS1JtOHpNSThwTFI2OEdNbUplaVd3OUVpRWZwNmlqNURvb3VmSGVJd25xUEVaVTZJN1ZwRUpCUU5yb1lybi1WSEtPQ1NRZlQyT3VGU0N6c1NsWUs?oc=5"
+      ],
+      "single_source_warning": false,
+      "caption": "₹50,000 crore in CSR projected for FY27. Here are 5 names turning it into real lives changed. From rural cancer care by @tata_trusts and girls' education via @nanhikali, to @hdfcbank Parivartan, @sbifoundation's rural fellows, and @reliancefoundation's community resilience. Save this roundup and share it with someone who loves good news from India. #TheImpactStory #CSRIndia #IndianPhilanthropy #SocialImpactIndia #GoodNewsIndia #IndiaCSR #SundayRoundup",
+      "files": [
+        "p1_s1.png",
+        "p1_s2.png",
+        "p1_s3.png",
+        "p1_s4.png",
+        "p1_s5.png",
+        "p1_s6.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s5.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p1_s6.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:FBI Director Visits North Dakota Indian Reservation (27511709036).jpg)",
+          "id": "wm_133382239",
+          "url": "https://commons.wikimedia.org/wiki/File:FBI_Director_Visits_North_Dakota_Indian_Reservation_(27511709036).jpg",
+          "representative": false
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "time": "13:00",
+      "format": "card",
+      "category": "feel_good_sunday",
+      "voice_style": "relatable_question",
+      "pillar": "Warm, uplifting Sunday human-interest story — everyday generosity, animal care, senior joy, or neighbourhood warmth in India",
+      "tag": "FEEL-GOOD SUNDAY",
+      "headline": "One researcher and 15 villages are protecting *Himalayan king cobras*",
+      "body": "In Kumaon, researcher Jignasu Dolia and WWF India are working alongside 15 villages to replace fear of king cobras with community stewardship, coexistence, and local venom response readiness.",
+      "person": "Jignasu Dolia, 15 Kumaon villages, and WWF India",
+      "place": "Kumaon, Uttarakhand",
+      "programme": "Community-Led Himalayan King Cobra Conservation",
+      "facts": [
+        "Researcher Jignasu Dolia and WWF India are working alongside 15 villages in Kumaon to protect Himalayan king cobras (The Better India, 26 Dec 2026).",
+        "Community awareness efforts encourage coexistence and safe response rather than killing snakes.",
+        "Local venom response teams help villagers get timely identification and care at community health centres during snakebite incidents."
+      ],
+      "organization_handles": [],
+      "source": "The Better India (26 Dec 2026)",
+      "source_urls": [
+        "https://thebetterindia.com/wildlife/king-cobra-conservation-kumaon-jignasu-dolia-wwf-india-12940942"
+      ],
+      "caption": "If you spotted one of the world's largest venomous snakes near your backyard, would your first instinct be fear or protection? In the quiet hills of Kumaon, researcher Jignasu Dolia is teaming up with 15 villages and WWF India to rewrite that answer. Instead of chasing away Himalayan king cobras, local communities are choosing coexistence, turning everyday awareness into wildlife stewardship alongside local venom response readiness. That is the kind of quiet Indian courage that makes a Sunday feel hopeful. Would you support community-led wildlife protection near your town? Tell us below. #TheImpactStory #CSRIndia #WildlifeConservation #Kumaon #Coexistence #GoodNewsIndia #BetterIndia",
+      "files": [
+        "p2.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/p2.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:Central India forest landscape.jpg)",
+          "id": "wm_58732200",
+          "url": "https://commons.wikimedia.org/wiki/File:Central_India_forest_landscape.jpg",
+          "representative": false
+        }
+      ]
+    }
+  ],
+  "afternoon_story": {
+    "id": "story_mid",
+    "time": "16:30",
+    "category": "weekly_recap",
+    "story_kind": "recap",
+    "file": "story_mid.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/story_mid.png",
+    "headline": "Three bright wins that made India *smile this week*",
+    "options": [
+      "Dr. Sivaranjani Santosh took on India's healthcare giants and won for patients",
+      "Noida students built Vasuki, a snake-inspired robot to search disaster rubble",
+      "HTDS Awards honoured young Indian changemakers turning ideas into social impact"
+    ]
+  },
+  "reel_today": {
+    "time": "19:00",
+    "category": "best_of_week_highlight",
+    "voice_style": "surprising_number",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 26.6,
+    "engine": "automation/reel_renderer.py",
+    "topic": "11 IAS officers whose public service inspired India in 2026",
+    "hook": "641 kids got a dream seat. 400+ lives pulled from floods.",
+    "facts": [
+      "In May 2026, 641 children from disadvantaged families in Ranchi were selected for private-school seats via an online lottery.",
+      "In August 2026, rescue teams evacuated hundreds of people from flood-hit Chitrakoot.",
+      "Across India in 2026, 11 featured IAS officers contributed to rescuing 400+ people and opening 24 new schools.",
+      "In Madhya Pradesh, families returned to a riverbank they had long avoided due to pollution after cleanup efforts."
+    ],
+    "organization_handles": [],
+    "source_urls": [
+      "https://thebetterindia.com/governance/11-ias-officers-good-governance-india-2026-12939890"
+    ],
+    "voiceover": {
+      "voice": "Ahmed (k7nOSUCadIEwB6fdJmbw)",
+      "why": "Ahmed's mature, confident voice carries inspiring civic achievements and real impact numbers with warmth and authority.",
+      "picked": "ElevenLabs request failed — fell back to captions-only Reel with music bed.",
+      "file": null,
+      "script": "In May, six hundred forty-one Ranchi children won private school seats through an online lottery. In August, teams pulled hundreds from Chitrakoot floods to safety. Across India in twenty twenty-six, eleven IAS officers helped rescue over four hundred people, open twenty-four schools, and revive polluted riverbanks. Quiet public service still changes lives every single day."
+    },
+    "music_bed_id": "sunrise_pluck",
+    "music": "Bright F-major acoustic plucks + gentle pulse (96 bpm)",
+    "footage": [
+      "Wikimedia Commons (File:Children in class at the Catholic residential school of Fort George, QC (1939).jpg)",
+      "Wikimedia Commons (File:FEMA - 45056 - School Bus with children leaves Rocky Boy's Indian Reservation in Montana.jpg)",
+      "Wikimedia Commons (File:Indian children in school near Chaguanas, Trinidad, 1949.jpg)",
+      "Wikimedia Commons (File:Indian school children at Hnahthial.jpg)",
+      "Wikimedia Commons (File:School children onboard an Indian Navy ship in 2015 (01).JPG)",
+      "Wikimedia Commons (File:School children onboard an Indian Navy ship in 2015 (02).JPG)"
+    ],
+    "caption": "641 children. One fair online lottery. One life-changing chance at a classroom in Ranchi. That was just one moment from 2026 when quiet public service showed up where families needed it most. Across India, 11 IAS officers stood out this year by rescuing 400+ people from floodwaters including Chitrakoot, opening 24 new schools, and helping bring families back to a once-polluted riverbank in Madhya Pradesh. Big change does not always shout. Sometimes it simply does the work. Save this Reel to celebrate the bright side of India this Sunday. #TheImpactStory #CSRIndia #GoodGovernance #PublicServiceIndia #EducationForAll #IndianImpact #SundayGoodNews"
+  },
+  "story": {
+    "time": "20:30",
+    "category": "reel_promo",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-27/story.png",
+    "what": "Reel cover framed on series colour with NEW REEL pill"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1440,
+      "slides": 6,
+      "type": "carousel"
+    },
+    "p2": {
+      "width": 1080,
+      "height": 1440,
+      "type": "image"
+    },
+    "story_mid": {
+      "width": 1080,
+      "height": 1920,
+      "kind": "recap"
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 26.6,
+      "size_mb": 7.44,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}
