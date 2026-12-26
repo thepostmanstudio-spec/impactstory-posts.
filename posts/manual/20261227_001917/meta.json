@@ -1,0 +1,48 @@
+{
+  "type": "ai_router",
+  "timestamp": "20261227_001917",
+  "received_at": "2026-12-27T00:22:14+05:30",
+  "model": "gemini-helium",
+  "elapsed_sec": 176.6,
+  "timed_out": false,
+  "user_message": "@culturegatha साठी राजमाता जिजाऊंचा कारभार या रीलचं 1080x1920 जॅकेट (कव्हर) डिझाइन करून प्रिव्ह्यू पाठव. पब्लिश करू नकोस.",
+  "tools_called": [
+    "generate_visual"
+  ],
+  "tool_trace": [
+    {
+      "tool": "generate_visual",
+      "elapsed_sec": 1.17,
+      "arguments": {
+        "aspect_ratio": "9:16",
+        "prompt": "A dignified, majestic historical scene inside a 17th-century Maratha royal wada court hall inspired by Lal Mahal Pune, carved dark teakwood pillars and arches overlooking distant misty Sahyadri mountain forts at golden sunrise. A regal Maratha queen mother figure draped in a traditional deep maroon and saffron-gold zari Paithani nauvari saree, seated gracefully in profile near a low wooden desk with rolled parchment scrolls, a brass inkwell, quill, and copper royal seal. Warm golden glow from tall lit brass samai oil lamps and streaming morning sunlight illuminating dust motes in the air. Deep rich maroon, antique gold, and saffron atmospheric palette with soft dark negative space in the center and lower area suitable for clean cover typography. Painterly hyper-realistic cinematic heritage artwork, respectful and inspiring tone, zero text, no letters, no watermark.",
+        "style": "culturegatha"
+      },
+      "result": {
+        "ok": false,
+        "brand": "culturegatha",
+        "aspect_ratio": "9:16",
+        "quota_billing_error": true,
+        "historical_guardrail": true,
+        "timed_out": false,
+        "elapsed_sec": 0.52,
+        "exact_error": "[gemini-nano-banana-2.1] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-nano-banana-2.1 (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}\n[gemini-3.1-flash-lite-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-lite-image (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}\n[gemini-3.1-flash-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-image (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}",
+        "error": "GEMINI_API_KEY quota/billing error for image generation: [gemini-nano-banana-2.1] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-nano-banana-2.1 (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}\n[gemini-3.1-flash-lite-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-lite-image (limit: 0 input tokens per minute on Free Tier). Please upgrade your ti",
+        "warnings": [
+          "[gemini-3.1-flash-image] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-3.1-flash-image (limit: 0 requests per day on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}",
+          "[gemini-nano-banana-3] RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-nano-banana-3 (limit: 0 input tokens per minute on Free Tier). Please upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}",
+          "[imagen-4.0-generate-001] ValueError: This method is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode.",
+          "[imagen-4.0-fast-generate-001] ValueError: This method is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode."
+        ]
+      }
+    }
+  ],
+  "generated_files": [],
+  "preview_sent": false,
+  "published": false,
+  "permalink": null,
+  "page_key": null,
+  "target_handle": null,
+  "reply": "⚠️ Completed 1 tool step(s), then hit a model error: RateLimitError: Error code: 429 - {'error': {'message': 'Rate limit exceeded for model gemini-helium (limit: 20 requests per day on Free Tier). Please retry in 13h7m45s or upgrade your tier at https://aistudio.google.com/rate-limit.', 'code': 'too_many_requests'}}",
+  "status": "ok"
+}
