@@ -54,8 +54,61 @@ class MetaGraphError(RuntimeError):
     pass
 
 
+_ALLOWED_IMPACT_IDENTIFIERS = frozenset(
+    {
+        "",
+        "impact",
+        "theimpactstory",
+        "@theimpactstory",
+        LOCKED_IG_USERNAME.lower(),
+        f"@{LOCKED_IG_USERNAME.lower()}",
+    }
+)
+
+
+def _assert_impactstory_identifier(value: Any, field_name: str, source_label: str) -> None:
+    raw = str(value or "").strip()
+    if not raw:
+        return
+    low = raw.lower()
+    if low not in _ALLOWED_IMPACT_IDENTIFIERS:
+        raise MetaGraphError(
+            f"PAGE LOCK VIOLATION in {source_label}: {field_name}={raw!r} is forbidden. "
+            f"This project is strictly locked to @{LOCKED_IG_USERNAME} only."
+        )
+
+
+def validate_impactstory_only_doc(doc: dict[str, Any], source_label: str = "publish.json") -> None:
+    """Strictly verify that a publish.json manifest targets ONLY @theimpactstory (never @culturegatha)."""
+    lock = doc.get("page_lock") or {}
+    if (
+        str(lock.get("instagram_user_id")) != LOCKED_IG_USER_ID
+        or str(lock.get("facebook_page_id")) != LOCKED_FB_PAGE_ID
+    ):
+        raise MetaGraphError(
+            f"PAGE LOCK MISMATCH in {source_label}: expected IG={LOCKED_IG_USER_ID}, "
+            f"FB={LOCKED_FB_PAGE_ID}, got {lock}"
+        )
+
+    for key in ("handle", "account", "page_key", "brand", "ig_username"):
+        _assert_impactstory_identifier(doc.get(key), key, source_label)
+
+    for idx, item in enumerate(doc.get("items", [])):
+        if not isinstance(item, dict):
+            continue
+        item_label = f"{source_label} item[{idx}] ({item.get('id', '?')})"
+        for key in ("handle", "account", "page_key", "brand", "ig_username"):
+            _assert_impactstory_identifier(item.get(key), key, item_label)
+        item_ig_uid = str(item.get("instagram_user_id") or "").strip()
+        if item_ig_uid and item_ig_uid != LOCKED_IG_USER_ID:
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION in {item_label}: instagram_user_id={item_ig_uid!r} "
+                f"does not match locked @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID})."
+            )
+
+
 class ComposioPublisher:
-    """Publishes to Instagram (+ @theimpactstory FB Page) via Composio Connect MCP."""
+    """Publishes strictly to @theimpactstory (Instagram + FB Page) via Composio Connect MCP."""
 
     def __init__(
         self,
@@ -68,14 +121,25 @@ class ComposioPublisher:
     ):
         if not consumer_key:
             raise MetaGraphError("Missing COMPOSIO_CONSUMER_KEY environment variable.")
-        self.mcp_url = mcp_url
-        self.ig_user_id = LOCKED_IG_USER_ID if ig_user_id is None else ig_user_id.strip()
-        self.ig_username = (
+        target_uid = LOCKED_IG_USER_ID if ig_user_id is None else ig_user_id.strip()
+        target_user = (
             LOCKED_IG_USERNAME if ig_username is None else ig_username.strip().lstrip("@")
         ).lower()
-        resolved_account = (ig_account or "").strip() or None
-        if resolved_account is None and ig_account is None and self.ig_username == LOCKED_IG_USERNAME:
-            resolved_account = LOCKED_IG_COMPOSIO_ACCOUNT
+        if target_user != LOCKED_IG_USERNAME.lower() or target_uid != LOCKED_IG_USER_ID:
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION: refused to initialize ComposioPublisher for "
+                f"@{target_user} (id={target_uid}). This project is strictly locked to "
+                f"@{LOCKED_IG_USERNAME} (id={LOCKED_IG_USER_ID}) only."
+            )
+        resolved_account = (ig_account or "").strip() or LOCKED_IG_COMPOSIO_ACCOUNT
+        if any(tok in resolved_account.lower() for tok in ("gatha", "culturegatha", "honey-wince")):
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION: refused Composio account {resolved_account!r}. "
+                f"This project is strictly locked to @{LOCKED_IG_USERNAME} only."
+            )
+        self.mcp_url = mcp_url
+        self.ig_user_id = LOCKED_IG_USER_ID
+        self.ig_username = LOCKED_IG_USERNAME.lower()
         self.ig_account = resolved_account
         self.session = requests.Session()
         self.session.headers.update(
@@ -653,19 +717,17 @@ def run_publisher(
         setattr(err, "_telegram_alerted", True)
         raise err from exc
 
-    # Strict page lock validation on publish.json itself
-    lock = doc.get("page_lock") or {}
-    if str(lock.get("instagram_user_id")) != LOCKED_IG_USER_ID or str(lock.get("facebook_page_id")) != LOCKED_FB_PAGE_ID:
-        err = MetaGraphError(
-            f"PAGE LOCK MISMATCH in {pub_file}: expected IG={LOCKED_IG_USER_ID}, FB={LOCKED_FB_PAGE_ID}, got {lock}"
-        )
+    # Strict @theimpactstory-only page lock validation on publish.json & all items
+    try:
+        validate_impactstory_only_doc(doc, str(pub_file))
+    except MetaGraphError as err:
         send_failure_alert(
             f"@theimpactstory publisher BLOCKED ({target_date.isoformat()})",
             err,
-            ["Stage: page_lock validation"],
+            ["Stage: @theimpactstory page_lock validation"],
         )
         setattr(err, "_telegram_alerted", True)
-        raise err
+        raise
 
     due_items: list[dict[str, Any]] = []
     for item in doc.get("items", []):
@@ -706,7 +768,7 @@ def run_publisher(
     failed_count = 0
     summary_lines: list[str] = []
     date_dir = POSTS_DIR / target_date.isoformat()
-    handle = str(doc.get("handle") or f"@{LOCKED_IG_USERNAME}")
+    handle = f"@{LOCKED_IG_USERNAME}"
 
     for item in due_items:
         item_id = item["id"]

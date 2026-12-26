@@ -102,6 +102,7 @@ from automation.media_pipeline import (
 )
 from automation.telegram_alerts import build_daily_reminder_message
 from automation.telegram_ingest import (
+    LOCKED_ACCOUNT_ERROR_MSG,
     MANUAL_DIR,
     PAGE_REGISTRY,
     STATE_FILE,
@@ -110,6 +111,7 @@ from automation.telegram_ingest import (
     git_commit_and_push,
     handle_single_message,
     has_pending_updates,
+    is_blocked_culturegatha_reference,
     load_state,
     make_timestamp_folder,
     parse_command,
@@ -3161,7 +3163,14 @@ def tool_publish_to_instagram(
     caption: str,
     media_type: str = "",
 ) -> dict[str, Any]:
-    """Publish to @culturegatha or @theimpactstory via Composio ONLY after explicit owner confirmation."""
+    """Publish strictly to @theimpactstory via Composio ONLY after explicit owner confirmation."""
+    if is_blocked_culturegatha_reference(account) or is_blocked_culturegatha_reference(ctx.user_message):
+        return {
+            "ok": False,
+            "blocked": True,
+            "error": LOCKED_ACCOUNT_ERROR_MSG,
+        }
+
     if not ctx.explicit_publish_approved:
         return {
             "ok": False,
@@ -3172,7 +3181,13 @@ def tool_publish_to_instagram(
             ),
         }
 
-    target = resolve_page_target(account or "impact")
+    try:
+        target = resolve_page_target(account or "impact")
+    except Exception as exc:
+        return {"ok": False, "blocked": True, "error": str(exc)}
+    if target.ig_username.lower() != LOCKED_IG_USERNAME.lower() or target.ig_user_id != LOCKED_IG_USER_ID:
+        return {"ok": False, "blocked": True, "error": LOCKED_ACCOUNT_ERROR_MSG}
+
     clean_cap = clean_caption((caption or "").strip())
     resolved_url = (media_url or "").strip()
 
@@ -3226,29 +3241,11 @@ def tool_publish_to_instagram(
     if missing:
         return {"ok": False, "error": f"Media URL is not publicly reachable yet: {', '.join(missing)}"}
 
-    publisher_kwargs: dict[str, Any] = {}
-    if target.composio_account_id_env:
-        acct_val = os.getenv(target.composio_account_id_env, "").strip() or target.composio_account_id
-        if not acct_val:
-            return {"ok": False, "error": f"Missing {target.composio_account_id_env} secret for {target.handle}."}
-        if acct_val.isdigit():
-            publisher_kwargs = {
-                "ig_user_id": acct_val,
-                "ig_username": target.ig_username,
-                "ig_account": target.composio_account_id or None,
-            }
-        else:
-            publisher_kwargs = {
-                "ig_user_id": target.ig_user_id or "me",
-                "ig_username": target.ig_username,
-                "ig_account": acct_val,
-            }
-    else:
-        publisher_kwargs = {
-            "ig_user_id": LOCKED_IG_USER_ID,
-            "ig_username": LOCKED_IG_USERNAME,
-            "ig_account": LOCKED_IG_COMPOSIO_ACCOUNT,
-        }
+    publisher_kwargs: dict[str, Any] = {
+        "ig_user_id": LOCKED_IG_USER_ID,
+        "ig_username": LOCKED_IG_USERNAME,
+        "ig_account": LOCKED_IG_COMPOSIO_ACCOUNT,
+    }
 
     pub_t0 = time.monotonic()
     _log(f"API START composio publish_instagram {target.handle} type={inferred_type}")
@@ -3746,14 +3743,14 @@ CRITICAL SAFETY RULES:
 
 def _format_notifications_only_help() -> str:
     return (
-        "📢 Telegram Bot — Updates & Notifications Only Mode\n\n"
-        "Automatic Gemini AI / image generation is disabled (zero 429 quota calls).\n"
+        f"📢 @{LOCKED_IG_USERNAME} Telegram Bot — Updates & Notifications Only Mode\n\n"
+        f"Strictly locked to @{LOCKED_IG_USERNAME} only (automatic Gemini AI / image generation disabled).\n"
         "You automatically receive:\n"
         "• Daily reminder of upcoming scheduled posts (topic, date/time IST, missing assets check)\n"
         "• Confirmation alert when a post is published (live Instagram link + caption summary)\n"
         "• Error alert if a scheduled post fails or any image/video file is missing from posts/\n\n"
         "Status & Schedule Commands (zero AI calls):\n"
-        "• /status — Today's scheduled posts & missing assets check\n"
+        "• /status — Today's @theimpactstory scheduled posts & missing assets check\n"
         "• /upcoming (or /slots /remind) — Today + tomorrow's upcoming schedule & assets check\n"
         "• /hold [id|all] — Pause scheduled auto-publishing\n"
         "• /resume [id|all] — Resume scheduled auto-publishing\n"
@@ -3773,9 +3770,21 @@ def run_ai_router(
     max_turns: int = MAX_TURNS,
 ) -> dict[str, Any]:
     """Execute the stateful Gemini Interactions API function-calling loop (disabled in notifications-only mode)."""
+    if is_blocked_culturegatha_reference(user_message):
+        _log("run_ai_router PAGE LOCK BLOCKED @culturegatha target")
+        if token and chat_id:
+            update_or_send_telegram_message(
+                existing_ack_id,
+                LOCKED_ACCOUNT_ERROR_MSG,
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+        return {"type": "page_lock_blocked", "status": "blocked", "message": LOCKED_ACCOUNT_ERROR_MSG}
+
     if is_notifications_only_mode():
         msg = (
-            "ℹ️ Bot is in Updates & Notifications Only mode — Gemini AI / image generation is disabled.\n\n"
+            f"ℹ️ @{LOCKED_IG_USERNAME} Bot is in Updates & Notifications Only mode — Gemini AI / image generation is disabled.\n\n"
             "Use /status or /upcoming to inspect scheduled posts and missing assets, "
             "or /hold and /resume to pause/resume publishing."
         )
@@ -4077,10 +4086,21 @@ def route_telegram_text(
     git_push: bool,
     update_id: int | None = None,
 ) -> dict[str, Any] | None:
-    """Route a Telegram text message (defaults to Updates & Notifications Only mode — zero Gemini calls)."""
+    """Route a Telegram text message strictly locked to @theimpactstory (notifications-only default)."""
     stripped = (text or "").strip()
     if not stripped:
         return None
+
+    # Hard page-lock guard: reject any command or message targeting @culturegatha
+    if is_blocked_culturegatha_reference(stripped):
+        _log(f"PAGE LOCK BLOCKED @culturegatha target (update_id={update_id})")
+        send_telegram_message(
+            LOCKED_ACCOUNT_ERROR_MSG,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {"type": "page_lock_blocked", "status": "blocked", "user_message": stripped[:120]}
 
     parsed_cmd = parse_command(stripped)
 

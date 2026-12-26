@@ -7,6 +7,7 @@ import json
 
 from automation.config import IST, POSTS_DIR
 from automation.notify import send_notification
+from automation.publish import validate_impactstory_only_doc
 
 
 def main() -> None:
@@ -28,6 +29,7 @@ def main() -> None:
         raise SystemExit(f"publish.json not found at {pub_file}")
 
     doc = json.loads(pub_file.read_text(encoding="utf-8"))
+    validate_impactstory_only_doc(doc, str(pub_file))
     updated: list[str] = []
     for item in doc.get("items", []):
         if args.item == "all" or item.get("id") == args.item:

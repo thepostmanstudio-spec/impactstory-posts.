@@ -132,16 +132,49 @@ def summarize_caption(caption: str, max_chars: int = 240) -> str:
     return cut.rstrip(" ,;:-") + "…"
 
 
-def _resolve_doc_handle(doc: dict[str, Any], item: dict[str, Any]) -> str:
-    for candidate in (item.get("handle"), item.get("account"), doc.get("handle"), doc.get("account")):
-        val = str(candidate or "").strip()
-        if val:
-            if val.lower() in ("gatha", "culturegatha", "@culturegatha"):
-                return "@culturegatha"
-            if val.lower() in ("impact", "theimpactstory", "@theimpactstory"):
-                return f"@{LOCKED_IG_USERNAME}"
-            return val if val.startswith("@") else f"@{val}"
-    return f"@{LOCKED_IG_USERNAME}"
+_ALLOWED_HANDLES = frozenset(
+    {
+        "",
+        "impact",
+        "theimpactstory",
+        "@theimpactstory",
+        LOCKED_IG_USERNAME.lower(),
+        f"@{LOCKED_IG_USERNAME.lower()}",
+    }
+)
+
+
+def _find_page_lock_violation(doc: dict[str, Any], date_str: str) -> str:
+    """Return a clear error string if publish.json targets any account other than @theimpactstory."""
+    from automation.config import LOCKED_FB_PAGE_ID, LOCKED_IG_USER_ID
+
+    lock = doc.get("page_lock") or {}
+    if (
+        str(lock.get("instagram_user_id")) != LOCKED_IG_USER_ID
+        or str(lock.get("facebook_page_id")) != LOCKED_FB_PAGE_ID
+    ):
+        return (
+            f"PAGE LOCK VIOLATION in posts/{date_str}/publish.json: "
+            f"expected IG={LOCKED_IG_USER_ID}, FB={LOCKED_FB_PAGE_ID}, got {lock}"
+        )
+    for key in ("handle", "account", "page_key", "brand", "ig_username"):
+        val = str(doc.get(key) or "").strip()
+        if val and val.lower() not in _ALLOWED_HANDLES:
+            return (
+                f"PAGE LOCK VIOLATION in posts/{date_str}/publish.json: "
+                f"{key}={val!r} is forbidden (project is locked to @{LOCKED_IG_USERNAME} only)"
+            )
+    for item in doc.get("items", []):
+        if not isinstance(item, dict):
+            continue
+        for key in ("handle", "account", "page_key", "brand", "ig_username"):
+            val = str(item.get(key) or "").strip()
+            if val and val.lower() not in _ALLOWED_HANDLES:
+                return (
+                    f"PAGE LOCK VIOLATION in posts/{date_str}/publish.json item '{item.get('id', '?')}': "
+                    f"{key}={val!r} is forbidden (project is locked to @{LOCKED_IG_USERNAME} only)"
+                )
+    return ""
 
 
 def collect_upcoming_schedule(
@@ -183,6 +216,18 @@ def collect_upcoming_schedule(
             )
             continue
 
+        lock_err = _find_page_lock_violation(doc, date_str)
+        if lock_err:
+            day_reports.append(
+                {
+                    "date": date_str,
+                    "exists": True,
+                    "error": lock_err,
+                    "items": [],
+                }
+            )
+            continue
+
         parsed_items: list[dict[str, Any]] = []
         for item in doc.get("items", []):
             status = str(item.get("status") or "planned").strip().lower()
@@ -194,7 +239,7 @@ def collect_upcoming_schedule(
                     "id": str(item.get("id") or "?"),
                     "slot": str(item.get("slot") or item.get("publish_at") or "??:??"),
                     "type": str(item.get("type") or "post"),
-                    "handle": _resolve_doc_handle(doc, item),
+                    "handle": f"@{LOCKED_IG_USERNAME}",
                     "topic": extract_item_topic(item),
                     "status": status,
                     "missing_files": missing_files,

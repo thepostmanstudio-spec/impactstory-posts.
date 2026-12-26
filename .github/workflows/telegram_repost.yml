@@ -1,14 +1,14 @@
-name: Telegram Bot (Updates & Notifications Only)
+name: Telegram Bot — @theimpactstory (Updates & Notifications Only)
 
 on:
   schedule:
-    # Poll every 10 minutes (plus auto-dispatched by hourly_publish.yml) for lightweight status commands
-    # (/status, /upcoming, /slots, /hold, /resume, /help). Zero Gemini / image generation calls.
+    # Poll every 10 minutes (plus auto-dispatched by hourly_publish.yml) for lightweight @theimpactstory
+    # status commands (/status, /upcoming, /slots, /hold, /resume, /help). Zero Gemini / image gen calls.
     - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       message:
-        description: "Optional direct status command (e.g. '/status', '/upcoming', '/slots', '/hold', '/resume'). Blank = poll Telegram."
+        description: "Optional direct @theimpactstory status command (e.g. '/status', '/upcoming', '/slots', '/hold', '/resume'). Blank = poll Telegram."
         required: false
         default: ""
       dry_run:
@@ -33,6 +33,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Enforce @theimpactstory-only page lock
+        env:
+          INPUT_MESSAGE: ${{ inputs.message }}
+        run: |
+          if echo "$INPUT_MESSAGE" | grep -Eiq '(^|[^a-zA-Z0-9_])@?(culturegatha|gatha)([^a-zA-Z0-9_]|$)'; then
+            echo "::error::PAGE LOCK VIOLATION: This project is strictly locked to @theimpactstory only. @culturegatha targets are blocked here."
+            exit 1
+          fi
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -80,7 +89,7 @@ jobs:
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
 
-      - name: Run Telegram Bot in Updates & Notifications Only mode
+      - name: Run @theimpactstory Telegram Bot (Updates & Notifications Only)
         if: steps.check.outputs.has_work == 'true'
         env:
           PYTHONUNBUFFERED: "1"

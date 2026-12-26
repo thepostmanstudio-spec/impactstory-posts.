@@ -27,6 +27,17 @@ def github_run_url() -> str | None:
 TELEGRAM_MAX_MESSAGE_LEN = 4096
 TELEGRAM_MAX_MEDIA_CAPTION_LEN = 1024
 TELEGRAM_MAX_VIDEO_BYTES = 50 * 1024 * 1024  # Telegram Bot API 50 MB upload cap
+TELEGRAM_ALERT_PREFIX = "[THEIMPACTSTORY]"
+
+
+def ensure_telegram_prefix(text: str) -> str:
+    """Ensure every outbound Telegram message/alert from this project starts with `[THEIMPACTSTORY]`."""
+    cleaned = (text or "").strip()
+    if not cleaned:
+        return ""
+    if cleaned.upper().startswith(TELEGRAM_ALERT_PREFIX):
+        return cleaned
+    return f"{TELEGRAM_ALERT_PREFIX} {cleaned}"
 
 
 def _resolve_telegram_creds(chat_id: str | None = None, token: str | None = None) -> tuple[str, str]:
@@ -132,7 +143,8 @@ def send_telegram_message_returning_id(
     if not tg_token or not tg_chat:
         return None
 
-    chunks = split_telegram_message(text, TELEGRAM_MAX_MESSAGE_LEN)
+    prefixed = ensure_telegram_prefix(text)
+    chunks = split_telegram_message(prefixed, TELEGRAM_MAX_MESSAGE_LEN)
     if not chunks:
         return None
 
@@ -186,7 +198,7 @@ def edit_telegram_message(
 ) -> bool:
     """Edit an existing Telegram message in place (used for live progress updates)."""
     tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
-    cleaned = (text or "").strip()
+    cleaned = ensure_telegram_prefix(text)
     if not tg_token or not tg_chat or not cleaned or len(cleaned) > TELEGRAM_MAX_MESSAGE_LEN:
         return False
 
@@ -230,7 +242,8 @@ def update_or_send_telegram_message(
     disable_web_page_preview: bool = False,
 ) -> bool:
     """Update an acknowledgement message with chunk 1 and send any remaining >4096-char chunks sequentially."""
-    chunks = split_telegram_message(text, TELEGRAM_MAX_MESSAGE_LEN)
+    prefixed = ensure_telegram_prefix(text)
+    chunks = split_telegram_message(prefixed, TELEGRAM_MAX_MESSAGE_LEN)
     if not chunks:
         return False
 
@@ -254,7 +267,7 @@ def update_or_send_telegram_message(
             return all_ok
 
     return send_telegram_message(
-        text,
+        prefixed,
         chat_id=chat_id,
         token=token,
         reply_to_message_id=reply_to_message_id,
@@ -285,7 +298,7 @@ def send_telegram_video(
         )
         return False
 
-    clean_cap = (caption or "").strip()
+    clean_cap = ensure_telegram_prefix(caption) if (caption or "").strip() else ""
     overflow_caption = ""
     if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
         overflow_caption = clean_cap
@@ -344,7 +357,7 @@ def send_telegram_photo(
     if not tg_token or not tg_chat or not path.is_file():
         return False
 
-    clean_cap = (caption or "").strip()
+    clean_cap = ensure_telegram_prefix(caption) if (caption or "").strip() else ""
     overflow_caption = ""
     if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
         overflow_caption = clean_cap
@@ -403,7 +416,7 @@ def send_telegram_document(
     if not tg_token or not tg_chat or not path.is_file():
         return False
 
-    clean_cap = (caption or "").strip()
+    clean_cap = ensure_telegram_prefix(caption) if (caption or "").strip() else ""
     overflow_caption = ""
     if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
         overflow_caption = clean_cap
@@ -459,7 +472,7 @@ def send_telegram_audio(
     if not tg_token or not tg_chat or not path.is_file():
         return False
 
-    clean_cap = (caption or "").strip()
+    clean_cap = ensure_telegram_prefix(caption) if (caption or "").strip() else ""
     overflow_caption = ""
     if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
         overflow_caption = clean_cap
@@ -515,6 +528,7 @@ def send_notification(
     decorated_title = title
     if icon and not title.startswith(icon):
         decorated_title = f"{icon} {title}"
+    decorated_title = ensure_telegram_prefix(decorated_title)
 
     out_lines = [ln for ln in lines if ln]
     if include_run_url or level in ("warning", "error"):

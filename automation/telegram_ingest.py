@@ -201,17 +201,24 @@ _IMPACT_TARGET = PageTarget(
     handle=f"@{LOCKED_IG_USERNAME}",
     composio_account_id=LOCKED_IG_COMPOSIO_ACCOUNT,
 )
-_GATHA_TARGET = _build_culturegatha_target()
 
-# Multi-account page registry (@theimpactstory default + @culturegatha)
+# Strictly locked single-account page registry (@theimpactstory ONLY — @culturegatha is blocked here)
 PAGE_REGISTRY: dict[str, PageTarget] = {
     "impact": _IMPACT_TARGET,
     "theimpactstory": _IMPACT_TARGET,
     "@theimpactstory": _IMPACT_TARGET,
-    "gatha": _GATHA_TARGET,
-    "culturegatha": _GATHA_TARGET,
-    "@culturegatha": _GATHA_TARGET,
 }
+
+_BLOCKED_CULTUREGATHA_RE = re.compile(r"(?:@?culturegatha\b|\bgatha\b)", re.IGNORECASE)
+LOCKED_ACCOUNT_ERROR_MSG = (
+    f"🔒 PAGE LOCK: This project is strictly locked to @{LOCKED_IG_USERNAME} only. "
+    "Commands, workflows, and publish.json targets for @culturegatha are blocked here."
+)
+
+
+def is_blocked_culturegatha_reference(text: str) -> bool:
+    """Return True if text attempts to target @culturegatha / gatha."""
+    return bool(_BLOCKED_CULTUREGATHA_RE.search(text or ""))
 
 
 @dataclass
@@ -265,10 +272,9 @@ def normalize_instagram_url(url: str) -> str:
 
 
 def parse_telegram_message(text: str) -> ParsedRequest | None:
-    """Parse `pagekey | https://instagram.com/reel/... | optional note` or a plain Reel URL.
+    """Parse `impact | https://instagram.com/reel/... | optional note` or a plain Reel URL.
 
-    Supports `impact | <url> | <note>` (default) and `gatha | <url> | <note>`.
-    Returns None if the message does not contain an Instagram URL.
+    Strictly locked to @theimpactstory (`impact`). Returns None if no Instagram URL is present.
     """
     cleaned = (text or "").strip()
     if not cleaned:
@@ -296,7 +302,6 @@ def parse_telegram_message(text: str) -> ParsedRequest | None:
     before_text = cleaned[: m.start()].strip()
     after_text = cleaned[m.end() :].strip()
 
-    # Allow clean leading alias without pipe, e.g. `gatha https://instagram.com/reel/... note`
     before_tokens = before_text.split()
     if len(before_tokens) == 1:
         cand_key = before_tokens[0].strip(":-").lower()
@@ -311,16 +316,13 @@ def parse_telegram_message(text: str) -> ParsedRequest | None:
 
 
 def extract_brand_prefix(arg: str, *, default_key: str = "impact") -> tuple[PageTarget, str]:
-    """Extract an optional leading page alias (`gatha` or `impact`) from a command argument.
-
-    Examples:
-        "gatha Why tilgul is given on Makar Sankranti" -> (_GATHA_TARGET, "Why tilgul is given on Makar Sankranti")
-        "gatha | https://instagram.com/reel/ABC/"      -> (_GATHA_TARGET, "https://instagram.com/reel/ABC/")
-        "Rural solar microgrids in Odisha"             -> (_IMPACT_TARGET, "Rural solar microgrids in Odisha")
-    """
+    """Extract an optional leading `impact` alias; strictly rejects `@culturegatha` / `gatha`."""
     cleaned = (arg or "").strip()
     if not cleaned:
         return resolve_page_target(default_key), ""
+
+    if is_blocked_culturegatha_reference(cleaned):
+        raise IngestError("page_lock", LOCKED_ACCOUNT_ERROR_MSG)
 
     if "|" in cleaned:
         first, rest = cleaned.split("|", 1)
@@ -340,15 +342,13 @@ def extract_brand_prefix(arg: str, *, default_key: str = "impact") -> tuple[Page
 
 def resolve_page_target(page_key: str) -> PageTarget:
     key = (page_key or "impact").strip().lower()
+    if is_blocked_culturegatha_reference(key):
+        raise IngestError("page_lock", LOCKED_ACCOUNT_ERROR_MSG)
     target = PAGE_REGISTRY.get(key)
     if not target:
-        unique_targets: dict[str, PageTarget] = {}
-        for p in PAGE_REGISTRY.values():
-            unique_targets[p.key] = p
-        supported = ", ".join(f"{k} ({v.handle})" for k, v in sorted(unique_targets.items()))
         raise IngestError(
-            "validation",
-            f"Unknown page key '{page_key}'. Supported page keys: {supported}.",
+            "page_lock",
+            f"Unsupported page key '{page_key}'. This project is strictly locked to impact (@{LOCKED_IG_USERNAME}) only.",
         )
     return target
 
@@ -2009,37 +2009,18 @@ def _format_error_reply(source_text: str, err: Exception, *, action_label: str |
 
 
 def _format_help_reply(*, intro: str | None = None) -> str:
-    heading = intro or f"🤖 @{LOCKED_IG_USERNAME} & @culturegatha Gemini AI Remote Controller"
+    heading = intro or f"🤖 @{LOCKED_IG_USERNAME} Remote Controller (Locked to @{LOCKED_IG_USERNAME})"
     return (
         f"{heading}\n\n"
-        "Use slash commands, send a voice note, or message me in plain English, Hindi, or Marathi — "
-        "including content ideas, strategy questions, or brainstorming!\n\n"
-        "Supported accounts:\n"
-        f"• impact -> @{LOCKED_IG_USERNAME} (default)\n"
-        "• gatha  -> @culturegatha (Marathi heritage Reels)\n\n"
+        f"Locked account: @{LOCKED_IG_USERNAME} (impact) only.\n\n"
         "Supported commands & actions:\n"
-        "• impact | <reel_url> | <optional_note>  (or plain <reel_url>)\n"
-        "  Download Reel, write Gemini caption, and publish to @theimpactstory.\n\n"
-        "• gatha | <reel_url> | <optional_note>\n"
-        "  Download Reel, write Marathi heritage Gemini caption, and publish to @culturegatha.\n\n"
-        "• /post <topic>  |  /post gatha <topic>\n"
-        "  Draft a branded @theimpactstory post (image + caption) or a @culturegatha Marathi Reel script + caption (NEVER auto-publishes).\n\n"
-        "• /caption <url_or_topic>  |  /caption gatha <url_or_topic>\n"
-        "  Generate and reply with ONLY the full ready-to-post caption (no publishing).\n\n"
-        "• /slots [YYYY-MM-DD]\n"
-        "  Show scheduled slots & upcoming queue for both @theimpactstory and @culturegatha.\n\n"
-        "• /move <id> <HH:MM>\n"
-        "  Reschedule an unpublished item in today's @theimpactstory publish.json (e.g. /move reel 19:30).\n\n"
-        "• /postnow <id>\n"
-        "  Publish a scheduled item from today's @theimpactstory publish.json immediately (e.g. /postnow p1).\n\n"
-        "• /hold [item]  &  /resume [item]\n"
-        "  Pause or resume today's @theimpactstory auto-publishing (default: all unpublished; optional: p1, p2, story_mid, reel, story).\n\n"
-        "• /status [YYYY-MM-DD]\n"
-        "  Show current status for both @theimpactstory and @culturegatha.\n\n"
-        "• /ai <creative_request>  (or send any natural-language message / voice note)\n"
-        "  Gemini Function Calling AI Router — automatically generates voiceovers, visuals, overlays (post/banner/PiP/jacket/story), subtitled Reels, and sends previews here (only publishes when you explicitly approve).\n\n"
-        "• /help\n"
-        "  List all supported commands."
+        "• /upcoming or /remind — upcoming scheduled posts + missing assets check\n"
+        "• /status [YYYY-MM-DD] — today's @theimpactstory schedule status\n"
+        "• /slots [YYYY-MM-DD] — view scheduled @theimpactstory slots\n"
+        "• /move <id> <HH:MM> — reschedule an unpublished item in today's publish.json\n"
+        "• /postnow <id> — publish a scheduled item from today's publish.json immediately\n"
+        "• /hold [item] & /resume [item] — pause or resume today's auto-publishing\n"
+        "• /help — show this message"
     )
 
 
@@ -2120,9 +2101,11 @@ def _parse_date_and_item_arg(arg: str) -> tuple[dt.date, str]:
 
 
 def _parse_date_and_page_arg(arg: str) -> tuple[dt.date, str | None]:
-    """Parse optional `[YYYY-MM-DD]` and optional page alias (`impact`/`gatha`) for /status and /slots."""
+    """Parse optional `[YYYY-MM-DD]` for /status and /slots; strictly rejects @culturegatha targets."""
+    if is_blocked_culturegatha_reference(arg):
+        raise IngestError("page_lock", LOCKED_ACCOUNT_ERROR_MSG)
     target_date = dt.datetime.now(IST).date()
-    page_filter: str | None = None
+    page_filter: str | None = "impact"
     tokens = [t.strip() for t in (arg or "").split() if t.strip()]
     for tok in tokens:
         if re.fullmatch(r"\d{4}-\d{2}-\d{2}", tok):
@@ -2312,34 +2295,22 @@ def _build_culturegatha_status_section(target_date: dt.date, *, include_queue: b
 
 
 def _build_schedule_status_report(target_date: dt.date, *, page_filter: str | None = None) -> str:
-    """Build a Telegram-friendly status report for both @theimpactstory and @culturegatha."""
-    if page_filter == "impact":
-        return _build_impact_status_section(target_date)
-    if page_filter == "gatha":
-        return _build_culturegatha_status_section(target_date, include_queue=False)
-    impact_block = _build_impact_status_section(target_date)
-    gatha_block = _build_culturegatha_status_section(target_date, include_queue=False)
-    return f"{impact_block}\n\n{'─' * 24}\n\n{gatha_block}"
+    """Build a Telegram-friendly status report strictly for @theimpactstory."""
+    if page_filter and is_blocked_culturegatha_reference(page_filter):
+        raise IngestError("page_lock", LOCKED_ACCOUNT_ERROR_MSG)
+    return _build_impact_status_section(target_date)
 
 
 def _build_slots_report(target_date: dt.date, *, page_filter: str | None = None) -> str:
-    """Build a schedule/slots lineup view for both @theimpactstory and @culturegatha with quick hints."""
-    if page_filter == "impact":
-        report = _build_impact_status_section(target_date)
-    elif page_filter == "gatha":
-        report = _build_culturegatha_status_section(target_date, include_queue=True)
-    else:
-        impact_block = _build_impact_status_section(target_date)
-        gatha_block = _build_culturegatha_status_section(target_date, include_queue=True)
-        report = f"{impact_block}\n\n{'─' * 24}\n\n{gatha_block}"
+    """Build a schedule/slots lineup view strictly for @theimpactstory."""
+    if page_filter and is_blocked_culturegatha_reference(page_filter):
+        raise IngestError("page_lock", LOCKED_ACCOUNT_ERROR_MSG)
+    report = _build_impact_status_section(target_date)
     return (
         f"{report}\n\n"
-        "Quick controls:\n"
-        "• Reschedule (@theimpactstory): /move <id> <HH:MM>  (e.g. /move reel 19:30)\n"
-        "• Publish now (@theimpactstory): /postnow <id>  (e.g. /postnow p1)\n"
+        "Quick controls (@theimpactstory only):\n"
         "• Pause / Resume: /hold [id]  or  /resume [id]\n"
-        "• Draft @culturegatha Reel: /post gatha <topic>  |  /caption gatha <topic_or_url>\n"
-        "• Repost Reel: impact | <url> | <note>  or  gatha | <url> | <note>"
+        "• Daily reminder + missing assets check: /upcoming"
     )
 
 
@@ -2924,7 +2895,7 @@ def _handle_status_command(
     ack_id = existing_ack_id
     if not ack_id:
         ack_id = send_telegram_message_returning_id(
-            "⏳ Checking @theimpactstory & @culturegatha status...",
+            "⏳ Checking @theimpactstory status...",
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
@@ -2944,7 +2915,7 @@ def _handle_status_command(
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
             "date": target_date.isoformat(),
-            "page_filter": page_filter or "all",
+            "page_filter": page_filter or "impact",
             "status": "ok",
         }
     except Exception as exc:
@@ -2978,7 +2949,7 @@ def _handle_slots_command(
     ack_id = existing_ack_id
     if not ack_id:
         ack_id = send_telegram_message_returning_id(
-            "⏳ Loading @theimpactstory & @culturegatha slots...",
+            "⏳ Loading @theimpactstory slots...",
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
@@ -3649,16 +3620,16 @@ def handle_voice_message(
 
 def _format_notifications_only_help() -> str:
     return (
-        "🔔 Telegram Bot — Updates & Notifications Only Mode\n\n"
-        "Gemini AI & image generation calls are DISABLED for @theimpactstory and @culturegatha.\n\n"
+        f"🔔 @{LOCKED_IG_USERNAME} Telegram Bot — Updates & Notifications Only Mode\n\n"
+        f"Strictly locked to @{LOCKED_IG_USERNAME} only (Gemini AI & image generation disabled).\n\n"
         "Automatic notifications active:\n"
         "• 📅 Daily morning reminder of upcoming scheduled posts (topic, date/time IST, missing assets check)\n"
         "• ✅ Publish confirmation with live Instagram link + caption summary\n"
         "• 🚨 Error alerts if a scheduled post fails or an image/video file is missing from posts/\n\n"
         "Available commands (zero AI calls):\n"
         "• /upcoming or /remind — upcoming scheduled posts + missing assets check\n"
-        "• /status [YYYY-MM-DD] — today's schedule status\n"
-        "• /slots [YYYY-MM-DD] — view scheduled slots\n"
+        "• /status [YYYY-MM-DD] — today's @theimpactstory schedule status\n"
+        "• /slots [YYYY-MM-DD] — view scheduled @theimpactstory slots\n"
         "• /hold [item] — pause today's scheduled posts\n"
         "• /resume [item] — resume held posts\n"
         "• /help — show this message"
@@ -3675,10 +3646,27 @@ def handle_single_message(
     git_push: bool,
     update_id: int | None = None,
 ) -> dict[str, Any] | None:
-    """Handle one authorized Telegram message or command and send live progress + final replies."""
+    """Handle one authorized Telegram message or command strictly locked to @theimpactstory."""
     stripped = (text or "").strip()
     if not stripped:
         return None
+
+    # Hard page-lock guard: reject any command or message targeting @culturegatha
+    if is_blocked_culturegatha_reference(stripped):
+        print(f"[telegram_ingest] PAGE LOCK BLOCKED @culturegatha target (update_id={update_id}).")
+        send_telegram_message(
+            LOCKED_ACCOUNT_ERROR_MSG,
+            chat_id=chat_id,
+            token=token,
+            reply_to_message_id=reply_to_message_id,
+        )
+        return {
+            "type": "page_lock_blocked",
+            "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
+            "update_id": update_id,
+            "source_url": stripped[:120],
+            "status": "blocked",
+        }
 
     # 0. Updates & Notifications Only mode: strictly zero Gemini / image generation calls
     parsed_cmd = parse_command(stripped)
