@@ -8,8 +8,10 @@ function-calling loop so Gemini autonomously orchestrates modular media-producti
    - ElevenLabs API (ELEVENLABS_API_KEY) for Marathi/Hindi/English narration
    - Automatic fallback to Gemini 3.8 Flash TTS (GEMINI_API_KEY) -> free edge-tts / gTTS
 2. generate_visual(prompt, aspect_ratio, style)
-   - Gemini Nano Banana image generation (v1beta) styled with brands/culturegatha.json
-     or brands/theimpactstory.json, with OpenAI / Pexels / Wikimedia fallback
+   - Google AI Studio Gemini (Nano Banana 2.1 / 3.1 Flash Lite / Nano Banana 3) & Imagen 4
+     image generation using GEMINI_API_KEY, styled with brands/culturegatha.json or
+     brands/theimpactstory.json (no unrelated web/stock-photo fallback; quota/billing errors
+     are logged and sent verbatim to Telegram)
 3. design_overlay(type, title, subtitle, brand)
    - Renders branded Pillow artwork with Devanagari (raqm) & Latin typography:
      post_design (1080x1350), banner_design (1640x624 or custom), pip_title (transparent
@@ -126,7 +128,6 @@ EDGE_TTS_TIMEOUT_SEC = 35
 IMAGE_GEN_TIMEOUT_SEC = 90
 GEMINI_IMAGE_CALL_TIMEOUT_SEC = 40
 GEMINI_IMAGE_CALL_TIMEOUT_MS = GEMINI_IMAGE_CALL_TIMEOUT_SEC * 1000
-STOCK_FALLBACK_TIMEOUT_SEC = 15
 GEMINI_ROUTER_TIMEOUT_SEC = 180
 GEMINI_ROUTER_TIMEOUT_MS = GEMINI_ROUTER_TIMEOUT_SEC * 1000  # 180_000 ms
 GEMINI_ROUTER_MAX_RETRIES = 2  # google-genai retry_options.attempts = 1 + max_retries = 3
@@ -853,6 +854,40 @@ def _normalize_aspect_ratio(raw: str) -> str:
     return _VALID_ASPECT_RATIOS.get(key, "9:16")
 
 
+_GEMINI_QUOTA_BILLING_RE = re.compile(
+    r"(?:RESOURCE_EXHAUSTED|\b429\b|\b402\b|quota|rate[\s_-]?limit|limit:\s*0|"
+    r"free[\s_-]?tier|billing|billed\s+users?|paid\s+tier|payment|plan\s+limit|"
+    r"exceeded\s+your\s+current\s+quota|only\s+accessible\s+to\s+billed|"
+    r"not\s+available\s+on\s+the\s+free\s+tier|not\s+enabled\s+for\s+billing)",
+    re.IGNORECASE,
+)
+
+
+def _is_gemini_quota_or_billing_error(exc: Exception | str) -> bool:
+    """Return True if a Google AI Studio / Gemini exception indicates a quota, free-tier, or billing restriction."""
+    text = str(exc or "")
+    status_code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if status_code in (402, 429):
+        return True
+    return bool(_GEMINI_QUOTA_BILLING_RE.search(text))
+
+
+def _extract_interaction_image_bytes(resp: Any) -> bytes | None:
+    """Extract raw image bytes from a google-genai Interactions API response."""
+    out_img = getattr(resp, "output_image", None)
+    if out_img and getattr(out_img, "data", None):
+        raw = out_img.data
+        return base64.b64decode(raw) if isinstance(raw, str) else bytes(raw)
+    for step in getattr(resp, "steps", None) or []:
+        if getattr(step, "type", None) != "model_output":
+            continue
+        for item in getattr(step, "content", None) or []:
+            if getattr(item, "type", None) == "image" and getattr(item, "data", None):
+                raw = item.data
+                return base64.b64decode(raw) if isinstance(raw, str) else bytes(raw)
+    return None
+
+
 def tool_generate_visual(
     ctx: RouterContext,
     *,
@@ -860,14 +895,22 @@ def tool_generate_visual(
     aspect_ratio: str = "9:16",
     style: str = "culturegatha",
 ) -> dict[str, Any]:
-    """Generate a brand-aligned visual via Gemini Image Gen (Nano Banana) with strict 90s budget & cap."""
+    """Generate a brand-aligned visual strictly via Google AI Studio Gemini/Imagen (GEMINI_API_KEY).
+
+    Zero unrelated web/stock-photo fallbacks. If GEMINI_API_KEY returns a quota/billing error
+    or image generation fails, logs the exact error and sends it directly to Telegram.
+    """
     t0 = time.monotonic()
     clean_prompt = (prompt or "").strip()
     if not clean_prompt:
         return {"ok": False, "error": "Visual prompt cannot be empty.", "elapsed_sec": 0.0}
 
-    norm_ratio = _normalize_aspect_ratio(aspect_ratio)
     brand = get_brand_profile(style)
+    # Default to 9:16 vertical framing for @culturegatha unless caller explicitly requested another ratio
+    raw_ratio = (aspect_ratio or "9:16").strip()
+    norm_ratio = _normalize_aspect_ratio(raw_ratio)
+    if brand["brand_key"] == "culturegatha" and not raw_ratio:
+        norm_ratio = "9:16"
 
     # Cap total generated visuals per run so a Reel stays fast and well under Actions timeout
     allowed, reused_visual = ctx.try_claim_visual_slot()
@@ -900,6 +943,7 @@ def tool_generate_visual(
     out_png = ctx.next_file("visual", ".png")
     deadline = t0 + IMAGE_GEN_TIMEOUT_SEC
     provider_errors: list[str] = []
+    gemini_quota_billing_errors: list[str] = []
     any_timeout = False
     _log(f"generate_visual start -> {out_png.name} ratio={norm_ratio} brand={brand['brand_key']} budget={IMAGE_GEN_TIMEOUT_SEC}s")
 
@@ -918,8 +962,8 @@ def tool_generate_visual(
     else:
         style_suffix = (
             "Visual style: authentic Indian documentary editorial photography, warm natural sunlight, "
-            "uplifting human-first framing, deep teal and warm gold accents, crisp focus, "
-            "no text or watermarks in the image."
+            f"uplifting human-first {norm_ratio} framing, deep teal and warm gold accents, crisp focus, "
+            "STRICT: no text, no letters, no logos, and no watermarks in the image."
         )
 
     extra_style = ""
@@ -927,20 +971,22 @@ def tool_generate_visual(
         extra_style = f" Requested aesthetic: {style.strip()}."
     full_prompt = f"{clean_prompt}\n\n{style_suffix}{extra_style}"
 
-    # 1. Primary: Gemini Native Image Generation + Imagen cascade (no stock photos for @culturegatha!)
+    # 1. Primary: Google AI Studio Gemini (Nano Banana) + Imagen 4 via GEMINI_API_KEY
     gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if gemini_key:
         try:
             from google import genai
 
+            # Current Google AI Studio Gemini native image-generation models (never legacy gemini-2.5-*)
             primary_img_model = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-nano-banana-2.1").strip()
             img_models = list(
                 dict.fromkeys(
                     [
                         primary_img_model,
-                        "gemini-3.1-flash-image",
+                        "gemini-nano-banana-2.1",
                         "gemini-3.1-flash-lite-image",
-                        "gemini-2.5-flash-image",
+                        "gemini-3.1-flash-image",
+                        "gemini-nano-banana-3",
                     ]
                 )
             )
@@ -955,7 +1001,7 @@ def tool_generate_visual(
                 call_timeout_sec = min(float(GEMINI_IMAGE_CALL_TIMEOUT_SEC), rem_sec)
                 call_timeout_ms = int(call_timeout_sec * 1000)
                 call_t0 = time.monotonic()
-                _log(f"API START gemini_image:{model_name} -> {out_png.name} (timeout={call_timeout_sec:.0f}s)")
+                _log(f"API START gemini_image:{model_name} -> {out_png.name} ratio={norm_ratio} (timeout={call_timeout_sec:.0f}s)")
                 try:
                     img_client = genai.Client(
                         api_key=gemini_key,
@@ -975,13 +1021,13 @@ def tool_generate_visual(
                         },
                         timeout=call_timeout_sec,
                     )
-                    has_image = bool(getattr(resp, "output_image", None) and resp.output_image.data)
+                    img_bytes = _extract_interaction_image_bytes(resp)
                     _log(
                         f"API END gemini_image:{model_name} -> {out_png.name} "
-                        f"has_image={has_image} in {time.monotonic() - call_t0:.2f}s"
+                        f"has_image={bool(img_bytes)} in {time.monotonic() - call_t0:.2f}s"
                     )
-                    if has_image:
-                        out_png.write_bytes(base64.b64decode(resp.output_image.data))
+                    if img_bytes:
+                        out_png.write_bytes(img_bytes)
                         with Image.open(out_png) as im:
                             w, h = im.size
                         ctx.add_generated_file(out_png)
@@ -1007,7 +1053,7 @@ def tool_generate_visual(
                             "ai_generated": True,
                             "telegram_preview_sent": sent_now,
                             "elapsed_sec": elapsed,
-                            "rights_note": "AI-generated visual (label as AI visual per Culture Gatha rules if realistic).",
+                            "rights_note": "AI-generated visual (Google AI Studio Gemini).",
                         }
                     msg = f"Gemini {model_name} returned no image ({out_png.name})"
                     provider_errors.append(msg)
@@ -1015,14 +1061,25 @@ def tool_generate_visual(
                 except Exception as exc:
                     if "timeout" in str(exc).lower() or isinstance(exc, TimeoutError):
                         any_timeout = True
-                    msg = f"API END gemini_image:{model_name} -> {out_png.name} failed in {time.monotonic() - call_t0:.2f}s: {type(exc).__name__}: {exc}"
-                    provider_errors.append(msg)
-                    _log(msg)
+                    exact_err = f"{type(exc).__name__}: {exc}"
+                    if _is_gemini_quota_or_billing_error(exc):
+                        q_msg = f"[{model_name}] {exact_err}"
+                        gemini_quota_billing_errors.append(q_msg)
+                        _log(
+                            f"GEMINI_API_KEY QUOTA/BILLING ERROR on {model_name} "
+                            f"({time.monotonic() - call_t0:.2f}s): {exact_err}"
+                        )
+                    else:
+                        _log(
+                            f"API END gemini_image:{model_name} -> {out_png.name} "
+                            f"failed in {time.monotonic() - call_t0:.2f}s: {exact_err}"
+                        )
+                    provider_errors.append(f"[{model_name}] {exact_err}")
 
-            # 1B. Imagen fallback via google-genai models.generate_images (when enabled on GEMINI_API_KEY)
+            # 1B. Current Google AI Studio Imagen 4 fallback (same GEMINI_API_KEY)
             primary_imagen = (os.getenv("GEMINI_IMAGEN_MODEL") or "imagen-4.0-generate-001").strip()
             imagen_models = list(
-                dict.fromkeys([primary_imagen, "imagen-4.0-fast-generate-001", "imagen-3.0-generate-002"])
+                dict.fromkeys([primary_imagen, "imagen-4.0-generate-001", "imagen-4.0-fast-generate-001"])
             )
             for imagen_model in imagen_models:
                 rem_sec = deadline - time.monotonic()
@@ -1031,7 +1088,7 @@ def tool_generate_visual(
                 call_timeout_sec = min(float(GEMINI_IMAGE_CALL_TIMEOUT_SEC), rem_sec)
                 call_timeout_ms = int(call_timeout_sec * 1000)
                 call_t0 = time.monotonic()
-                _log(f"API START imagen:{imagen_model} -> {out_png.name} (timeout={call_timeout_sec:.0f}s)")
+                _log(f"API START imagen:{imagen_model} -> {out_png.name} ratio={norm_ratio} (timeout={call_timeout_sec:.0f}s)")
                 try:
                     imagen_client = genai.Client(
                         api_key=gemini_key,
@@ -1082,20 +1139,38 @@ def tool_generate_visual(
                             "ai_generated": True,
                             "telegram_preview_sent": sent_now,
                             "elapsed_sec": elapsed,
-                            "rights_note": "AI-generated visual (label as AI visual per Culture Gatha rules if realistic).",
+                            "rights_note": "AI-generated visual (Google AI Studio Imagen 4).",
                         }
+                    msg = f"Imagen {imagen_model} returned no image ({out_png.name})"
+                    provider_errors.append(msg)
+                    _log(msg)
                 except Exception as exc:
                     if "timeout" in str(exc).lower() or isinstance(exc, TimeoutError):
                         any_timeout = True
-                    msg = f"API END imagen:{imagen_model} -> {out_png.name} failed in {time.monotonic() - call_t0:.2f}s: {type(exc).__name__}: {exc}"
-                    provider_errors.append(msg)
-                    _log(msg)
+                    exact_err = f"{type(exc).__name__}: {exc}"
+                    if _is_gemini_quota_or_billing_error(exc):
+                        q_msg = f"[{imagen_model}] {exact_err}"
+                        gemini_quota_billing_errors.append(q_msg)
+                        _log(
+                            f"GEMINI_API_KEY QUOTA/BILLING ERROR on {imagen_model} "
+                            f"({time.monotonic() - call_t0:.2f}s): {exact_err}"
+                        )
+                    else:
+                        _log(
+                            f"API END imagen:{imagen_model} -> {out_png.name} "
+                            f"failed in {time.monotonic() - call_t0:.2f}s: {exact_err}"
+                        )
+                    provider_errors.append(f"[{imagen_model}] {exact_err}")
         except Exception as exc:
-            msg = f"Gemini image client init failed: {exc}"
+            msg = f"Gemini image client init failed: {type(exc).__name__}: {exc}"
             provider_errors.append(msg)
             _log(msg)
+    else:
+        msg = "GEMINI_API_KEY is not set in environment."
+        provider_errors.append(msg)
+        _log(f"generate_visual: {msg}")
 
-    # 2. Fallback 1: Optional Flux image generation via Fal.ai (`FAL_KEY`) or Replicate (`REPLICATE_API_TOKEN`)
+    # 2. Optional AI Fallback 1: Flux via Fal.ai (`FAL_KEY`) or Replicate (`REPLICATE_API_TOKEN`) — only if explicitly configured
     rem_sec = deadline - time.monotonic()
     if rem_sec >= 10:
         flux_png, flux_provider, flux_err = generate_flux_image(
@@ -1137,7 +1212,7 @@ def tool_generate_visual(
                 any_timeout = True
             provider_errors.append(flux_err)
 
-    # 3. Fallback 2: OpenAI Image API if OPENAI_API_KEY is configured and budget remains
+    # 3. Optional AI Fallback 2: OpenAI Image API — only if OPENAI_API_KEY is explicitly configured
     openai_key = os.getenv("OPENAI_API_KEY", "").strip()
     rem_sec = deadline - time.monotonic()
     if openai_key and rem_sec >= 10:
@@ -1193,7 +1268,7 @@ def tool_generate_visual(
                         "telegram_preview_sent": sent_now,
                         "elapsed_sec": elapsed,
                     }
-            provider_errors.append(f"OpenAI HTTP {resp.status_code}: {resp.text[:120]}")
+            provider_errors.append(f"OpenAI HTTP {resp.status_code}: {resp.text[:160]}")
         except requests.Timeout:
             any_timeout = True
             msg = f"API END openai_image -> {out_png.name} timed out after {time.monotonic() - call_t0:.1f}s"
@@ -1204,153 +1279,58 @@ def tool_generate_visual(
             provider_errors.append(msg)
             _log(msg)
 
-    # STRICT GUARDRAIL: For @culturegatha OR any historical/heritage topic, NEVER fall back
-    # to generic web/stock photos or send a random image. Report the exact error to Telegram!
-    is_historical_heritage = brand["brand_key"] == "culturegatha" or bool(
-        re.search(
-            r"(?:\b(?:maratha|shivaji|jijau|jijabai|swarajya|peshwa|sahyadri|rajmata|maharaj|fort|palace|mahal|"
-            r"wada|heritage|historical|history|ancient|dynasty|kingdom|warrior|temple|sanskriti|tradition|"
-            r"culturegatha|sambhaji|tanaji|baji|raigad|pratapgad|shivneri|sinhagad)\b|"
-            r"छत्रपती|शिवाजी|जिजाऊ|स्वराज्य|मराठा|गड|किल्ला|इतिहास|संस्कृती|परंपरा|पेशवा|राजमाता|लाल\s*महाल|सह्याद्री)",
-            f"{clean_prompt} {style}",
-            re.IGNORECASE,
-        )
-    )
-    if is_historical_heritage:
-        elapsed = round(time.monotonic() - t0, 2)
-        err_summary = " | ".join(provider_errors[-3:]) if provider_errors else "No AI image API key configured (GEMINI_API_KEY / FAL_KEY / REPLICATE_API_TOKEN / OPENAI_API_KEY)."
-        _log(f"generate_visual STRICT GUARDRAIL triggered -> no stock fallback for historical/heritage visual ({elapsed}s): {err_summary}")
-        if ctx.token and ctx.chat_id:
-            try:
-                send_telegram_message(
-                    ctx.token,
-                    ctx.chat_id,
-                    (
-                        f"⚠️ Visual generation failed for {brand['handle']} (no stock photo sent):\n"
-                        f"{err_summary[:900]}\n\n"
-                        "Tip: Enable Gemini image billing, or add FAL_KEY / REPLICATE_API_TOKEN (Flux) or OPENAI_API_KEY in GitHub Secrets."
-                    ),
-                )
-            except Exception as exc:
-                _log(f"Telegram error notice send failed: {exc}")
-        return {
-            "ok": False,
-            "brand": brand["brand_key"],
-            "aspect_ratio": norm_ratio,
-            "historical_guardrail": True,
-            "timed_out": any_timeout,
-            "elapsed_sec": elapsed,
-            "error": f"AI visual generation failed for historical/heritage topic (generic stock fallback disabled): {err_summary[:400]}",
-            "warnings": provider_errors[-3:],
-        }
-
-    # 4. Non-heritage documentary fallback (ONLY for non-historical @theimpactstory topics)
-    rem_sec = deadline - time.monotonic()
-    if rem_sec >= 5:
-        stock_deadline = min(deadline, time.monotonic() + STOCK_FALLBACK_TIMEOUT_SEC)
-        try:
-            from automation.media_fetcher import PexelsClient, WikimediaCommonsClient
-
-            queries = [clean_prompt[:90], "India community sunrise"]
-            media = None
-            pexels = PexelsClient()
-            if pexels.api_key and time.monotonic() < stock_deadline:
-                px_t0 = time.monotonic()
-                _log(f"API START pexels_photo -> {out_png.name} (budget={max(1.0, stock_deadline - px_t0):.0f}s)")
-                try:
-                    media = pexels.fetch_photo(
-                        queries,
-                        ctx.workspace_dir,
-                        filename=out_png.stem + ".jpg",
-                        deadline=stock_deadline,
-                    )
-                    _log(f"API END pexels_photo -> {out_png.name} found={media is not None} in {time.monotonic() - px_t0:.2f}s")
-                except Exception as exc:
-                    _log(f"API END pexels_photo -> {out_png.name} failed in {time.monotonic() - px_t0:.2f}s: {exc}")
-                    media = None
-            if media is None and (stock_deadline - time.monotonic()) >= 3.0:
-                wm_t0 = time.monotonic()
-                _log(f"API START wikimedia_photo -> {out_png.name} (budget={max(1.0, stock_deadline - wm_t0):.0f}s)")
-                wiki = WikimediaCommonsClient()
-                try:
-                    media = wiki.fetch_photo(
-                        queries,
-                        ctx.workspace_dir,
-                        filename=out_png.stem + ".jpg",
-                        deadline=stock_deadline,
-                    )
-                    _log(f"API END wikimedia_photo -> {out_png.name} found={media is not None} in {time.monotonic() - wm_t0:.2f}s")
-                except Exception as exc:
-                    _log(f"API END wikimedia_photo -> {out_png.name} failed in {time.monotonic() - wm_t0:.2f}s: {exc}")
-                    media = None
-            if media is not None and media.path.is_file():
-                with Image.open(media.path) as im:
-                    im.convert("RGB").save(out_png, format="PNG")
-                    w, h = im.size
-                try:
-                    media.path.unlink(missing_ok=True)
-                except OSError:
-                    pass
-                ctx.add_generated_file(out_png)
-                ctx.record_visual_path(out_png)
-                elapsed = round(time.monotonic() - t0, 2)
-                _log(f"generate_visual OK -> {out_png.name} via stock:{media.source_label} ({w}x{h}) in {elapsed}s")
-                sent_now = _send_immediate_tool_preview(
-                    ctx,
-                    out_png,
-                    media_type="photo",
-                    caption=f"🎨 Visual preview ({out_png.name}, {w}x{h}) for {brand['handle']}",
-                    brand=brand["brand_key"],
-                )
-                return {
-                    "ok": True,
-                    "image_path": str(out_png),
-                    "rel_path": ctx.to_rel_path(out_png),
-                    "aspect_ratio": norm_ratio,
-                    "brand": brand["brand_key"],
-                    "provider": f"stock:{media.source_label}",
-                    "width": w,
-                    "height": h,
-                    "ai_generated": False,
-                    "telegram_preview_sent": sent_now,
-                    "elapsed_sec": elapsed,
-                }
-        except Exception as exc:
-            msg = f"Stock photo fallback failed: {exc}"
-            provider_errors.append(msg)
-            _log(msg)
-
-    # 5. Final resilient fallback for non-heritage editorial cards
-    dims_map = {"9:16": (1080, 1920), "4:5": (1080, 1350), "16:9": (1920, 1080), "1:1": (1080, 1080)}
-    w, h = dims_map.get(norm_ratio, (1080, 1920))
-    bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
-    provider_label = "procedural_brand_backdrop"
-    bg.convert("RGB").save(out_png, format="PNG")
-    ctx.add_generated_file(out_png)
-    ctx.record_visual_path(out_png)
+    # STRICT NO-STOCK-FALLBACK POLICY:
+    # Unrelated web/stock-photo fallbacks (Pexels / Wikimedia / random images) are completely removed.
+    # Log the exact Gemini/Imagen error (flagging quota/billing tier restrictions) and send it verbatim to Telegram.
     elapsed = round(time.monotonic() - t0, 2)
-    _log(f"generate_visual fallback -> {out_png.name} via {provider_label} in {elapsed}s (timeout={any_timeout})")
-    sent_now = _send_immediate_tool_preview(
-        ctx,
-        out_png,
-        media_type="photo",
-        caption=f"🎨 Editorial backdrop ({out_png.name}, {w}x{h}) for {brand['handle']}",
-        brand=brand["brand_key"],
-    )
+    is_quota_billing = bool(gemini_quota_billing_errors)
+    if is_quota_billing:
+        exact_error_text = "\n".join(gemini_quota_billing_errors[:3])
+        _log(
+            f"generate_visual FAILED due to GEMINI_API_KEY QUOTA/BILLING tier restriction "
+            f"({elapsed}s, no stock fallback):\n{exact_error_text}"
+        )
+        tg_error_msg = (
+            f"⚠️ GEMINI_API_KEY Quota / Billing Error during image generation for {brand['handle']}\n"
+            f"(No random/stock photo was sent.)\n\n"
+            f"Exact Google AI Studio error:\n{exact_error_text[:2800]}"
+        )
+    else:
+        exact_error_text = (
+            "\n".join(provider_errors[:4])
+            if provider_errors
+            else "GEMINI_API_KEY is missing or returned no image."
+        )
+        _log(
+            f"generate_visual FAILED ({elapsed}s, no stock fallback):\n{exact_error_text}"
+        )
+        tg_error_msg = (
+            f"⚠️ Image generation failed for {brand['handle']}\n"
+            f"(No random/stock photo was sent.)\n\n"
+            f"Exact error:\n{exact_error_text[:2800]}"
+        )
+
+    if ctx.token and ctx.chat_id:
+        try:
+            send_telegram_message(ctx.token, ctx.chat_id, tg_error_msg)
+        except Exception as exc:
+            _log(f"Telegram error notice send failed: {exc}")
+
     return {
-        "ok": True,
-        "image_path": str(out_png),
-        "rel_path": ctx.to_rel_path(out_png),
-        "aspect_ratio": norm_ratio,
+        "ok": False,
         "brand": brand["brand_key"],
-        "provider": provider_label,
-        "width": w,
-        "height": h,
-        "ai_generated": False,
-        "telegram_preview_sent": sent_now,
+        "aspect_ratio": norm_ratio,
+        "quota_billing_error": is_quota_billing,
+        "historical_guardrail": True,
         "timed_out": any_timeout,
         "elapsed_sec": elapsed,
-        "warnings": provider_errors[-2:],
+        "exact_error": exact_error_text[:1200],
+        "error": (
+            f"GEMINI_API_KEY quota/billing error for image generation: {exact_error_text[:500]}"
+            if is_quota_billing
+            else f"Gemini/Imagen visual generation failed (stock fallback removed): {exact_error_text[:500]}"
+        ),
+        "warnings": provider_errors[-4:],
     }
 
 
