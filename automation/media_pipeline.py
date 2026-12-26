@@ -401,118 +401,97 @@ def _build_overlay_html(
     )
 
     if overlay_type == "jacket_design":
-        # Exact 1080x1920 full-bleed cinematic heritage poster with strict 1080x1350 central safe zone (y=285..1635)
+        # Exact 1080x1920 @culturegatha Instagram grid thumbnail:
+        # Top-heavy logo + very large bold Marathi title + crisp white subtitle inside 1080x1350 safe zone,
+        # leaving the lower 55% completely open & clean for the vibrant hero illustration/portrait.
+        title_len = len(title.strip())
+        display_font_size = 94 if title_len <= 18 else (88 if title_len <= 28 else 84)
+        jacket_bg_css = (
+            f'background-image: url("{bg_data_uri}"); background-size: cover; background-position: center 62%;'
+            if bg_data_uri
+            else bg_css
+        )
+        display_font = (
+            "'Yatra One', 'Noto Sans Devanagari', 'Tiro Devanagari Marathi', 'Lohit Devanagari', serif"
+            if is_gatha
+            else "'Poppins', 'Noto Sans Devanagari', sans-serif"
+        )
         return f"""<!DOCTYPE html>
 <html lang="mr"><head><meta charset="utf-8">{fonts_link}
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  html, body {{ width: {w}px; height: {h}px; overflow: hidden; font-family: {sans_font}; background: #140905; }}
-  .canvas {{ position: relative; width: {w}px; height: {h}px; {bg_css} }}
-  /* Smooth dark cinematic gradient scrim: transparent hero window -> deep #1A0E08 text zone & bottom */
+  html, body {{ width: {w}px; height: {h}px; overflow: hidden; font-family: {sans_font}; background: #1A0B06; }}
+  .canvas {{ position: relative; width: {w}px; height: {h}px; {jacket_bg_css} }}
+  /* Light top-down dark gradient scrim behind the title only — lower 55% stays open, bright, and unobstructed */
   .scrim {{
     position: absolute; inset: 0;
     background:
-      radial-gradient(ellipse 68% 26% at 50% 60%, rgba(236, 77, 37, 0.13), transparent 72%),
-      radial-gradient(ellipse 96% 96% at 50% 45%, transparent 56%, rgba(14, 6, 3, 0.46) 100%),
       linear-gradient(180deg,
-        rgba(20, 9, 5, 0.56) 0%,
-        rgba(20, 9, 5, 0.24) 17%,
-        rgba(20, 9, 5, 0.04) 32%,
-        rgba(26, 14, 8, 0.12) 45%,
-        rgba(26, 14, 8, 0.68) 57%,
-        rgba(26, 14, 8, 0.88) 70%,
-        rgba(18, 9, 5, 0.96) 86%,
-        rgba(14, 7, 4, 0.99) 100%
+        rgba(18, 7, 4, 0.86) 0%,
+        rgba(24, 10, 5, 0.76) 20%,
+        rgba(24, 10, 5, 0.54) 34%,
+        rgba(24, 10, 5, 0.16) 44%,
+        rgba(24, 10, 5, 0.00) 50%,
+        rgba(24, 10, 5, 0.00) 90%,
+        rgba(18, 7, 4, 0.34) 100%
       );
   }}
-  /* Subtle museum-print gold corner brackets inside 1080x1350 safe zone (y=285..1635) */
-  .corner {{ position: absolute; width: 46px; height: 46px; border-color: rgba(232, 190, 98, 0.52); border-style: solid; border-width: 0; }}
-  .c-tl {{ top: 294px; left: 48px; border-top-width: 2px; border-left-width: 2px; }}
-  .c-tr {{ top: 294px; right: 48px; border-top-width: 2px; border-right-width: 2px; }}
-  .c-bl {{ top: 1580px; left: 48px; border-bottom-width: 2px; border-left-width: 2px; }}
-  .c-br {{ top: 1580px; right: 48px; border-bottom-width: 2px; border-right-width: 2px; }}
 
-  /* Top safe-zone header (emblem centered near y≈310 + sleek thin gold series badge) */
-  .top-meta {{
-    position: absolute; top: 300px; left: 0; right: 0;
-    display: flex; flex-direction: column; align-items: center; gap: 18px;
+  /* Top-heavy header stack anchored inside the 1080x1350 safe zone (emblem centered at y≈310px) */
+  .top-stack {{
+    position: absolute; top: 266px; left: 64px; right: 64px;
+    display: flex; flex-direction: column; align-items: center; text-align: center;
   }}
   .emblem {{
     width: 88px; height: 88px; border-radius: 50%;
-    background: rgba(26, 14, 8, 0.84); border: 2.5px solid rgba(232, 190, 98, 0.92);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.58);
+    background: rgba(26, 12, 7, 0.86); border: 2.5px solid #F9D142;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
     display: flex; align-items: center; justify-content: center;
+    margin-bottom: 22px;
   }}
   .emblem-inner {{
-    width: 74px; height: 74px; border-radius: 50%; border: 1px solid rgba(236, 77, 37, 0.72);
+    width: 74px; height: 74px; border-radius: 50%; border: 1.5px solid rgba(236, 77, 37, 0.85);
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
   }}
   .em-top {{ font-family: 'Poppins', sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; color: #F5E4C6; }}
-  .em-main {{ font-family: 'Noto Sans Devanagari', sans-serif; font-size: 23px; font-weight: 800; color: #F9D142; margin-top: 1px; }}
-  .impact-logo {{ height: 64px; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.65)); }}
-  .impact-wordmark {{ font-family: 'Poppins', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: 3px; color: #FFFFFF; text-shadow: 0 4px 16px rgba(0,0,0,0.7); }}
+  .em-main {{ font-family: 'Noto Sans Devanagari', sans-serif; font-size: 24px; font-weight: 800; color: #F9D142; margin-top: 1px; }}
+  .impact-logo {{ height: 64px; margin-bottom: 22px; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.75)); }}
+  .impact-wordmark {{ font-family: 'Poppins', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: 3px; color: #FFFFFF; margin-bottom: 22px; text-shadow: 0 6px 18px rgba(0,0,0,0.85); }}
 
-  .series-badge {{
-    display: inline-flex; align-items: center; gap: 14px;
-    padding: 8px 28px; border-radius: 999px;
-    background: rgba(26, 14, 8, 0.74); border: 1.8px solid rgba(232, 190, 98, 0.88);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-    font-family: {sans_font}; font-size: 27px; font-weight: 700; color: #F5E4C6; letter-spacing: 0.5px;
-  }}
-  .series-badge .diamond {{ width: 8px; height: 8px; background: #EC4D25; transform: rotate(45deg); display: inline-block; box-shadow: 0 0 8px rgba(236,77,37,0.75); }}
-
-  /* Dramatic lower-middle title + ornamental gold divider + subtitle (NO enclosing box!) */
-  .copy-zone {{
-    position: absolute; left: 68px; right: 68px; bottom: 472px;
-    display: flex; flex-direction: column; align-items: center; text-align: center;
-  }}
+  /* Very large, bold Devanagari display title directly below emblem — NO enclosing box */
   .title-wrap {{
-    font-family: {primary_font}; font-size: 94px; font-weight: 800; line-height: 1.16;
+    font-family: {display_font}; font-size: {display_font_size}px; font-weight: 800; line-height: 1.14;
     display: flex; flex-direction: column; align-items: center; gap: 4px;
-    text-shadow: 0 4px 8px rgba(10, 4, 2, 0.92), 0 12px 32px rgba(0, 0, 0, 0.88);
+    text-shadow: 0 6px 18px rgba(0, 0, 0, 0.85), 0 2px 6px rgba(0, 0, 0, 0.92);
   }}
-  .title-main {{ color: #F5E4C6; }}
-  .title-accent {{ color: #F9D142; text-shadow: 0 4px 10px rgba(10, 4, 2, 0.92), 0 0 28px rgba(236, 77, 37, 0.38); }}
+  .title-main {{ color: #F9D142; }}
+  .title-accent {{ color: #F5E4C6; }}
 
-  .gold-divider {{
-    margin: 26px 0 24px; width: 440px; height: 18px;
-    display: flex; align-items: center; justify-content: center; gap: 14px;
-  }}
-  .gold-divider .line-l {{ flex: 1; height: 2px; background: linear-gradient(90deg, transparent, rgba(232, 190, 98, 0.95)); }}
-  .gold-divider .line-r {{ flex: 1; height: 2px; background: linear-gradient(270deg, transparent, rgba(232, 190, 98, 0.95)); }}
-  .gold-divider .gem {{ width: 11px; height: 11px; background: #F9D142; border: 1.5px solid #EC4D25; transform: rotate(45deg); box-shadow: 0 0 10px rgba(249, 209, 66, 0.65); }}
-
+  /* Crisp white/cream subtitle hook directly below the title */
   .subtitle {{
-    max-width: 900px; font-family: {sans_font}; font-size: 37px; font-weight: 600;
-    color: rgba(245, 228, 198, 0.96); line-height: 1.36;
-    text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85);
+    margin-top: 18px; max-width: 920px;
+    font-family: {sans_font}; font-size: 34px; font-weight: 700;
+    color: #FFFFFF; line-height: 1.32;
+    text-shadow: 0 6px 18px rgba(0, 0, 0, 0.85), 0 2px 6px rgba(0, 0, 0, 0.90);
   }}
 
-  /* Clean safe-zone footer (above y=1635) */
-  .footer {{
-    position: absolute; top: 1492px; left: 0; right: 0;
-    display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  /* Subtle unobtrusive brand handle near bottom of 1080x1350 safe zone without blocking hero art */
+  .handle-bar {{
+    position: absolute; top: 1574px; left: 0; right: 0;
+    text-align: center;
+    font-family: 'Poppins', {sans_font}; font-size: 25px; font-weight: 700;
+    color: rgba(245, 228, 198, 0.90); letter-spacing: 0.7px;
+    text-shadow: 0 4px 14px rgba(0, 0, 0, 0.90);
   }}
-  .tagline {{ font-family: {sans_font}; font-size: 27px; font-weight: 600; color: rgba(236, 217, 186, 0.92); text-shadow: 0 2px 10px rgba(0,0,0,0.85); }}
-  .handle {{ font-family: 'Poppins', {sans_font}; font-size: 28px; font-weight: 700; color: #F9D142; letter-spacing: 0.6px; text-shadow: 0 2px 10px rgba(0,0,0,0.85); }}
 </style></head><body>
 <div class="canvas">
   <div class="scrim"></div>
-  <div class="corner c-tl"></div><div class="corner c-tr"></div>
-  <div class="corner c-bl"></div><div class="corner c-br"></div>
-  <div class="top-meta">
+  <div class="top-stack">
     {emblem_html}
-    <div class="series-badge"><span class="diamond"></span><span>{esc_tag}</span><span class="diamond"></span></div>
-  </div>
-  <div class="copy-zone">
     <div class="title-wrap">{jacket_title_html}</div>
-    <div class="gold-divider"><span class="line-l"></span><span class="gem"></span><span class="line-r"></span></div>
     {f'<div class="subtitle">{esc_sub}</div>' if esc_sub else ''}
   </div>
-  <div class="footer">
-    <div class="tagline">{esc_tagline}</div>
-    <div class="handle">{esc_handle}</div>
-  </div>
+  <div class="handle-bar">{esc_handle}</div>
 </div></body></html>"""
 
     if overlay_type == "banner_design":

@@ -952,15 +952,17 @@ def tool_generate_visual(
 
     if brand["brand_key"] == "culturegatha":
         style_suffix = (
-            "Visual direction: epic royal Maratha heritage cinematography — historic Lal Mahal palace stone arches, "
-            "carved teakwood court pillars, Sahyadri mountain fort silhouette at golden hour, warm flickering brass "
-            "samai oil-lamp glow, museum-grade historical oil painting meets 35mm anamorphic film grain aesthetic. "
-            "Color palette: warm golden hour amber (#F9D142), burnished saffron (#EC4D25), deep royal maroon (#692011), "
-            "and rich shadowed umber (#1A0E08). "
-            f"Composition ({norm_ratio} vertical framing): frame the dramatic hero architecture/subject in the upper "
-            "half and upper-middle third, leaving smooth darker shadowed space in the lower-middle third for Marathi "
-            "title typography. High detail, authentic 17th-century Maharashtra heritage atmosphere. "
-            "STRICT: absolutely NO text, NO letters, NO Devanagari words, NO logos, NO watermarks, NO modern objects."
+            "Visual direction: vibrant, richly detailed Indian heritage digital illustration or museum-grade "
+            "photorealistic historical portrait — expressive faces, intricate royal Maratha attire, woven silk, "
+            "gold jewelry, carved stone palace arches, and warm glowing palace lighting. "
+            "Color palette: rich saturated royal maroon (#7A1B14), radiant saffron-orange (#EC4D25), warm "
+            "royal-brown (#4A1F10), and burnished gold highlights (#F9D142). "
+            f"Composition ({norm_ratio} vertical framing): center the vibrant hero portrait or detailed historical "
+            "illustration prominently in the lower-middle 55% of the frame so it shines cleanly, while keeping "
+            "the upper third atmospheric and uncluttered with deeper warm maroon/brown tones behind top-aligned "
+            "Marathi display typography. "
+            "STRICT: NOT flat silhouettes, NOT cartoon clip-art, NOT minimalist shadows; absolutely NO text, "
+            "NO letters, NO Devanagari words, NO logos, NO watermarks, NO modern objects."
         )
     else:
         style_suffix = (
@@ -1399,56 +1401,32 @@ def _make_gradient_backdrop(
     return img
 
 
-def _apply_cinematic_jacket_scrim(canvas: Image.Image, *, dark_rgb: tuple[int, int, int] = (26, 14, 8)) -> Image.Image:
-    """Apply a smooth dark cinematic gradient scrim (clear upper hero -> deep #1A0E08 text & bottom zone)."""
+def _apply_cinematic_jacket_scrim(canvas: Image.Image, *, dark_rgb: tuple[int, int, int] = (24, 10, 5)) -> Image.Image:
+    """Apply a light top-down dark gradient scrim behind the title only, leaving the lower 55% open and clean."""
     w, h = canvas.size
     if np is not None:
         ys = np.linspace(0.0, 1.0, h, dtype=np.float32)
-        # Multi-stop alpha profile: gentle top vignette -> transparent hero window -> smooth rich dark lower half
-        stops_y = np.array([0.0, 0.14, 0.24, 0.36, 0.45, 0.56, 0.68, 0.84, 1.0], dtype=np.float32)
-        stops_a = np.array([0.46, 0.30, 0.14, 0.05, 0.16, 0.58, 0.82, 0.92, 0.97], dtype=np.float32)
+        # Top-down scrim: dark readability behind top logo/title -> completely clear across lower 55% hero zone
+        stops_y = np.array([0.0, 0.20, 0.34, 0.44, 0.50, 0.90, 1.0], dtype=np.float32)
+        stops_a = np.array([0.86, 0.76, 0.54, 0.16, 0.00, 0.00, 0.34], dtype=np.float32)
         alpha_y = np.interp(ys, stops_y, stops_a)[:, None]
-
-        # Subtle horizontal cinema vignette along left/right edges
-        xs = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
-        edge_vig = np.clip((np.abs(xs) - 0.58) / 0.42, 0.0, 1.0) ** 2 * 0.22
-        alpha = np.clip(alpha_y + edge_vig * (1.0 - alpha_y), 0.0, 0.98)
 
         scrim_arr = np.zeros((h, w, 4), dtype=np.uint8)
         scrim_arr[:, :, 0] = dark_rgb[0]
         scrim_arr[:, :, 1] = dark_rgb[1]
         scrim_arr[:, :, 2] = dark_rgb[2]
-        scrim_arr[:, :, 3] = np.clip(alpha * 255.0, 0, 255).astype(np.uint8)
+        scrim_arr[:, :, 3] = np.clip(alpha_y * 255.0, 0, 255).astype(np.uint8)
         scrim = Image.fromarray(scrim_arr, mode="RGBA")
-        out = Image.alpha_composite(canvas.convert("RGBA"), scrim)
+        return Image.alpha_composite(canvas.convert("RGBA"), scrim)
 
-        # Ultra-subtle warm royal saffron-gold aura behind title center (y≈0.58)
-        yg = (ys[:, None] - 0.59) * 3.2
-        xg = xs * 1.45
-        aura = np.exp(-(xg * xg + yg * yg) * 1.8) * 0.09
-        aura_arr = np.zeros((h, w, 4), dtype=np.uint8)
-        aura_arr[:, :, 0] = 236
-        aura_arr[:, :, 1] = 115
-        aura_arr[:, :, 2] = 40
-        aura_arr[:, :, 3] = np.clip(aura * 255.0, 0, 255).astype(np.uint8)
-        return Image.alpha_composite(out, Image.fromarray(aura_arr, mode="RGBA"))
-
-    # Pure Pillow fallback scrim
+    # Pure Pillow fallback top-down scrim
     scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     sd = ImageDraw.Draw(scrim)
-    for y in range(h):
-        t = y / float(max(1, h - 1))
-        if t < 0.24:
-            a = 0.44 * (1.0 - t / 0.24) + 0.12 * (t / 0.24)
-        elif t < 0.44:
-            a = 0.08
-        elif t < 0.72:
-            u = (t - 0.44) / 0.28
-            a = 0.08 + (3 * u * u - 2 * u * u * u) * 0.76
-        else:
-            u = (t - 0.72) / 0.28
-            a = 0.84 + u * 0.12
-        sd.line((0, y, w, y), fill=dark_rgb + (int(round(a * 255)),))
+    fade_end = int(h * 0.50)
+    for y in range(fade_end):
+        t = y / float(max(1, fade_end))
+        a = int(round(0.84 * (1.0 - t) * 255))
+        sd.line((0, y, w, y), fill=dark_rgb + (a,))
     return Image.alpha_composite(canvas.convert("RGBA"), scrim)
 
 
@@ -2068,108 +2046,42 @@ def tool_design_overlay(
             if latest_vis is not None and latest_vis.is_file():
                 resolved_bg = str(latest_vis)
 
-        # Full-bleed 9:16 hero visual
+        # Full-bleed 9:16 hero visual centered to preserve the lower-middle subject
         if resolved_bg:
             with Image.open(resolved_bg) as raw_bg:
-                canvas = _cover_crop(raw_bg, w, h, top_ratio=0.22).convert("RGBA")
+                canvas = _cover_crop(raw_bg, w, h, top_ratio=0.58).convert("RGBA")
         else:
             canvas = _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"])
 
-        # Smooth dark cinematic gradient scrim: clear upper hero -> deep #1A0E08 across text zone & bottom
-        scrim_dark = (26, 14, 8) if brand_cfg["brand_key"] == "culturegatha" else pal["bg_dark"]
+        # Light top-down dark gradient scrim behind the title only (lower 55% open & clean!)
+        scrim_dark = (24, 10, 5) if brand_cfg["brand_key"] == "culturegatha" else pal["bg_dark"]
         canvas = _apply_cinematic_jacket_scrim(canvas, dark_rgb=scrim_dark)
 
-        # Subtle museum-print gold corner hairlines at safe-zone edges (zero heavy parchment wall!)
-        corner_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        cd = ImageDraw.Draw(corner_layer)
-        gold_line = (232, 190, 98, 105) if brand_cfg["brand_key"] == "culturegatha" else pal["highlight"] + (105,)
-        m_x, top_sz, bot_sz, arm = 48, 294, 1626, 44
-        for (px, py, sx, sy) in (
-            (m_x, top_sz, 1, 1),
-            (w - m_x, top_sz, -1, 1),
-            (m_x, bot_sz, 1, -1),
-            (w - m_x, bot_sz, -1, -1),
-        ):
-            cd.line((px, py, px + sx * arm, py), fill=gold_line, width=2)
-            cd.line((px, py, px, py + sy * arm), fill=gold_line, width=2)
-        canvas = Image.alpha_composite(canvas, corner_layer)
-
-        # Subtle @culturegatha round emblem at top of the 1080x1350 safe zone (y ≈ 310)
+        # Round @culturegatha ("गाथा") emblem centered at top of 1080x1350 safe zone (y ≈ 310)
         emblem_radius = 44
-        emblem_cy = 342
+        emblem_cy = 310
         canvas = _draw_subtle_culturegatha_emblem(canvas, brand_cfg, w // 2, emblem_cy, radius=emblem_radius)
 
-        # Sleek thin gold-accented series badge directly below emblem (e.g. विसरलेला सुवर्णकाळ)
-        badge_text = (tag or "").strip()
-        if not badge_text and brand_cfg["brand_key"] == "culturegatha":
-            badge_text = "विसरलेला सुवर्णकाळ"
-        elif not badge_text:
-            badge_text = pill_label
-        badge_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        bd = ImageDraw.Draw(badge_layer)
-        pf = load_smart_font(badge_text, bold=True, size=27)
-        pw = bd.textlength(badge_text, font=pf)
-        pill_h = 48
-        pill_pad_x = 34
-        pill_y = emblem_cy + emblem_radius + 22  # y ≈ 408
-        px0 = (w - pw) / 2 - pill_pad_x
-        px1 = (w + pw) / 2 + pill_pad_x
-        bd.rounded_rectangle(
-            (px0, pill_y, px1, pill_y + pill_h),
-            radius=pill_h // 2,
-            fill=(26, 14, 8, 178),
-            outline=(232, 190, 98, 225),
-            width=2,
-        )
-        # Flanking tiny warm-saffron/gold diamond dots inside the sleek badge
-        dot_y = pill_y + pill_h // 2
-        for dot_x in (px0 + 16, px1 - 16):
-            bd.polygon([(dot_x, dot_y - 4), (dot_x + 4, dot_y), (dot_x, dot_y + 4), (dot_x - 4, dot_y)], fill=(236, 77, 37, 235))
-        bd.text(((w - pw) / 2, pill_y + 9), badge_text, font=pf, fill=(245, 228, 198, 250))
-        canvas = Image.alpha_composite(canvas, badge_layer)
-
-        # Dramatic bold Devanagari title in lower-middle third — NO enclosing box!
+        # Very large, bold Devanagari display title directly below emblem — NO enclosing box!
         measure_draw = ImageDraw.Draw(canvas)
-        max_tw = w - 136
+        max_tw = w - 128
         tf, tlines = _fit_wrapped_text(
             measure_draw,
             clean_title,
             bold=True,
-            max_size=102,
-            min_size=56,
+            max_size=96,
+            min_size=62,
             max_width=max_tw,
             max_lines=3,
-            line_spacing=1.18,
+            line_spacing=1.15,
         )
-        title_block_h = len(tlines) * int(round(tf.size * 1.18))
+        title_start_y = emblem_cy + emblem_radius + 24  # y ≈ 378
 
-        sf, slines = None, []
-        sub_block_h = 0
-        if clean_subtitle:
-            sf, slines = _fit_wrapped_text(
-                measure_draw,
-                clean_subtitle,
-                bold=False,
-                max_size=38,
-                min_size=26,
-                max_width=w - 170,
-                max_lines=2,
-                line_spacing=1.30,
-            )
-            sub_block_h = len(slines) * int(round(sf.size * 1.30))
-
-        # Anchor title + ornamental divider + subtitle comfortably above the safe-zone footer (y=1485)
-        divider_gap_top = 24
-        divider_gap_bot = 26
-        total_copy_h = title_block_h + (divider_gap_top + divider_gap_bot + sub_block_h if slines else 0)
-        title_start_y = max(895, min(1135, 1425 - total_copy_h))
-
-        # Royal palette: warm parchment #F5E4C6 with burnished warm gold #F9D142 / saffron accent on final line
         if brand_cfg["brand_key"] == "culturegatha":
             if len(tlines) >= 2:
-                title_fills = [(245, 228, 198, 255)] * (len(tlines) - 1) + [(249, 209, 66, 255)]
+                title_fills = [(249, 209, 66, 255)] * (len(tlines) - 1) + [(245, 228, 198, 255)]
             else:
-                title_fills = [(245, 228, 198, 255)]
+                title_fills = [(249, 209, 66, 255)]
         else:
             title_fills = [(255, 255, 255, 255)]
 
@@ -2180,67 +2092,53 @@ def tool_design_overlay(
             w / 2,
             title_start_y,
             title_fills,
-            line_spacing=1.18,
+            line_spacing=1.15,
             shadow_blur=14,
-            shadow_offset=(0, 8),
+            shadow_offset=(0, 6),
             stroke_width=2,
-            stroke_fill=(20, 9, 4, 225),
+            stroke_fill=(12, 5, 2, 230),
         )
 
-        # Thin ornamental gold divider line above the subtitle
-        div_y = int(after_title_y) + divider_gap_top - 6
-        canvas = _draw_ornamental_gold_divider(
-            canvas,
-            w // 2,
-            div_y,
-            width=420,
-            gold_rgb=(232, 190, 98),
-            accent_rgb=(236, 77, 37),
-        )
-
-        if sf and slines:
+        # Crisp white/cream subtitle hook directly below the title (lower 55% stays unobstructed!)
+        if clean_subtitle:
+            sf, slines = _fit_wrapped_text(
+                measure_draw,
+                clean_subtitle,
+                bold=True,
+                max_size=34,
+                min_size=24,
+                max_width=w - 150,
+                max_lines=2,
+                line_spacing=1.28,
+            )
             canvas, _ = _draw_cinematic_centered_text(
                 canvas,
                 slines,
                 sf,
                 w / 2,
-                div_y + divider_gap_bot,
-                [(245, 228, 198, 245)],
-                line_spacing=1.30,
-                shadow_blur=8,
-                shadow_offset=(0, 4),
+                int(after_title_y) + 18,
+                [(255, 255, 255, 255)],
+                line_spacing=1.28,
+                shadow_blur=12,
+                shadow_offset=(0, 6),
                 stroke_width=1,
-                stroke_fill=(18, 8, 4, 195),
+                stroke_fill=(12, 5, 2, 215),
             )
 
-        # Clean tagline + @culturegatha handle at bottom of the 1080x1350 safe zone (safely above y=1635)
-        tgf = load_smart_font(tagline, bold=True, size=27)
-        canvas, _ = _draw_cinematic_centered_text(
-            canvas,
-            [tagline],
-            tgf,
-            w / 2,
-            1495,
-            [(236, 217, 186, 240)],
-            line_spacing=1.2,
-            shadow_blur=6,
-            shadow_offset=(0, 3),
-            stroke_width=1,
-            stroke_fill=(18, 8, 4, 180),
-        )
-        hf = load_smart_font(handle, bold=True, size=28)
+        # Subtle unobtrusive @culturegatha handle at bottom of safe zone (does not cover hero art)
+        hf = load_smart_font(handle, bold=True, size=25)
         canvas, _ = _draw_cinematic_centered_text(
             canvas,
             [handle],
             hf,
             w / 2,
-            1544,
-            [(249, 209, 66, 255)],
+            1574,
+            [(245, 228, 198, 232)],
             line_spacing=1.2,
-            shadow_blur=6,
-            shadow_offset=(0, 3),
+            shadow_blur=8,
+            shadow_offset=(0, 4),
             stroke_width=1,
-            stroke_fill=(18, 8, 4, 190),
+            stroke_fill=(12, 5, 2, 200),
         )
 
         canvas.convert("RGB").save(out_png, format="PNG")
