@@ -68,15 +68,19 @@ jobs:
             echo "has_work=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install ffmpeg and Devanagari fonts
+      - name: Ensure ffmpeg and Devanagari fonts (fast)
         if: steps.check.outputs.has_work == 'true'
         run: |
+          PKGS=(fonts-lohit-deva)
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            PKGS+=(ffmpeg)
+          fi
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-lohit-deva
+          sudo apt-get install -y -qq --no-install-recommends "${PKGS[@]}"
 
       - name: Install AI Router & media dependencies
         if: steps.check.outputs.has_work == 'true'
-        run: pip install --upgrade requests google-genai yt-dlp Pillow numpy edge-tts gTTS
+        run: pip install -q --upgrade requests google-genai yt-dlp Pillow numpy edge-tts gTTS
 
       - name: Configure git bot identity
         if: steps.check.outputs.has_work == 'true'
@@ -87,6 +91,7 @@ jobs:
       - name: Run Gemini Function Calling AI Router for @theimpactstory & @culturegatha
         if: steps.check.outputs.has_work == 'true'
         env:
+          PYTHONUNBUFFERED: "1"
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -110,4 +115,4 @@ jobs:
           if [ -n "$INPUT_MESSAGE" ]; then
             ARGS+=(--message "$INPUT_MESSAGE")
           fi
-          python3 router.py "${ARGS[@]}"
+          python3 -u router.py "${ARGS[@]}"

@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import datetime as dt
 import json
 import os
@@ -43,6 +44,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -103,6 +106,33 @@ from automation.telegram_ingest import (
     wait_for_public_url,
 )
 
+# Explicit per-tool timeouts, caps, and encoding settings so a full Reel finishes in ~2-3 minutes
+# well under GitHub Actions' 15-minute job limit.
+ELEVENLABS_TIMEOUT_SEC = 60
+GEMINI_TTS_TIMEOUT_MS = 45_000
+EDGE_TTS_TIMEOUT_SEC = 35
+IMAGE_GEN_TIMEOUT_SEC = 90
+GEMINI_IMAGE_CALL_TIMEOUT_MS = 45_000
+GEMINI_ROUTER_TIMEOUT_MS = 90_000
+FFMPEG_SEGMENT_TIMEOUT_SEC = 60
+FFMPEG_FINAL_TIMEOUT_SEC = 120
+ROUTER_OVERALL_TIMEOUT_SEC = 600  # 10-minute soft ceiling to report cleanly before 15m Actions kill
+
+MAX_VISUALS_PER_RUN = 3
+MAX_SUBTITLE_SEGMENTS = 14
+REEL_FPS = 24
+PARALLEL_SAFE_TOOLS = frozenset({"generate_voiceover", "generate_visual", "design_overlay"})
+
+_LOG_LOCK = threading.Lock()
+
+
+def _log(msg: str) -> None:
+    """Emit timestamped stdout progress logs immediately (flush=True) for GitHub Actions visibility."""
+    ts = dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S")
+    with _LOG_LOCK:
+        print(f"[router {ts}Z] {msg}", flush=True)
+
+
 DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 
 # Strict explicit approval regex (English, Hindi, Marathi) — prevents accidental auto-publish
@@ -111,6 +141,19 @@ _APPROVAL_RE = re.compile(
     r"\b(?:approve|approved|confirm|confirmed|publish\s+(?:it|now|this|to)|post\s+(?:it|now|this)|go\s+ahead\s+(?:and\s+)?(?:publish|post)|yes[\s,]+(?:publish|post))\b"
     r"|प्रकाशीत|प्रकाशित|पोस्ट\s*कर|पब्लिश\s*कर|हो\s*,?\s*(?:पोस्ट|पब्लिश)"
     r"|पोस्ट\s*करो|पब्लिश\s*करो|हाँ\s*,?\s*(?:पोस्ट|पब्लिश)"
+    r")",
+    re.IGNORECASE,
+)
+
+# Explicit negation guard (English, Marathi, Hindi) — overrides _APPROVAL_RE (e.g. "पब्लिश करू नकोस")
+_PUBLISH_DENY_RE = re.compile(
+    r"(?:"
+    r"\b(?:do\s+not|don['’]t|never|without|no)\s+(?:auto[- ]?)?(?:publish|post)\b"
+    r"|\bpreview\s+only\b"
+    r"|(?:पब्लिश|पोस्ट|प्रकाशित|प्रकाशीत)\s*(?:(?:करू|कर)\s+)?नको(?:स|त)?"
+    r"|(?:पब्लिश|पोस्ट|प्रकाशित|प्रकाशीत)\s*(?:(?:करू|कर)\s+)?नका"
+    r"|(?:पब्लिश|पोस्ट)\s*मत\s*कर(?:ो|ना)?"
+    r"|मत\s*(?:पब्लिश|पोस्ट)"
     r")",
     re.IGNORECASE,
 )
@@ -282,7 +325,10 @@ def get_brand_profile(brand: str) -> dict[str, Any]:
 
 def is_explicit_publish_approval(user_text: str) -> bool:
     """Return True ONLY when user text explicitly approves/confirms publishing to Instagram."""
-    return bool(_APPROVAL_RE.search((user_text or "").strip()))
+    cleaned = (user_text or "").strip()
+    if not cleaned or _PUBLISH_DENY_RE.search(cleaned):
+        return False
+    return bool(_APPROVAL_RE.search(cleaned))
 
 
 def _probe_media_duration(path: Path) -> float:
@@ -326,21 +372,71 @@ class RouterContext:
     dry_run: bool = False
     git_push: bool = False
     explicit_publish_approved: bool = False
+    ack_id: int | None = None
+    started_at: float = field(default_factory=time.monotonic)
     generated_files: list[Path] = field(default_factory=list)
     tool_trace: list[dict[str, Any]] = field(default_factory=list)
+    progress_lines: list[str] = field(default_factory=list)
+    visual_count: int = 0
     preview_sent: bool = False
     published_result: dict[str, Any] | None = None
     pending_approval_update: dict[str, Any] | None = None
+    _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _reserved_paths: set[Path] = field(default_factory=set, repr=False)
+    _visual_paths: list[Path] = field(default_factory=list, repr=False)
 
     def next_file(self, stem: str, ext: str) -> Path:
+        """Reserve a unique file path in the workspace (thread-safe for parallel tool execution)."""
         self.workspace_dir.mkdir(parents=True, exist_ok=True)
         clean_ext = ext if ext.startswith(".") else f".{ext}"
-        idx = 1
-        while True:
-            cand = self.workspace_dir / (f"{stem}{clean_ext}" if idx == 1 else f"{stem}_{idx}{clean_ext}")
-            if not cand.exists():
-                return cand
-            idx += 1
+        with self._lock:
+            idx = 1
+            while True:
+                cand = self.workspace_dir / (f"{stem}{clean_ext}" if idx == 1 else f"{stem}_{idx}{clean_ext}")
+                if not cand.exists() and cand not in self._reserved_paths:
+                    self._reserved_paths.add(cand)
+                    return cand
+                idx += 1
+
+    def add_generated_file(self, path: Path) -> None:
+        with self._lock:
+            if path not in self.generated_files:
+                self.generated_files.append(path)
+
+    def try_claim_visual_slot(self) -> tuple[bool, Path | None]:
+        """Claim a visual generation slot up to MAX_VISUALS_PER_RUN; return (allowed, fallback_existing)."""
+        with self._lock:
+            if self.visual_count >= MAX_VISUALS_PER_RUN:
+                existing = self._visual_paths[-1] if self._visual_paths else None
+                return False, existing
+            self.visual_count += 1
+            return True, None
+
+    def record_visual_path(self, path: Path) -> None:
+        with self._lock:
+            if path not in self._visual_paths:
+                self._visual_paths.append(path)
+
+    def elapsed_sec(self) -> float:
+        return round(time.monotonic() - self.started_at, 1)
+
+    def record_tool_trace(self, entry: dict[str, Any]) -> None:
+        with self._lock:
+            self.tool_trace.append(entry)
+
+    def report_progress(self, status_line: str, *, push_telegram: bool = True) -> None:
+        """Log step progress to stdout (flush=True) and update the Telegram status message."""
+        _log(status_line)
+        with self._lock:
+            self.progress_lines.append(status_line)
+            lines_snapshot = list(self.progress_lines[-10:])
+        if push_telegram and self.ack_id and self.token and self.chat_id:
+            header = f"⚙️ AI Router progress ({self.elapsed_sec():.0f}s elapsed):"
+            body = header + "\n" + "\n".join(lines_snapshot)
+            try:
+                edit_telegram_message(self.ack_id, body, chat_id=self.chat_id, token=self.token)
+            except Exception as exc:
+                _log(f"Non-fatal Telegram progress edit failed: {exc}")
 
     def resolve_path(self, raw_path: str) -> Path:
         p = Path(raw_path)
@@ -390,19 +486,23 @@ def tool_generate_voiceover(
     voice_id: str = "",
 ) -> dict[str, Any]:
     """Generate Marathi/Hindi/English narration via ElevenLabs API with Gemini TTS & free TTS fallback."""
+    t0 = time.monotonic()
     clean_text = (text or "").strip()
     if not clean_text:
-        return {"ok": False, "error": "Voiceover text cannot be empty."}
+        return {"ok": False, "error": "Voiceover text cannot be empty.", "elapsed_sec": 0.0}
 
     resolved_vid, voice_label = _resolve_elevenlabs_voice_id(voice_id, clean_text)
     out_mp3 = ctx.next_file("voiceover", ".mp3")
     is_devanagari = _has_devanagari(clean_text)
+    provider_errors: list[str] = []
+    any_timeout = False
+    _log(f"generate_voiceover start: chars={len(clean_text)} voice={voice_label} devanagari={is_devanagari}")
 
-    # 1. Primary: ElevenLabs API (ELEVENLABS_API_KEY)
+    # 1. Primary: ElevenLabs API (ELEVENLABS_API_KEY) — strict 60s timeout, capped at 2 models
     el_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
     if el_key:
         default_model = "eleven_multilingual_v2" if is_devanagari else os.getenv("ELEVENLABS_MODEL_ID", "eleven_v4")
-        models_to_try = list(dict.fromkeys([default_model, "eleven_multilingual_v2", "eleven_v4"]))
+        models_to_try = list(dict.fromkeys([default_model, "eleven_multilingual_v2"]))[:2]
         url = f"https://api.elevenlabs.io/v1/text-to-speech/{resolved_vid}"
         headers = {
             "xi-api-key": el_key,
@@ -410,6 +510,7 @@ def tool_generate_voiceover(
             "Accept": "audio/mpeg",
         }
         for model_id in models_to_try:
+            call_t0 = time.monotonic()
             try:
                 resp = requests.post(
                     url,
@@ -425,12 +526,14 @@ def tool_generate_voiceover(
                             "use_speaker_boost": True,
                         },
                     },
-                    timeout=90,
+                    timeout=ELEVENLABS_TIMEOUT_SEC,
                 )
                 if resp.ok and len(resp.content) > 1000:
                     out_mp3.write_bytes(resp.content)
                     dur = _probe_media_duration(out_mp3) or round(max(4.0, len(clean_text.split()) / 2.3), 2)
-                    ctx.generated_files.append(out_mp3)
+                    ctx.add_generated_file(out_mp3)
+                    elapsed = round(time.monotonic() - t0, 2)
+                    _log(f"generate_voiceover OK via elevenlabs:{model_id} in {elapsed}s (audio={dur:.1f}s)")
                     return {
                         "ok": True,
                         "audio_path": str(out_mp3),
@@ -440,18 +543,33 @@ def tool_generate_voiceover(
                         "voice_id": resolved_vid,
                         "voice_label": voice_label,
                         "duration_sec": round(dur, 2),
+                        "elapsed_sec": elapsed,
                     }
-                print(f"[router] ElevenLabs ({model_id}) HTTP {resp.status_code}: {resp.text[:200]}")
+                msg = f"ElevenLabs({model_id}) HTTP {resp.status_code}: {resp.text[:160]}"
+                provider_errors.append(msg)
+                _log(msg)
+            except requests.Timeout:
+                any_timeout = True
+                msg = f"ElevenLabs({model_id}) timed out after {ELEVENLABS_TIMEOUT_SEC}s"
+                provider_errors.append(msg)
+                _log(msg)
+                break  # Don't burn another 60s retrying ElevenLabs after a hard timeout
             except Exception as exc:
-                print(f"[router] ElevenLabs ({model_id}) failed: {exc}")
+                msg = f"ElevenLabs({model_id}) failed in {time.monotonic() - call_t0:.1f}s: {exc}"
+                provider_errors.append(msg)
+                _log(msg)
 
-    # 2. Fallback 1: Gemini 3.8 Flash TTS (GEMINI_API_KEY)
+    # 2. Fallback 1: Gemini 3.8 Flash TTS (GEMINI_API_KEY) — strict 45s timeout
     gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if gemini_key:
+        call_t0 = time.monotonic()
         try:
             from google import genai
 
-            tts_client = genai.Client(api_key=gemini_key, http_options={"api_version": "v1beta"})
+            tts_client = genai.Client(
+                api_key=gemini_key,
+                http_options={"api_version": "v1beta", "timeout": GEMINI_TTS_TIMEOUT_MS},
+            )
             gemini_voice = "Aoede" if is_devanagari else "Kore"
             style_hint = (
                 "warm, respectful, expressive Marathi heritage storyteller"
@@ -482,11 +600,14 @@ def tool_generate_voiceover(
                 tmp_wav = out_mp3.with_suffix(".wav")
                 tmp_wav.write_bytes(raw_audio)
                 if shutil.which("ffmpeg"):
-                    subprocess.run(
-                        ["ffmpeg", "-v", "error", "-y", "-i", str(tmp_wav), "-c:a", "libmp3lame", "-b:a", "128k", str(out_mp3)],
-                        check=False,
-                        timeout=60,
-                    )
+                    try:
+                        subprocess.run(
+                            ["ffmpeg", "-v", "error", "-y", "-i", str(tmp_wav), "-c:a", "libmp3lame", "-b:a", "128k", str(out_mp3)],
+                            check=False,
+                            timeout=30,
+                        )
+                    except subprocess.TimeoutExpired:
+                        _log("Gemini TTS wav->mp3 transcode timed out after 30s; keeping wav")
                     if out_mp3.exists() and out_mp3.stat().st_size > 1000:
                         tmp_wav.unlink(missing_ok=True)
                         final_path = out_mp3
@@ -495,7 +616,9 @@ def tool_generate_voiceover(
                 else:
                     final_path = tmp_wav
                 dur = _probe_media_duration(final_path) or round(max(4.0, len(clean_text.split()) / 2.3), 2)
-                ctx.generated_files.append(final_path)
+                ctx.add_generated_file(final_path)
+                elapsed = round(time.monotonic() - t0, 2)
+                _log(f"generate_voiceover OK via gemini_tts in {elapsed}s (audio={dur:.1f}s)")
                 return {
                     "ok": True,
                     "audio_path": str(final_path),
@@ -503,11 +626,18 @@ def tool_generate_voiceover(
                     "provider": "gemini_tts",
                     "voice_id": gemini_voice,
                     "duration_sec": round(dur, 2),
+                    "elapsed_sec": elapsed,
                 }
+            provider_errors.append("Gemini TTS returned empty audio")
         except Exception as exc:
-            print(f"[router] Gemini TTS fallback failed: {exc}")
+            if "timeout" in str(exc).lower() or isinstance(exc, TimeoutError):
+                any_timeout = True
+            msg = f"Gemini TTS failed in {time.monotonic() - call_t0:.1f}s: {exc}"
+            provider_errors.append(msg)
+            _log(msg)
 
     # 3. Fallback 2: Free edge-tts (neural Marathi mr-IN-AarohiNeural / Indian English en-IN-NeerjaNeural)
+    call_t0 = time.monotonic()
     try:
         import edge_tts
 
@@ -517,10 +647,12 @@ def tool_generate_voiceover(
             comm = edge_tts.Communicate(clean_text, voice=edge_voice)
             await comm.save(str(out_mp3))
 
-        asyncio.run(_run_edge())
+        asyncio.run(asyncio.wait_for(_run_edge(), timeout=EDGE_TTS_TIMEOUT_SEC))
         if out_mp3.exists() and out_mp3.stat().st_size > 1000:
             dur = _probe_media_duration(out_mp3) or round(max(4.0, len(clean_text.split()) / 2.3), 2)
-            ctx.generated_files.append(out_mp3)
+            ctx.add_generated_file(out_mp3)
+            elapsed = round(time.monotonic() - t0, 2)
+            _log(f"generate_voiceover OK via edge_tts_free in {elapsed}s (audio={dur:.1f}s)")
             return {
                 "ok": True,
                 "audio_path": str(out_mp3),
@@ -528,20 +660,31 @@ def tool_generate_voiceover(
                 "provider": "edge_tts_free",
                 "voice_id": edge_voice,
                 "duration_sec": round(dur, 2),
+                "elapsed_sec": elapsed,
             }
+    except asyncio.TimeoutError:
+        any_timeout = True
+        msg = f"edge-tts timed out after {EDGE_TTS_TIMEOUT_SEC}s"
+        provider_errors.append(msg)
+        _log(msg)
     except Exception as exc:
-        print(f"[router] edge-tts fallback failed: {exc}")
+        msg = f"edge-tts failed in {time.monotonic() - call_t0:.1f}s: {exc}"
+        provider_errors.append(msg)
+        _log(msg)
 
-    # 4. Fallback 3: Free gTTS
+    # 4. Fallback 3: Free gTTS (bounded to 30s)
+    call_t0 = time.monotonic()
     try:
         from gtts import gTTS
 
         lang_code = "mr" if is_devanagari else "en"
-        tts = gTTS(text=clean_text, lang=lang_code, slow=False)
+        tts = gTTS(text=clean_text, lang=lang_code, slow=False, timeout=30)
         tts.save(str(out_mp3))
         if out_mp3.exists() and out_mp3.stat().st_size > 1000:
             dur = _probe_media_duration(out_mp3) or round(max(4.0, len(clean_text.split()) / 2.3), 2)
-            ctx.generated_files.append(out_mp3)
+            ctx.add_generated_file(out_mp3)
+            elapsed = round(time.monotonic() - t0, 2)
+            _log(f"generate_voiceover OK via gtts_free in {elapsed}s (audio={dur:.1f}s)")
             return {
                 "ok": True,
                 "audio_path": str(out_mp3),
@@ -549,13 +692,20 @@ def tool_generate_voiceover(
                 "provider": "gtts_free",
                 "voice_id": lang_code,
                 "duration_sec": round(dur, 2),
+                "elapsed_sec": elapsed,
             }
     except Exception as exc:
-        print(f"[router] gTTS fallback failed: {exc}")
+        msg = f"gTTS failed in {time.monotonic() - call_t0:.1f}s: {exc}"
+        provider_errors.append(msg)
+        _log(msg)
 
+    elapsed = round(time.monotonic() - t0, 2)
+    detail = " | ".join(provider_errors[-3:]) if provider_errors else "No TTS provider configured"
     return {
         "ok": False,
-        "error": "All TTS providers failed (set ELEVENLABS_API_KEY, GEMINI_API_KEY, or install edge-tts/gTTS).",
+        "timed_out": any_timeout,
+        "elapsed_sec": elapsed,
+        "error": f"All TTS providers failed ({detail}).",
     }
 
 
@@ -576,14 +726,48 @@ def tool_generate_visual(
     aspect_ratio: str = "9:16",
     style: str = "culturegatha",
 ) -> dict[str, Any]:
-    """Generate a brand-aligned visual via Gemini Image Gen (Nano Banana) with OpenAI/stock fallback."""
+    """Generate a brand-aligned visual via Gemini Image Gen (Nano Banana) with strict 90s budget & cap."""
+    t0 = time.monotonic()
     clean_prompt = (prompt or "").strip()
     if not clean_prompt:
-        return {"ok": False, "error": "Visual prompt cannot be empty."}
+        return {"ok": False, "error": "Visual prompt cannot be empty.", "elapsed_sec": 0.0}
 
     norm_ratio = _normalize_aspect_ratio(aspect_ratio)
     brand = get_brand_profile(style)
+
+    # Cap total generated visuals per run so a Reel stays fast and well under Actions timeout
+    allowed, reused_visual = ctx.try_claim_visual_slot()
+    if not allowed:
+        if reused_visual is not None and reused_visual.is_file():
+            _log(f"generate_visual capped at {MAX_VISUALS_PER_RUN} visuals/run; reusing {reused_visual.name}")
+            with Image.open(reused_visual) as im:
+                rw, rh = im.size
+            return {
+                "ok": True,
+                "capped": True,
+                "image_path": str(reused_visual),
+                "rel_path": ctx.to_rel_path(reused_visual),
+                "aspect_ratio": norm_ratio,
+                "brand": brand["brand_key"],
+                "provider": "reused_cap",
+                "width": rw,
+                "height": rh,
+                "elapsed_sec": round(time.monotonic() - t0, 2),
+                "note": f"Visual cap ({MAX_VISUALS_PER_RUN}/run) reached; reusing existing visual.",
+            }
+        _log(f"generate_visual capped at {MAX_VISUALS_PER_RUN} visuals/run (parallel slots full)")
+        return {
+            "ok": False,
+            "capped": True,
+            "elapsed_sec": round(time.monotonic() - t0, 2),
+            "error": f"Visual cap ({MAX_VISUALS_PER_RUN} visuals per run) reached; proceed with the {MAX_VISUALS_PER_RUN} visuals already generated.",
+        }
+
     out_png = ctx.next_file("visual", ".png")
+    deadline = t0 + IMAGE_GEN_TIMEOUT_SEC
+    provider_errors: list[str] = []
+    any_timeout = False
+    _log(f"generate_visual start -> {out_png.name} ratio={norm_ratio} brand={brand['brand_key']} budget={IMAGE_GEN_TIMEOUT_SEC}s")
 
     if brand["brand_key"] == "culturegatha":
         style_suffix = (
@@ -604,28 +788,27 @@ def tool_generate_visual(
         extra_style = f" Requested aesthetic: {style.strip()}."
     full_prompt = f"{clean_prompt}\n\n{style_suffix}{extra_style}"
 
-    # 1. Primary: Gemini Image Generation (Nano Banana 3 / 2.1 / 2 Lite)
+    # 1. Primary: Gemini Image Generation (fast default gemini-nano-banana-2.1, max 1 fallback, 1K size, <=90s total)
     gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if gemini_key:
         try:
             from google import genai
 
-            img_client = genai.Client(
-                api_key=gemini_key,
-                http_options={"api_version": "v1beta", "timeout": 180_000},
-            )
-            primary_img_model = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-nano-banana-3").strip()
-            img_models = list(
-                dict.fromkeys(
-                    [
-                        primary_img_model,
-                        "gemini-nano-banana-2.1",
-                        "gemini-3.1-flash-lite-image",
-                    ]
-                )
-            )
+            primary_img_model = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-nano-banana-2.1").strip()
+            img_models = list(dict.fromkeys([primary_img_model, "gemini-3.1-flash-lite-image"]))[:2]
             for model_name in img_models:
+                rem_ms = int((deadline - time.monotonic()) * 1000)
+                if rem_ms < 5_000:
+                    any_timeout = True
+                    provider_errors.append(f"Image generation budget ({IMAGE_GEN_TIMEOUT_SEC}s) exhausted before {model_name}")
+                    break
+                call_timeout_ms = min(GEMINI_IMAGE_CALL_TIMEOUT_MS, rem_ms)
+                call_t0 = time.monotonic()
                 try:
+                    img_client = genai.Client(
+                        api_key=gemini_key,
+                        http_options={"api_version": "v1beta", "timeout": call_timeout_ms},
+                    )
                     resp = img_client.interactions.create(
                         model=model_name,
                         input=full_prompt,
@@ -634,13 +817,17 @@ def tool_generate_visual(
                             "type": "image",
                             "mime_type": "image/png",
                             "aspect_ratio": norm_ratio,
+                            "image_size": "1K",
                         },
                     )
                     if getattr(resp, "output_image", None) and resp.output_image.data:
                         out_png.write_bytes(base64.b64decode(resp.output_image.data))
                         with Image.open(out_png) as im:
                             w, h = im.size
-                        ctx.generated_files.append(out_png)
+                        ctx.add_generated_file(out_png)
+                        ctx.record_visual_path(out_png)
+                        elapsed = round(time.monotonic() - t0, 2)
+                        _log(f"generate_visual OK -> {out_png.name} via gemini:{model_name} ({w}x{h}) in {elapsed}s")
                         return {
                             "ok": True,
                             "image_path": str(out_png),
@@ -651,16 +838,26 @@ def tool_generate_visual(
                             "width": w,
                             "height": h,
                             "ai_generated": True,
+                            "elapsed_sec": elapsed,
                             "rights_note": "AI-generated visual (label as AI visual per Culture Gatha rules if realistic).",
                         }
+                    provider_errors.append(f"Gemini {model_name} returned no image")
                 except Exception as exc:
-                    print(f"[router] Gemini image model {model_name} failed: {exc}")
+                    if "timeout" in str(exc).lower() or isinstance(exc, TimeoutError):
+                        any_timeout = True
+                    msg = f"Gemini image {model_name} failed in {time.monotonic() - call_t0:.1f}s: {exc}"
+                    provider_errors.append(msg)
+                    _log(msg)
         except Exception as exc:
-            print(f"[router] Gemini image client init failed: {exc}")
+            msg = f"Gemini image client init failed: {exc}"
+            provider_errors.append(msg)
+            _log(msg)
 
-    # 2. Fallback 1: OpenAI Image API if OPENAI_API_KEY is configured
+    # 2. Fallback 1: OpenAI Image API if OPENAI_API_KEY is configured and budget remains
     openai_key = os.getenv("OPENAI_API_KEY", "").strip()
-    if openai_key:
+    rem_sec = deadline - time.monotonic()
+    if openai_key and rem_sec >= 10:
+        call_t0 = time.monotonic()
         try:
             size_map = {
                 "9:16": "1024x1536",
@@ -677,7 +874,7 @@ def tool_generate_visual(
                     "prompt": full_prompt[:3800],
                     "size": size_map.get(norm_ratio, "1024x1536"),
                 },
-                timeout=120,
+                timeout=min(45, max(10, int(rem_sec))),
             )
             if resp.ok:
                 item = (resp.json().get("data") or [{}])[0]
@@ -685,7 +882,10 @@ def tool_generate_visual(
                     out_png.write_bytes(base64.b64decode(item["b64_json"]))
                     with Image.open(out_png) as im:
                         w, h = im.size
-                    ctx.generated_files.append(out_png)
+                    ctx.add_generated_file(out_png)
+                    ctx.record_visual_path(out_png)
+                    elapsed = round(time.monotonic() - t0, 2)
+                    _log(f"generate_visual OK -> {out_png.name} via openai_image ({w}x{h}) in {elapsed}s")
                     return {
                         "ok": True,
                         "image_path": str(out_png),
@@ -696,57 +896,77 @@ def tool_generate_visual(
                         "width": w,
                         "height": h,
                         "ai_generated": True,
+                        "elapsed_sec": elapsed,
                     }
+            provider_errors.append(f"OpenAI HTTP {resp.status_code}: {resp.text[:120]}")
+        except requests.Timeout:
+            any_timeout = True
+            msg = f"OpenAI image fallback timed out after {time.monotonic() - call_t0:.1f}s"
+            provider_errors.append(msg)
+            _log(msg)
         except Exception as exc:
-            print(f"[router] OpenAI image fallback failed: {exc}")
+            msg = f"OpenAI image fallback failed: {exc}"
+            provider_errors.append(msg)
+            _log(msg)
 
-    # 3. Fallback 2: Real documentary photo via Pexels / Wikimedia Commons
-    try:
-        from automation.media_fetcher import PexelsClient, WikimediaCommonsClient
+    # 3. Fallback 2: Real documentary photo via Pexels / Wikimedia Commons if budget remains
+    rem_sec = deadline - time.monotonic()
+    if rem_sec >= 8:
+        try:
+            from automation.media_fetcher import PexelsClient, WikimediaCommonsClient
 
-        queries = [clean_prompt[:90], "Maharashtra temple heritage India" if brand["brand_key"] == "culturegatha" else "India community sunrise"]
-        media = None
-        pexels = PexelsClient()
-        if pexels.api_key:
-            try:
-                media = pexels.fetch_photo(queries, ctx.workspace_dir, filename=out_png.stem + ".jpg")
-            except Exception:
-                media = None
-        if media is None:
-            wiki = WikimediaCommonsClient()
-            try:
-                media = wiki.fetch_photo(queries, ctx.workspace_dir, filename=out_png.stem + ".jpg")
-            except Exception:
-                media = None
-        if media is not None and media.path.is_file():
-            with Image.open(media.path) as im:
-                im.convert("RGB").save(out_png, format="PNG")
-                w, h = im.size
-            try:
-                media.path.unlink(missing_ok=True)
-            except OSError:
-                pass
-            ctx.generated_files.append(out_png)
-            return {
-                "ok": True,
-                "image_path": str(out_png),
-                "rel_path": ctx.to_rel_path(out_png),
-                "aspect_ratio": norm_ratio,
-                "brand": brand["brand_key"],
-                "provider": f"stock:{media.source_label}",
-                "width": w,
-                "height": h,
-                "ai_generated": False,
-            }
-    except Exception as exc:
-        print(f"[router] Stock photo fallback failed: {exc}")
+            queries = [clean_prompt[:90], "Maharashtra temple heritage India" if brand["brand_key"] == "culturegatha" else "India community sunrise"]
+            media = None
+            pexels = PexelsClient()
+            if pexels.api_key:
+                try:
+                    media = pexels.fetch_photo(queries, ctx.workspace_dir, filename=out_png.stem + ".jpg")
+                except Exception:
+                    media = None
+            if media is None and (deadline - time.monotonic()) >= 5:
+                wiki = WikimediaCommonsClient()
+                try:
+                    media = wiki.fetch_photo(queries, ctx.workspace_dir, filename=out_png.stem + ".jpg")
+                except Exception:
+                    media = None
+            if media is not None and media.path.is_file():
+                with Image.open(media.path) as im:
+                    im.convert("RGB").save(out_png, format="PNG")
+                    w, h = im.size
+                try:
+                    media.path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+                ctx.add_generated_file(out_png)
+                ctx.record_visual_path(out_png)
+                elapsed = round(time.monotonic() - t0, 2)
+                _log(f"generate_visual OK -> {out_png.name} via stock:{media.source_label} ({w}x{h}) in {elapsed}s")
+                return {
+                    "ok": True,
+                    "image_path": str(out_png),
+                    "rel_path": ctx.to_rel_path(out_png),
+                    "aspect_ratio": norm_ratio,
+                    "brand": brand["brand_key"],
+                    "provider": f"stock:{media.source_label}",
+                    "width": w,
+                    "height": h,
+                    "ai_generated": False,
+                    "elapsed_sec": elapsed,
+                }
+        except Exception as exc:
+            msg = f"Stock photo fallback failed: {exc}"
+            provider_errors.append(msg)
+            _log(msg)
 
     # 4. Final resilient fallback: procedural brand-palette textured canvas so downstream design/video never crashes
     dims_map = {"9:16": (1080, 1920), "4:5": (1080, 1350), "16:9": (1920, 1080), "1:1": (1080, 1080)}
     w, h = dims_map.get(norm_ratio, (1080, 1920))
     bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
     bg.convert("RGB").save(out_png, format="PNG")
-    ctx.generated_files.append(out_png)
+    ctx.add_generated_file(out_png)
+    ctx.record_visual_path(out_png)
+    elapsed = round(time.monotonic() - t0, 2)
+    _log(f"generate_visual fallback -> {out_png.name} via procedural_brand_backdrop in {elapsed}s (timeout={any_timeout})")
     return {
         "ok": True,
         "image_path": str(out_png),
@@ -757,6 +977,9 @@ def tool_generate_visual(
         "width": w,
         "height": h,
         "ai_generated": False,
+        "timed_out": any_timeout,
+        "elapsed_sec": elapsed,
+        "warnings": provider_errors[-2:],
     }
 
 
@@ -1036,7 +1259,7 @@ def tool_design_overlay(
         draw.text((card_box[2] - hw - 32, card_box[3] - 40), handle, font=hf, fill=pal["parchment"] + (210,))
 
         canvas.save(out_png, format="PNG")
-        ctx.generated_files.append(out_png)
+        ctx.add_generated_file(out_png)
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1078,7 +1301,7 @@ def tool_design_overlay(
         _draw_brand_badge(canvas, draw, brand_cfg, w - 185, h // 2, radius=96)
 
         canvas.convert("RGB").save(out_png, format="PNG")
-        ctx.generated_files.append(out_png)
+        ctx.add_generated_file(out_png)
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1153,7 +1376,7 @@ def tool_design_overlay(
         draw.text(((w - hw) / 2, 1550), handle, font=hf, fill=pal["highlight"] + (255,))
 
         canvas.convert("RGB").save(out_png, format="PNG")
-        ctx.generated_files.append(out_png)
+        ctx.add_generated_file(out_png)
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1196,7 +1419,7 @@ def tool_design_overlay(
         draw.text(((w - hw) / 2, 1600), handle, font=hf, fill=pal["highlight"] + (255,))
 
         canvas.convert("RGB").save(out_png, format="PNG")
-        ctx.generated_files.append(out_png)
+        ctx.add_generated_file(out_png)
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1246,7 +1469,7 @@ def tool_design_overlay(
         _draw_brand_badge(canvas, draw, brand_cfg, w - 150, 145, radius=68)
 
     canvas.convert("RGB").save(out_png, format="PNG")
-    ctx.generated_files.append(out_png)
+    ctx.add_generated_file(out_png)
     return {
         "ok": True,
         "file_path": str(out_png),
@@ -1265,16 +1488,34 @@ def tool_design_overlay(
 # =============================================================================
 
 
-def _render_subtitle_overlay_png(text: str, brand: dict[str, Any], out_path: Path, w: int = 1080, h: int = 1920) -> Path:
-    """Render a crisp RGBA subtitle overlay PNG using Pillow + RAQM (supports Marathi conjuncts cleanly)."""
+def _render_subtitle_overlay_png(
+    text: str,
+    brand: dict[str, Any],
+    out_path: Path,
+    w: int = 1080,
+    h: int = 1920,
+) -> tuple[Path, int]:
+    """Render a tightly-cropped RGBA subtitle pill PNG using Pillow + RAQM (14x faster ffmpeg alpha-blend).
+
+    Returns (png_path, y_offset_on_canvas).
+    """
     pal = brand["_palette"]
-    canvas = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(canvas)
+    scratch = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    sdraw = ImageDraw.Draw(scratch)
     max_tw = w - 180
-    font, lines = _fit_wrapped_text(draw, text.strip(), bold=True, max_size=46, min_size=30, max_width=max_tw, max_lines=3, line_spacing=1.28)
+    font, lines = _fit_wrapped_text(
+        sdraw,
+        text.strip(),
+        bold=True,
+        max_size=46,
+        min_size=30,
+        max_width=max_tw,
+        max_lines=3,
+        line_spacing=1.28,
+    )
     if not lines:
-        canvas.save(out_path, format="PNG")
-        return out_path
+        Image.new("RGBA", (2, 2), (0, 0, 0, 0)).save(out_path, format="PNG")
+        return out_path, 1400
 
     lh = int(round(font.size * 1.28))
     block_h = len(lines) * lh
@@ -1282,13 +1523,18 @@ def _render_subtitle_overlay_png(text: str, brand: dict[str, Any], out_path: Pat
     box_h = block_h + 2 * box_pad_y
     # Keep strictly inside Instagram Reel safe zone (above y=1550 bottom chrome)
     box_bottom = 1520
-    box_top = box_bottom - box_h
-    max_line_w = max(draw.textlength(ln, font=font) for ln in lines)
+    box_top = max(0, box_bottom - box_h)
+    max_line_w = max(sdraw.textlength(ln, font=font) for ln in lines)
     box_w = min(w - 110, int(max_line_w) + 84)
-    box_left = (w - box_w) // 2
+
+    pad = 4
+    crop_w = box_w + 2 * pad
+    crop_h = box_h + 2 * pad
+    canvas = Image.new("RGBA", (crop_w, crop_h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas)
 
     draw.rounded_rectangle(
-        (box_left, box_top, box_left + box_w, box_bottom),
+        (pad, pad, pad + box_w, pad + box_h),
         radius=26,
         fill=pal["bg_dark"] + (218,),
         outline=pal["highlight"] + (230,),
@@ -1298,15 +1544,15 @@ def _render_subtitle_overlay_png(text: str, brand: dict[str, Any], out_path: Pat
         draw,
         lines,
         font,
-        w / 2,
-        box_top + box_pad_y - 4,
+        crop_w / 2,
+        pad + box_pad_y - 4,
         pal["text_light"] + (255,),
         line_spacing=1.28,
         stroke_width=2,
         stroke_fill=(0, 0, 0, 200),
     )
     canvas.save(out_path, format="PNG")
-    return out_path
+    return out_path, max(0, box_top - pad)
 
 
 def _render_reel_frame_overlay(brand: dict[str, Any], out_path: Path, w: int = 1080, h: int = 1920) -> Path:
@@ -1410,10 +1656,11 @@ def tool_render_reel_video(
     cover_path: str = "",
     tagline: str = "",
 ) -> dict[str, Any]:
-    """Stitch voiceover + visuals + burned-in Marathi/English subtitles + end card into an MP4 using ffmpeg."""
+    """Stitch voiceover + visuals + burned-in Marathi/English subtitles + end card into an MP4 using fast ffmpeg."""
+    t0 = time.monotonic()
     ffmpeg_bin = shutil.which("ffmpeg")
     if not ffmpeg_bin:
-        return {"ok": False, "error": "ffmpeg is not installed in the runner environment."}
+        return {"ok": False, "error": "ffmpeg is not installed in the runner environment.", "elapsed_sec": 0.0}
 
     brand_cfg = get_brand_profile(brand)
     vo_file = ctx.resolve_path(voiceover_path) if voiceover_path else None
@@ -1431,8 +1678,11 @@ def tool_render_reel_video(
         if cp.is_file() and cp not in visual_files:
             visual_files.insert(0, cp)
 
+    # Cap visuals to at most 4 (e.g. cover + 3 scene visuals) so segment rendering stays well under 60s
+    visual_files = visual_files[:4]
+
     out_mp4 = ctx.next_file("reel", ".mp4")
-    fps = 30
+    fps = REEL_FPS
     w, h = 1080, 1920
     end_card_dur = 2.5
 
@@ -1444,7 +1694,12 @@ def tool_render_reel_video(
     vo_offset = 0.25
     speech_end = vo_offset + vo_dur + 0.35
     total_dur = round(speech_end + end_card_dur, 2)
-    timed_subs = _normalize_script_segments(list(script_segments or []), vo_dur, vo_offset=vo_offset)
+    timed_subs = _normalize_script_segments(list(script_segments or []), vo_dur, vo_offset=vo_offset)[:MAX_SUBTITLE_SEGMENTS]
+
+    _log(
+        f"render_reel_video start: visuals={len(visual_files)} subs={len(timed_subs)} "
+        f"vo_dur={vo_dur:.1f}s total={total_dur:.1f}s fps={fps} preset=ultrafast"
+    )
 
     with tempfile.TemporaryDirectory(prefix="router_reel_") as td:
         work = Path(td)
@@ -1455,6 +1710,7 @@ def tool_render_reel_video(
             visual_files = [fallback_bg]
 
         # 1. Build video segments across speech_end + end card
+        seg_t0 = time.monotonic()
         seg_paths: list[Path] = []
         n_vis = len(visual_files)
         shot_dur = speech_end / max(1, n_vis)
@@ -1462,94 +1718,125 @@ def tool_render_reel_video(
         for idx, vf_path in enumerate(visual_files):
             seg_out = work / f"seg_{idx:02d}.mp4"
             dur = round(shot_dur, 3)
+            s_t0 = time.monotonic()
             if vf_path.suffix.lower() in video_exts:
                 vf = (
-                    f"fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase:flags=lanczos,"
+                    f"fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase:flags=fast_bilinear,"
                     f"crop={w}:{h},setsar=1,format=yuv420p"
                 )
                 cmd = [
                     ffmpeg_bin, "-v", "error", "-y", "-stream_loop", "-1",
                     "-t", f"{dur:.3f}", "-i", str(vf_path), "-an", "-vf", vf,
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", str(fps),
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-threads", "0",
+                    "-pix_fmt", "yuv420p", "-r", str(fps),
                     str(seg_out),
                 ]
             else:
-                # Smooth Ken Burns push-in for still visuals
+                # Pre-scale ONCE in Pillow to 1160x2062 (7.4% zoom margin) & feed single frame to zoompan
+                # (avoids -loop 1 + 4K per-frame software rescaling that previously took 6-10+ min!)
+                pre_jpg = work / f"pre_{idx:02d}.jpg"
+                with Image.open(vf_path) as im:
+                    _cover_crop(im, 1160, 2062).save(pre_jpg, format="JPEG", quality=90)
                 frames = max(1, int(round(dur * fps)))
                 vf = (
-                    f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase,crop={w * 2}:{h * 2},"
-                    f"zoompan=z='1.02+0.08*on/{frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':"
-                    f"d=1:s={w}x{h}:fps={fps},setsar=1,format=yuv420p"
+                    f"zoompan=z='1.0+0.06*on/{frames}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':"
+                    f"d={frames}:s={w}x{h}:fps={fps},setsar=1,format=yuv420p"
                 )
                 cmd = [
-                    ffmpeg_bin, "-v", "error", "-y", "-loop", "1", "-framerate", str(fps),
-                    "-t", f"{dur:.3f}", "-i", str(vf_path), "-vf", vf,
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", str(fps),
-                    "-t", f"{dur:.3f}", str(seg_out),
+                    ffmpeg_bin, "-v", "error", "-y",
+                    "-i", str(pre_jpg),
+                    "-vf", vf,
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-threads", "0",
+                    "-pix_fmt", "yuv420p", "-r", str(fps), "-t", f"{dur:.3f}",
+                    str(seg_out),
                 ]
-            res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+            try:
+                res = subprocess.run(cmd, capture_output=True, text=True, timeout=FFMPEG_SEGMENT_TIMEOUT_SEC)
+            except subprocess.TimeoutExpired:
+                elapsed = round(time.monotonic() - t0, 2)
+                msg = f"ffmpeg segment {idx + 1}/{n_vis} timed out after {FFMPEG_SEGMENT_TIMEOUT_SEC}s"
+                _log(msg)
+                return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
             if res.returncode != 0:
-                return {"ok": False, "error": f"ffmpeg segment render failed: {res.stderr[-300:]}"}
+                elapsed = round(time.monotonic() - t0, 2)
+                return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg segment {idx + 1} failed: {res.stderr[-300:]}"}
+            _log(f"render_reel_video segment {idx + 1}/{n_vis} ({dur:.1f}s clip) rendered in {time.monotonic() - s_t0:.1f}s")
             seg_paths.append(seg_out)
 
         # End card segment
+        end_t0 = time.monotonic()
         end_png = _render_end_card_png(brand_cfg, tagline, work / "end_card.png", w=w, h=h)
         end_mp4 = work / "seg_end.mp4"
-        res_end = subprocess.run(
-            [
-                ffmpeg_bin, "-v", "error", "-y", "-loop", "1", "-framerate", str(fps),
-                "-t", f"{end_card_dur:.3f}", "-i", str(end_png),
-                "-vf", f"scale={w}:{h},setsar=1,format=yuv420p",
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-r", str(fps),
-                str(end_mp4),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=90,
-        )
+        try:
+            res_end = subprocess.run(
+                [
+                    ffmpeg_bin, "-v", "error", "-y", "-loop", "1", "-framerate", str(fps),
+                    "-t", f"{end_card_dur:.3f}", "-i", str(end_png),
+                    "-vf", f"scale={w}:{h},setsar=1,format=yuv420p",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-tune", "stillimage", "-threads", "0",
+                    "-pix_fmt", "yuv420p", "-r", str(fps),
+                    str(end_mp4),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            elapsed = round(time.monotonic() - t0, 2)
+            msg = "ffmpeg end-card render timed out after 30s"
+            _log(msg)
+            return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
         if res_end.returncode != 0:
-            return {"ok": False, "error": f"ffmpeg end-card render failed: {res_end.stderr[-300:]}"}
+            elapsed = round(time.monotonic() - t0, 2)
+            return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg end-card render failed: {res_end.stderr[-300:]}"}
         seg_paths.append(end_mp4)
+        _log(f"render_reel_video segments+end_card done in {time.monotonic() - seg_t0:.1f}s (end_card={time.monotonic() - end_t0:.1f}s)")
 
         concat_list = work / "concat.txt"
         concat_list.write_text("".join(f"file '{p}'\n" for p in seg_paths), encoding="utf-8")
         base_video = work / "base_video.mp4"
-        res_cat = subprocess.run(
-            [ffmpeg_bin, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(base_video)],
-            capture_output=True,
-            text=True,
-            timeout=120,
-        )
+        try:
+            res_cat = subprocess.run(
+                [ffmpeg_bin, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(base_video)],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+        except subprocess.TimeoutExpired:
+            elapsed = round(time.monotonic() - t0, 2)
+            msg = "ffmpeg concat timed out after 30s"
+            _log(msg)
+            return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
         if res_cat.returncode != 0:
-            return {"ok": False, "error": f"ffmpeg concat failed: {res_cat.stderr[-300:]}"}
+            elapsed = round(time.monotonic() - t0, 2)
+            return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg concat failed: {res_cat.stderr[-300:]}"}
 
-        # 2. Composite brand frame + timed Devanagari/Latin subtitle PNG overlays + audio
+        # 2. Composite brand frame + tightly-cropped timed Marathi/English subtitle PNG overlays + audio
+        comp_t0 = time.monotonic()
         frame_png = _render_reel_frame_overlay(brand_cfg, work / "frame_overlay.png", w=w, h=h)
-        sub_pngs: list[tuple[Path, float, float]] = []
-        for idx, seg in enumerate(timed_subs[:24]):
-            sp = _render_subtitle_overlay_png(seg["text"], brand_cfg, work / f"sub_{idx:02d}.png", w=w, h=h)
-            sub_pngs.append((sp, float(seg["start"]), float(seg["end"])))
+        sub_pngs: list[tuple[Path, int, float, float]] = []
+        for idx, seg in enumerate(timed_subs):
+            sp, sub_y = _render_subtitle_overlay_png(seg["text"], brand_cfg, work / f"sub_{idx:02d}.png", w=w, h=h)
+            sub_pngs.append((sp, sub_y, float(seg["start"]), float(seg["end"])))
 
         ff_inputs: list[str] = ["-i", str(base_video), "-i", str(frame_png)]
-        for sp, _, _ in sub_pngs:
+        for sp, _, _, _ in sub_pngs:
             ff_inputs.extend(["-i", str(sp)])
 
-        audio_input_idx: int | None = None
+        audio_input_idx = 2 + len(sub_pngs)
         if vo_file is not None:
-            audio_input_idx = 2 + len(sub_pngs)
             ff_inputs.extend(["-i", str(vo_file)])
         else:
             # Silent stereo track so Instagram Reels always has a valid AAC audio stream
-            audio_input_idx = 2 + len(sub_pngs)
             ff_inputs.extend(["-f", "lavfi", "-t", f"{total_dur:.2f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"])
 
-        # Build filter_complex chain
+        # Build filter_complex chain (cropped subtitle pills centered horizontally at exact safe-zone Y)
         filters: list[str] = [f"[0:v][1:v]overlay=0:0:enable='lt(t,{speech_end:.2f})'[v0]"]
         prev = "v0"
-        for idx, (_, st, en) in enumerate(sub_pngs):
+        for idx, (_, sub_y, st, en) in enumerate(sub_pngs):
             in_idx = 2 + idx
             nxt = f"v{idx + 1}"
-            filters.append(f"[{prev}][{in_idx}:v]overlay=0:0:enable='between(t,{st:.2f},{en:.2f})'[{nxt}]")
+            filters.append(f"[{prev}][{in_idx}:v]overlay=(W-w)/2:{sub_y}:enable='between(t,{st:.2f},{en:.2f})'[{nxt}]")
             prev = nxt
 
         delay_ms = int(round(vo_offset * 1000))
@@ -1573,11 +1860,15 @@ def tool_render_reel_video(
             "-c:v",
             "libx264",
             "-preset",
-            "veryfast",
+            "ultrafast",
             "-crf",
-            "23",
+            "25",
+            "-threads",
+            "0",
             "-pix_fmt",
             "yuv420p",
+            "-r",
+            str(fps),
             "-c:a",
             "aac",
             "-b:a",
@@ -1590,14 +1881,24 @@ def tool_render_reel_video(
             f"{total_dur:.2f}",
             str(out_mp4),
         ]
-        res_fin = subprocess.run(cmd_final, capture_output=True, text=True, timeout=300)
+        try:
+            res_fin = subprocess.run(cmd_final, capture_output=True, text=True, timeout=FFMPEG_FINAL_TIMEOUT_SEC)
+        except subprocess.TimeoutExpired:
+            elapsed = round(time.monotonic() - t0, 2)
+            msg = f"ffmpeg final composite timed out after {FFMPEG_FINAL_TIMEOUT_SEC}s"
+            _log(msg)
+            return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
         if res_fin.returncode != 0 or not out_mp4.is_file():
-            return {"ok": False, "error": f"ffmpeg final composite failed: {res_fin.stderr[-400:]}"}
+            elapsed = round(time.monotonic() - t0, 2)
+            return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg final composite failed: {res_fin.stderr[-400:]}"}
+        _log(f"render_reel_video final composite done in {time.monotonic() - comp_t0:.1f}s")
 
     size_mb = round(out_mp4.stat().st_size / (1024 * 1024), 2)
     actual_dur = round(_probe_media_duration(out_mp4) or total_dur, 2)
     rel_path = ctx.to_rel_path(out_mp4)
-    ctx.generated_files.append(out_mp4)
+    ctx.add_generated_file(out_mp4)
+    elapsed = round(time.monotonic() - t0, 2)
+    _log(f"render_reel_video OK -> {out_mp4.name} ({actual_dur:.1f}s, {size_mb} MB) in {elapsed}s")
     return {
         "ok": True,
         "video_path": str(out_mp4),
@@ -1606,6 +1907,7 @@ def tool_render_reel_video(
         "duration_sec": actual_dur,
         "size_mb": size_mb,
         "subtitle_count": len(timed_subs),
+        "elapsed_sec": elapsed,
         "github_raw_url": raw_github_url(rel_path),
         "github_blob_url": blob_github_url(rel_path),
     }
@@ -1645,7 +1947,7 @@ def tool_send_telegram_preview(
         try:
             git_commit_and_push([target_path], f"Add AI Router preview {ctx.workspace_name}/{target_path.name}")
         except Exception as exc:
-            print(f"[router] Non-fatal git push before preview failed: {exc}")
+            _log(f"Non-fatal git push before preview failed: {exc}")
 
     sent = False
     if ctx.token and ctx.chat_id:
@@ -2056,8 +2358,10 @@ ROUTER_TOOLS: list[dict[str, Any]] = [
 
 
 def _execute_router_tool(ctx: RouterContext, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    """Dispatch one Gemini function_call to the matching local Python tool."""
+    """Dispatch one Gemini function_call to the matching local Python tool with timing & error reporting."""
     args = dict(arguments or {})
+    t0 = time.monotonic()
+    _log(f"Tool START: {name}")
     try:
         if name == "generate_voiceover":
             result = tool_generate_voiceover(
@@ -2115,9 +2419,74 @@ def _execute_router_tool(ctx: RouterContext, name: str, arguments: dict[str, Any
     except Exception as exc:
         result = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
-    ctx.tool_trace.append({"tool": name, "arguments": args, "result": result})
-    print(f"[router] Tool {name} -> ok={result.get('ok')} keys={list(result.keys())}")
+    elapsed = round(time.monotonic() - t0, 2)
+    result.setdefault("elapsed_sec", elapsed)
+    ctx.record_tool_trace({"tool": name, "elapsed_sec": elapsed, "arguments": args, "result": result})
+
+    ok = bool(result.get("ok"))
+    timed_out = bool(result.get("timed_out"))
+    provider = str(result.get("provider") or "")
+    detail = f" ({provider})" if provider else ""
+    if ok:
+        ctx.report_progress(f"✅ {name}{detail} — {elapsed:.1f}s")
+    elif result.get("capped"):
+        ctx.report_progress(f"ℹ️ {name} skipped (cap {MAX_VISUALS_PER_RUN}/run) — {elapsed:.1f}s")
+    else:
+        icon = "⏱️" if timed_out else "❌"
+        err_short = str(result.get("error") or "unknown error")[:180]
+        ctx.report_progress(f"{icon} {name} failed ({elapsed:.1f}s): {err_short}")
+        # Also send an explicit standalone Telegram notice if a critical tool times out or fails
+        if ctx.token and ctx.chat_id and name in ("generate_voiceover", "render_reel_video", "send_telegram_preview", "publish_to_instagram"):
+            try:
+                send_telegram_message(
+                    f"{icon} Tool `{name}` {'timed out' if timed_out else 'failed'} after {elapsed:.1f}s:\n{err_short}",
+                    chat_id=ctx.chat_id,
+                    token=ctx.token,
+                    reply_to_message_id=ctx.reply_to_message_id,
+                )
+            except Exception as exc:
+                _log(f"Non-fatal Telegram error notice failed: {exc}")
+
     return result
+
+
+def _execute_tool_batch(
+    ctx: RouterContext,
+    parsed_calls: list[tuple[str, str, dict[str, Any]]],
+) -> list[tuple[str, str, dict[str, Any]]]:
+    """Execute a turn's tool calls, running consecutive independent media calls in parallel."""
+    results: list[tuple[str, str, dict[str, Any]] | None] = [None] * len(parsed_calls)
+    i = 0
+    while i < len(parsed_calls):
+        fc_name = parsed_calls[i][0]
+        if fc_name in PARALLEL_SAFE_TOOLS:
+            j = i + 1
+            while j < len(parsed_calls) and parsed_calls[j][0] in PARALLEL_SAFE_TOOLS:
+                j += 1
+            batch = parsed_calls[i:j]
+            if len(batch) > 1:
+                _log(f"Executing {len(batch)} independent tool calls in parallel: {[b[0] for b in batch]}")
+                with ThreadPoolExecutor(max_workers=min(4, len(batch))) as pool:
+                    fut_to_idx = {
+                        pool.submit(_execute_router_tool, ctx, b_name, b_args): (i + offset, b_name, b_id)
+                        for offset, (b_name, b_id, b_args) in enumerate(batch)
+                    }
+                    for fut in as_completed(fut_to_idx):
+                        slot, b_name, b_id = fut_to_idx[fut]
+                        try:
+                            res = fut.result()
+                        except Exception as exc:
+                            res = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+                        results[slot] = (b_name, b_id, res)
+            else:
+                b_name, b_id, b_args = batch[0]
+                results[i] = (b_name, b_id, _execute_router_tool(ctx, b_name, b_args))
+            i = j
+        else:
+            b_name, b_id, b_args = parsed_calls[i]
+            results[i] = (b_name, b_id, _execute_router_tool(ctx, b_name, b_args))
+            i += 1
+    return [r for r in results if r is not None]
 
 
 def _build_router_system_instruction(pending_approval: dict[str, Any] | None = None) -> str:
@@ -2155,14 +2524,12 @@ def _build_router_system_instruction(pending_approval: dict[str, Any] | None = N
 
 Today's date (IST): {today_ist}.{pending_block}
 
-AVAILABLE TOOLS & HOW TO ORCHESTRATE THEM:
+AVAILABLE TOOLS & HOW TO ORCHESTRATE THEM (FAST PARALLEL WORKFLOW):
 - When asked to **make a full Reel** (e.g. "Make a Marathi Reel on why tilgul is given on Sankranti"):
   1. Write a crisp spoken script following the brand's rules (for @culturegatha: immediate surprising-fact hook addressing 'मंडळी', simple spoken Marathi body with 'अशी श्रद्धा आहे' belief framing for miracles, one specific ending question, no political/caste disputes).
-  2. Call `generate_voiceover(text, voice_id)` to create narration audio.
-  3. Call `generate_visual(prompt, aspect_ratio="9:16", style=<brand>)` 2–3 times for rich scene visuals (keep prompts clean, zero embedded text).
-  4. Optionally call `design_overlay(type="jacket_design", ...)` for an eye-catching opening cover.
-  5. Call `render_reel_video(voiceover_path, visuals, script_segments, brand)` with short 6–10 word subtitle chunks matching the spoken script.
-  6. Call `send_telegram_preview(file_path=<video_path>, media_type="video", caption=<ready-to-post caption>, account=<brand>)` so the owner receives the playable MP4 preview right in Telegram!
+  2. **IN TURN 1 (IN PARALLEL IN ONE SINGLE RESPONSE)**: call `generate_voiceover(text, voice_id)` AND 2–3 `generate_visual(prompt, aspect_ratio="9:16", style=<brand>)` calls simultaneously! NEVER call more than {MAX_VISUALS_PER_RUN} `generate_visual` calls per Reel (keep prompts clean, zero embedded text).
+  3. **IN TURN 2**: call `render_reel_video(voiceover_path, visuals, script_segments, brand)` with 8–{MAX_SUBTITLE_SEGMENTS} concise subtitle chunks (6–10 words each) matching the spoken script. Skip unnecessary extra cover calls unless the user explicitly asked for a cover design.
+  4. **IN TURN 3**: call `send_telegram_preview(file_path=<video_path>, media_type="video", caption=<ready-to-post caption>, account=<brand>)` so the owner receives the playable MP4 preview right in Telegram!
 - When asked to **design a graphic / post / banner / cover / story / transparent lower-third (PiP)**:
   1. Optionally call `generate_visual(...)` first if a background visual enhances the design (skip background for `pip_title` which must stay transparent PNG!).
   2. Call `design_overlay(type=..., title=..., subtitle=..., brand=..., background_image_path=...)`.
@@ -2188,7 +2555,7 @@ def run_ai_router(
     dry_run: bool = False,
     git_push: bool = False,
     existing_ack_id: int | None = None,
-    max_turns: int = 10,
+    max_turns: int = 8,
 ) -> dict[str, Any]:
     """Execute the stateful Gemini Interactions API function-calling loop for one user request."""
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
@@ -2209,18 +2576,6 @@ def run_ai_router(
     state = load_state()
     pending_approval = state.get("pending_approval") if isinstance(state.get("pending_approval"), dict) else None
 
-    ctx = RouterContext(
-        workspace_dir=workspace_dir,
-        workspace_name=ts_name,
-        user_message=user_message,
-        chat_id=chat_id,
-        token=token,
-        reply_to_message_id=reply_to_message_id,
-        dry_run=dry_run,
-        git_push=git_push,
-        explicit_publish_approved=is_explicit_publish_approval(user_message),
-    )
-
     ack_id = existing_ack_id
     if ack_id:
         edit_telegram_message(ack_id, "🧠 AI Router planning & selecting tools...", chat_id=chat_id, token=token)
@@ -2232,14 +2587,29 @@ def run_ai_router(
             reply_to_message_id=reply_to_message_id,
         )
 
+    ctx = RouterContext(
+        workspace_dir=workspace_dir,
+        workspace_name=ts_name,
+        user_message=user_message,
+        chat_id=chat_id,
+        token=token,
+        reply_to_message_id=reply_to_message_id,
+        dry_run=dry_run,
+        git_push=git_push,
+        explicit_publish_approved=is_explicit_publish_approval(user_message),
+        ack_id=ack_id,
+    )
+    _log(f"AI Router start workspace={ts_name} dry_run={dry_run} msg={user_message[:100]!r}")
+
     system_instruction = _build_router_system_instruction(pending_approval=pending_approval)
     primary_model = (os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
     models_to_try = list(dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"]))
 
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options={"timeout": GEMINI_ROUTER_TIMEOUT_MS})
     final_text = ""
     chosen_model = primary_model
     last_err = ""
+    overall_timed_out = False
 
     for candidate_model in models_to_try:
         try:
@@ -2249,6 +2619,15 @@ def run_ai_router(
             interaction = None
 
             for turn_idx in range(max_turns):
+                if (time.monotonic() - ctx.started_at) >= ROUTER_OVERALL_TIMEOUT_SEC:
+                    overall_timed_out = True
+                    last_err = f"AI Router reached safety deadline ({ROUTER_OVERALL_TIMEOUT_SEC}s) after {len(ctx.tool_trace)} tool step(s)."
+                    _log(last_err)
+                    final_text = f"⏱️ {last_err}\n\n" + "\n".join(ctx.progress_lines[-8:])
+                    break
+
+                turn_t0 = time.monotonic()
+                _log(f"Turn {turn_idx + 1}/{max_turns} -> calling {candidate_model}")
                 kwargs: dict[str, Any] = {
                     "model": candidate_model,
                     "system_instruction": system_instruction,
@@ -2259,6 +2638,7 @@ def run_ai_router(
                     kwargs["previous_interaction_id"] = previous_id
 
                 interaction = client.interactions.create(**kwargs)
+                _log(f"Turn {turn_idx + 1} Gemini response in {time.monotonic() - turn_t0:.1f}s")
                 steps = list(getattr(interaction, "steps", None) or [])
                 func_calls = [s for s in steps if getattr(s, "type", None) == "function_call"]
 
@@ -2266,32 +2646,29 @@ def run_ai_router(
                     final_text = (getattr(interaction, "output_text", None) or "").strip()
                     break
 
-                # Update Telegram progress with active tool names
-                tool_names = ", ".join(str(getattr(fc, "name", "?")) for fc in func_calls)
-                if ack_id and token and chat_id:
-                    edit_telegram_message(
-                        ack_id,
-                        f"⚙️ Running tools (step {turn_idx + 1}): {tool_names}...",
-                        chat_id=chat_id,
-                        token=token,
-                    )
-
-                function_results: list[dict[str, Any]] = []
+                parsed_calls: list[tuple[str, str, dict[str, Any]]] = []
                 for fc in func_calls:
                     fc_name = str(getattr(fc, "name", "") or "")
                     fc_id = str(getattr(fc, "id", "") or "")
                     fc_args = getattr(fc, "arguments", None) or {}
                     if not isinstance(fc_args, dict):
                         fc_args = {}
-                    res = _execute_router_tool(ctx, fc_name, fc_args)
-                    function_results.append(
-                        {
-                            "type": "function_result",
-                            "name": fc_name,
-                            "call_id": fc_id,
-                            "result": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
-                        }
-                    )
+                    parsed_calls.append((fc_name, fc_id, fc_args))
+
+                tool_names = ", ".join(c[0] for c in parsed_calls)
+                parallel_note = " (parallel)" if len(parsed_calls) > 1 and any(c[0] in PARALLEL_SAFE_TOOLS for c in parsed_calls) else ""
+                ctx.report_progress(f"▶️ Step {turn_idx + 1}: {tool_names}{parallel_note}...")
+
+                batch_results = _execute_tool_batch(ctx, parsed_calls)
+                function_results: list[dict[str, Any]] = [
+                    {
+                        "type": "function_result",
+                        "name": fc_name,
+                        "call_id": fc_id,
+                        "result": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
+                    }
+                    for fc_name, fc_id, res in batch_results
+                ]
 
                 current_input = function_results
                 previous_id = getattr(interaction, "id", None)
@@ -2302,15 +2679,18 @@ def run_ai_router(
             break
         except Exception as exc:
             last_err = f"{type(exc).__name__}: {exc}"
-            print(f"[router] Model {candidate_model} failed ({last_err})")
+            _log(f"Model {candidate_model} failed ({last_err})")
             if ctx.tool_trace:
                 # Don't re-run already-executed tools on another model; report cleanly
                 final_text = f"⚠️ Completed {len(ctx.tool_trace)} tool step(s), then hit a model error: {last_err}"
                 break
             final_text = ""
 
+    total_elapsed = ctx.elapsed_sec()
+    _log(f"AI Router finished in {total_elapsed}s (tools={len(ctx.tool_trace)}, preview_sent={ctx.preview_sent}, timed_out={overall_timed_out})")
+
     if not final_text and not ctx.preview_sent and not ctx.published_result:
-        err_msg = f"❌ AI Router failed: {last_err or 'no response from Gemini'}"
+        err_msg = f"❌ AI Router failed after {total_elapsed:.1f}s: {last_err or 'no response from Gemini'}"
         update_or_send_telegram_message(
             ack_id,
             err_msg,
@@ -2321,6 +2701,7 @@ def run_ai_router(
         return {
             "type": "ai_router",
             "timestamp": ts_name,
+            "elapsed_sec": total_elapsed,
             "status": "error",
             "error": last_err or "empty_response",
         }
@@ -2332,6 +2713,8 @@ def run_ai_router(
         "timestamp": ts_name,
         "received_at": dt.datetime.now(IST).isoformat(timespec="seconds"),
         "model": chosen_model,
+        "elapsed_sec": total_elapsed,
+        "timed_out": overall_timed_out,
         "user_message": user_message,
         "tools_called": [t["tool"] for t in ctx.tool_trace],
         "tool_trace": ctx.tool_trace,
@@ -2342,7 +2725,7 @@ def run_ai_router(
         "page_key": (ctx.published_result or ctx.pending_approval_update or {}).get("account"),
         "target_handle": (ctx.published_result or ctx.pending_approval_update or {}).get("handle"),
         "reply": final_text,
-        "status": "published" if ctx.published_result else ("preview_sent" if ctx.preview_sent else "ok"),
+        "status": "timeout" if overall_timed_out else ("published" if ctx.published_result else ("preview_sent" if ctx.preview_sent else "ok")),
     }
     meta_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
@@ -2361,7 +2744,7 @@ def run_ai_router(
         try:
             git_commit_and_push(paths_to_push, f"Add AI Router output {ts_name}")
         except Exception as exc:
-            print(f"[router] Non-fatal git push failed: {exc}")
+            _log(f"Non-fatal git push failed: {exc}")
 
     reply_body = final_text or (
         "✅ Published to Instagram!" if ctx.published_result else "✅ Preview sent above! Reply 'Approve publish' when ready."
@@ -2382,7 +2765,7 @@ def run_ai_router(
             reply_to_message_id=reply_to_message_id,
         )
     else:
-        print(reply_body)
+        print(reply_body, flush=True)
 
     return record
 
@@ -2397,7 +2780,7 @@ def transcribe_voice_for_router(audio_bytes: bytes, mime_type: str) -> str:
 
     primary_model = (os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
     models = list(dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"]))
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(api_key=api_key, http_options={"timeout": GEMINI_ROUTER_TIMEOUT_MS})
 
     payload: list[dict[str, Any]] = [
         {
@@ -2567,7 +2950,7 @@ def poll_and_route(*, dry_run: bool = False, git_push: bool = False, max_items: 
 
     updates = poll_telegram_updates(token, offset=last_uid + 1 if last_uid > 0 else 0)
     if not updates:
-        print("No new Telegram updates.")
+        _log("No new Telegram updates.")
         return 0
 
     max_uid = last_uid
@@ -2592,7 +2975,7 @@ def poll_and_route(*, dry_run: bool = False, git_push: bool = False, max_items: 
         voice_mime = str(voice_obj.get("mime_type") or "").strip() if isinstance(voice_obj, dict) else ""
 
         if chat_id != allowed_chat_id:
-            print(f"[router] Ignored unauthorized update {uid} from chat_id={chat_id!r}")
+            _log(f"Ignored unauthorized update {uid} from chat_id={chat_id!r}")
             processed_set.add(uid)
             if uid > max_uid:
                 max_uid = uid
@@ -2600,7 +2983,7 @@ def poll_and_route(*, dry_run: bool = False, git_push: bool = False, max_items: 
             continue
 
         if heavy_count >= max_items:
-            print(f"[router] Reached max_items={max_items}; deferring remaining updates.")
+            _log(f"Reached max_items={max_items}; deferring remaining updates.")
             break
 
         if voice_file_id and not text:
@@ -2661,7 +3044,7 @@ def poll_and_route(*, dry_run: bool = False, git_push: bool = False, max_items: 
                 paths_to_commit = [STATE_FILE, *MANUAL_DIR.glob("*/meta.json")]
                 git_commit_and_push(paths_to_commit, f"Update AI Router bot state (offset {max_uid})")
 
-    print(f"[router] Processed {processed_count} Telegram message(s) (max_update_id={max_uid}).")
+    _log(f"Processed {processed_count} Telegram message(s) (max_update_id={max_uid}).")
     return processed_count
 
 
@@ -2678,7 +3061,7 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.check_pending:
-        print("PENDING" if has_pending_updates() else "NONE")
+        print("PENDING" if has_pending_updates() else "NONE", flush=True)
         return
 
     token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
