@@ -952,17 +952,10 @@ def tool_generate_visual(
 
     if brand["brand_key"] == "culturegatha":
         style_suffix = (
-            "Visual direction: vibrant, richly detailed Indian heritage digital illustration or museum-grade "
-            "photorealistic historical portrait — expressive faces, intricate royal Maratha attire, woven silk, "
-            "gold jewelry, carved stone palace arches, and warm glowing palace lighting. "
-            "Color palette: rich saturated royal maroon (#7A1B14), radiant saffron-orange (#EC4D25), warm "
-            "royal-brown (#4A1F10), and burnished gold highlights (#F9D142). "
-            f"Composition ({norm_ratio} vertical framing): center the vibrant hero portrait or detailed historical "
-            "illustration prominently in the lower-middle 55% of the frame so it shines cleanly, while keeping "
-            "the upper third atmospheric and uncluttered with deeper warm maroon/brown tones behind top-aligned "
-            "Marathi display typography. "
-            "STRICT: NOT flat silhouettes, NOT cartoon clip-art, NOT minimalist shadows; absolutely NO text, "
-            "NO letters, NO Devanagari words, NO logos, NO watermarks, NO modern objects."
+            "Vibrant, richly detailed, clean Indian heritage digital illustration in warm golden-hour lighting "
+            "with rich maroon, saffron, and gold tones, historical Maratha/Indian accuracy, dignified subject "
+            f"centered in the lower half of the {norm_ratio} frame, top 45% dark clean deep maroon negative space "
+            "for Marathi headline text. No text, no watermarks, no silhouettes."
         )
     else:
         style_suffix = (
@@ -1401,33 +1394,73 @@ def _make_gradient_backdrop(
     return img
 
 
-def _apply_cinematic_jacket_scrim(canvas: Image.Image, *, dark_rgb: tuple[int, int, int] = (24, 10, 5)) -> Image.Image:
-    """Apply a light top-down dark gradient scrim behind the title only, leaving the lower 55% open and clean."""
+def _apply_cinematic_jacket_scrim(
+    canvas: Image.Image,
+    *,
+    top_rgb: tuple[int, int, int] = (74, 13, 24),
+    dark_rgb: tuple[int, int, int] = (42, 6, 12),
+) -> Image.Image:
+    """Apply rich deep maroon-to-crimson (#4A0D18 -> #2A060C) upper ~45% fade seamlessly into lower 55%."""
     w, h = canvas.size
     if np is not None:
         ys = np.linspace(0.0, 1.0, h, dtype=np.float32)
-        # Top-down scrim: dark readability behind top logo/title -> completely clear across lower 55% hero zone
-        stops_y = np.array([0.0, 0.20, 0.34, 0.44, 0.50, 0.90, 1.0], dtype=np.float32)
-        stops_a = np.array([0.86, 0.76, 0.54, 0.16, 0.00, 0.00, 0.34], dtype=np.float32)
+        stops_y = np.array([0.0, 0.18, 0.34, 0.41, 0.47, 0.54, 1.0], dtype=np.float32)
+        stops_a = np.array([1.00, 1.00, 1.00, 0.90, 0.45, 0.00, 0.00], dtype=np.float32)
         alpha_y = np.interp(ys, stops_y, stops_a)[:, None]
 
+        # Color transition from top_rgb (#4A0D18) down to dark_rgb (#2A060C) across upper 34%
+        blend = np.clip(ys / 0.34, 0.0, 1.0)[:, None]
         scrim_arr = np.zeros((h, w, 4), dtype=np.uint8)
-        scrim_arr[:, :, 0] = dark_rgb[0]
-        scrim_arr[:, :, 1] = dark_rgb[1]
-        scrim_arr[:, :, 2] = dark_rgb[2]
+        for c in range(3):
+            col = top_rgb[c] * (1.0 - blend) + dark_rgb[c] * blend
+            scrim_arr[:, :, c] = np.clip(col, 0, 255).astype(np.uint8)
         scrim_arr[:, :, 3] = np.clip(alpha_y * 255.0, 0, 255).astype(np.uint8)
         scrim = Image.fromarray(scrim_arr, mode="RGBA")
         return Image.alpha_composite(canvas.convert("RGBA"), scrim)
 
-    # Pure Pillow fallback top-down scrim
+    # Pure Pillow fallback top-45% maroon fade
     scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     sd = ImageDraw.Draw(scrim)
-    fade_end = int(h * 0.50)
+    solid_end = int(h * 0.34)
+    fade_end = int(h * 0.54)
     for y in range(fade_end):
-        t = y / float(max(1, fade_end))
-        a = int(round(0.84 * (1.0 - t) * 255))
-        sd.line((0, y, w, y), fill=dark_rgb + (a,))
+        u = min(1.0, y / float(max(1, solid_end)))
+        rgb = tuple(int(round(top_rgb[c] * (1.0 - u) + dark_rgb[c] * u)) for c in range(3))
+        if y <= solid_end:
+            a = 255
+        else:
+            t = (y - solid_end) / float(max(1, fade_end - solid_end))
+            a = int(round((1.0 - t) * 255))
+        sd.line((0, y, w, y), fill=rgb + (max(0, min(255, a)),))
     return Image.alpha_composite(canvas.convert("RGBA"), scrim)
+
+
+def _paste_circular_logo_png(
+    canvas: Image.Image,
+    logo_file: Path,
+    *,
+    cx: int,
+    top_y: int,
+    diameter: int = 196,
+) -> Image.Image:
+    """Embed the exact original brand logo PNG with a crisp circular crop and subtle drop shadow."""
+    w, h = canvas.size
+    with Image.open(logo_file) as raw_logo:
+        cropped = _cover_crop(raw_logo, diameter, diameter, top_ratio=0.5).convert("RGBA")
+    mask = Image.new("L", (diameter, diameter), 0)
+    ImageDraw.Draw(mask).ellipse((0, 0, diameter - 1, diameter - 1), fill=255)
+    cropped.putalpha(mask)
+
+    x0 = cx - diameter // 2
+    y0 = top_y
+
+    # Subtle drop shadow behind the circular logo
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).ellipse((x0, y0 + 10, x0 + diameter, y0 + diameter + 10), fill=(0, 0, 0, 165))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(14))
+    out = Image.alpha_composite(canvas.convert("RGBA"), shadow)
+    out.alpha_composite(cropped, (x0, y0))
+    return out
 
 
 def _draw_subtle_culturegatha_emblem(
@@ -1738,8 +1771,15 @@ def _resolve_brand_logo_file(brand_cfg: dict[str, Any]) -> Path | None:
     if brand_key == "theimpactstory":
         candidates.append(logo_path())
     else:
-        candidates.append(REPO_ROOT / "assets" / f"{brand_key}_logo.png")
-        candidates.append(REPO_ROOT / "assets" / "culturegatha_logo.png")
+        candidates.extend(
+            [
+                REPO_ROOT / "assets" / "brands" / f"{brand_key}_logo.png",
+                REPO_ROOT / "assets" / "brands" / "culturegatha_logo.png",
+                REPO_ROOT / "assets" / "logos" / f"{brand_key}_logo.png",
+                REPO_ROOT / "assets" / f"{brand_key}_logo.png",
+                REPO_ROOT / "assets" / "culturegatha_logo.png",
+            ]
+        )
     for p in candidates:
         if p.is_file():
             return p
@@ -2046,44 +2086,58 @@ def tool_design_overlay(
             if latest_vis is not None and latest_vis.is_file():
                 resolved_bg = str(latest_vis)
 
-        # Full-bleed 9:16 hero visual centered to preserve the lower-middle subject
+        # Full-bleed 9:16 hero visual centered to preserve the lower-half subject
         if resolved_bg:
             with Image.open(resolved_bg) as raw_bg:
-                canvas = _cover_crop(raw_bg, w, h, top_ratio=0.58).convert("RGBA")
+                canvas = _cover_crop(raw_bg, w, h, top_ratio=1.0).convert("RGBA")
         else:
             canvas = _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"])
 
-        # Light top-down dark gradient scrim behind the title only (lower 55% open & clean!)
-        scrim_dark = (24, 10, 5) if brand_cfg["brand_key"] == "culturegatha" else pal["bg_dark"]
-        canvas = _apply_cinematic_jacket_scrim(canvas, dark_rgb=scrim_dark)
-
-        # Round @culturegatha ("गाथा") emblem centered at top of 1080x1350 safe zone (y ≈ 310)
-        emblem_radius = 44
-        emblem_cy = 310
-        canvas = _draw_subtle_culturegatha_emblem(canvas, brand_cfg, w // 2, emblem_cy, radius=emblem_radius)
-
-        # Very large, bold Devanagari display title directly below emblem — NO enclosing box!
-        measure_draw = ImageDraw.Draw(canvas)
-        max_tw = w - 128
-        tf, tlines = _fit_wrapped_text(
-            measure_draw,
-            clean_title,
-            bold=True,
-            max_size=96,
-            min_size=62,
-            max_width=max_tw,
-            max_lines=3,
-            line_spacing=1.15,
-        )
-        title_start_y = emblem_cy + emblem_radius + 24  # y ≈ 378
-
+        # Rich deep maroon-to-crimson (#4A0D18 -> #2A060C) top ~45% seamlessly fading into lower 55%
         if brand_cfg["brand_key"] == "culturegatha":
-            if len(tlines) >= 2:
-                title_fills = [(249, 209, 66, 255)] * (len(tlines) - 1) + [(245, 228, 198, 255)]
-            else:
-                title_fills = [(249, 209, 66, 255)]
+            canvas = _apply_cinematic_jacket_scrim(canvas, top_rgb=(74, 13, 24), dark_rgb=(42, 6, 12))
         else:
-            title_fills = [(255, 255, 255, 255)]
+            canvas = _apply_cinematic_jacket_scrim(canvas, top_rgb=pal["bg_primary"], dark_rgb=pal["bg_dark"])
+
+        # Embed exact original logo asset (assets/brands/culturegatha_logo.png) at top center (y≈300px, 196px circle)
+        # Never redraw or replace the @culturegatha logo with text!
+        logo_top_y = 300
+        logo_diameter = 196
+        brand_logo = _resolve_brand_logo_file(brand_cfg)
+        if brand_logo is not None and brand_logo.is_file():
+            canvas = _paste_circular_logo_png(canvas, brand_logo, cx=w // 2, top_y=logo_top_y, diameter=logo_diameter)
+        elif brand_cfg["brand_key"] != "culturegatha":
+            canvas = _draw_subtle_culturegatha_emblem(canvas, brand_cfg, w // 2, logo_top_y + 44, radius=44)
+        else:
+            _log("WARNING: assets/brands/culturegatha_logo.png not found (skipping logo — never redrawing as text)")
+
+        # Straight (0deg) single-line Marathi headline (56-86px auto-scaled to fit safe horizontal margins)
+        measure_draw = ImageDraw.Draw(canvas)
+        max_tw = w - 104  # 976px safe inner width
+        tf = load_smart_font(clean_title, bold=True, size=86)
+        tlines = [clean_title]
+        chosen_size = 86
+        while chosen_size >= 56:
+            cand_font = load_smart_font(clean_title, bold=True, size=chosen_size)
+            if measure_draw.textlength(clean_title, font=cand_font) <= max_tw:
+                tf = cand_font
+                tlines = [clean_title]
+                break
+            chosen_size -= 2
+        else:
+            tf, tlines = _fit_wrapped_text(
+                measure_draw,
+                clean_title,
+                bold=True,
+                max_size=56,
+                min_size=48,
+                max_width=max_tw,
+                max_lines=2,
+                line_spacing=1.18,
+            )
+
+        title_start_y = logo_top_y + logo_diameter + 28  # y = 524
+        title_fills = [(249, 209, 66, 255)] if brand_cfg["brand_key"] == "culturegatha" else [(255, 255, 255, 255)]
 
         canvas, after_title_y = _draw_cinematic_centered_text(
             canvas,
@@ -2092,54 +2146,38 @@ def tool_design_overlay(
             w / 2,
             title_start_y,
             title_fills,
-            line_spacing=1.15,
+            line_spacing=1.18,
             shadow_blur=14,
-            shadow_offset=(0, 6),
-            stroke_width=2,
-            stroke_fill=(12, 5, 2, 230),
+            shadow_offset=(0, 8),
+            stroke_width=3,
+            stroke_fill=(26, 3, 7, 255),
         )
 
-        # Crisp white/cream subtitle hook directly below the title (lower 55% stays unobstructed!)
+        # Straight (0deg) crisp white subtitle directly beneath the title (lower 55% stays completely open!)
         if clean_subtitle:
             sf, slines = _fit_wrapped_text(
                 measure_draw,
                 clean_subtitle,
                 bold=True,
-                max_size=34,
-                min_size=24,
-                max_width=w - 150,
+                max_size=35,
+                min_size=28,
+                max_width=w - 140,
                 max_lines=2,
-                line_spacing=1.28,
+                line_spacing=1.30,
             )
             canvas, _ = _draw_cinematic_centered_text(
                 canvas,
                 slines,
                 sf,
                 w / 2,
-                int(after_title_y) + 18,
+                int(after_title_y) + 16,
                 [(255, 255, 255, 255)],
-                line_spacing=1.28,
-                shadow_blur=12,
-                shadow_offset=(0, 6),
+                line_spacing=1.30,
+                shadow_blur=10,
+                shadow_offset=(0, 4),
                 stroke_width=1,
-                stroke_fill=(12, 5, 2, 215),
+                stroke_fill=(26, 3, 7, 220),
             )
-
-        # Subtle unobtrusive @culturegatha handle at bottom of safe zone (does not cover hero art)
-        hf = load_smart_font(handle, bold=True, size=25)
-        canvas, _ = _draw_cinematic_centered_text(
-            canvas,
-            [handle],
-            hf,
-            w / 2,
-            1574,
-            [(245, 228, 198, 232)],
-            line_spacing=1.2,
-            shadow_blur=8,
-            shadow_offset=(0, 4),
-            stroke_width=1,
-            stroke_fill=(12, 5, 2, 200),
-        )
 
         canvas.convert("RGB").save(out_png, format="PNG")
         ctx.add_generated_file(out_png)

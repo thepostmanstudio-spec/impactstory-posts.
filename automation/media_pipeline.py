@@ -36,6 +36,7 @@ from automation.config import REPO_ROOT
 AUDIO_ASSETS_DIR = REPO_ROOT / "assets" / "audio"
 BGM_DIR = AUDIO_ASSETS_DIR / "bgm"
 SFX_DIR = AUDIO_ASSETS_DIR / "sfx"
+CULTUREGATHA_LOGO_PATH = REPO_ROOT / "assets" / "brands" / "culturegatha_logo.png"
 
 ELEVENLABS_SFX_TIMEOUT_SEC = 30
 CANVA_API_BASE = "https://api.canva.com/rest/v1"
@@ -401,98 +402,147 @@ def _build_overlay_html(
     )
 
     if overlay_type == "jacket_design":
-        # Exact 1080x1920 @culturegatha Instagram grid thumbnail:
-        # Top-heavy logo + very large bold Marathi title + crisp white subtitle inside 1080x1350 safe zone,
-        # leaving the lower 55% completely open & clean for the vibrant hero illustration/portrait.
-        title_len = len(title.strip())
-        display_font_size = 94 if title_len <= 18 else (88 if title_len <= 28 else 84)
+        # Locked finalized 1080x1920 (9:16) @culturegatha thumbnail (safe zone 1080x1350, y=285..1635):
+        # - Exact circular-cropped assets/brands/culturegatha_logo.png at y≈300px (width 196px) — never redrawn as text
+        # - Upper ~45% rich deep maroon-to-crimson (#4A0D18 -> #2A060C) seamlessly fading into lower 55% illustration
+        # - Straight (0deg) single-line Marathi headline (#F9D142, 56-86px auto-scaled, dark stroke + drop shadow)
+        # - Straight (0deg) crisp white (#FFFFFF, 35px) subtitle directly below
+        # - NO pill badges, NO boxes, NO decorative dividers, NO tilt/rotation, NO bottom clutter over lower 55%
+        clean_t = title.strip()
+        t_len = len(clean_t)
+        if t_len <= 14:
+            init_title_px = 86
+        elif t_len <= 20:
+            init_title_px = 78
+        elif t_len <= 26:
+            init_title_px = 68
+        elif t_len <= 34:
+            init_title_px = 60
+        else:
+            init_title_px = 56
+
         jacket_bg_css = (
-            f'background-image: url("{bg_data_uri}"); background-size: cover; background-position: center 62%;'
+            f'background-image: url("{bg_data_uri}"); background-size: cover; background-position: center bottom;'
             if bg_data_uri
             else bg_css
         )
         display_font = (
-            "'Yatra One', 'Noto Sans Devanagari', 'Tiro Devanagari Marathi', 'Lohit Devanagari', serif"
+            "'Noto Sans Devanagari', 'Tiro Devanagari Marathi', 'Lohit Devanagari', sans-serif"
             if is_gatha
             else "'Poppins', 'Noto Sans Devanagari', sans-serif"
         )
+        # Strictly embed the original logo PNG asset for @culturegatha — never redraw or replace with text
+        if is_gatha:
+            logo_block_html = (
+                f'<div class="logo-slot"><img class="gatha-logo" src="{logo_data_uri}" alt="@culturegatha"></div>'
+                if logo_data_uri
+                else '<div class="logo-slot logo-missing"></div>'
+            )
+        else:
+            logo_block_html = (
+                f'<div class="logo-slot"><img class="impact-logo" src="{logo_data_uri}" alt="{esc_handle}"></div>'
+                if logo_data_uri
+                else f'<div class="logo-slot"><div class="impact-wordmark">{esc_handle}</div></div>'
+            )
+
+        top_scrim_css = (
+            """linear-gradient(180deg,
+        #4A0D18 0%,
+        #3D0A13 18%,
+        #2A060C 34%,
+        rgba(42, 6, 12, 0.90) 41%,
+        rgba(42, 6, 12, 0.45) 47%,
+        rgba(42, 6, 12, 0.00) 54%,
+        rgba(42, 6, 12, 0.00) 100%
+      )"""
+            if is_gatha
+            else """linear-gradient(180deg,
+        #0A2929 0%,
+        rgba(15, 51, 51, 0.88) 32%,
+        rgba(15, 51, 51, 0.35) 46%,
+        rgba(15, 51, 51, 0.00) 55%,
+        rgba(15, 51, 51, 0.00) 100%
+      )"""
+        )
+
         return f"""<!DOCTYPE html>
 <html lang="mr"><head><meta charset="utf-8">{fonts_link}
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
-  html, body {{ width: {w}px; height: {h}px; overflow: hidden; font-family: {sans_font}; background: #1A0B06; }}
+  html, body {{ width: {w}px; height: {h}px; overflow: hidden; font-family: {sans_font}; background: #2A060C; }}
   .canvas {{ position: relative; width: {w}px; height: {h}px; {jacket_bg_css} }}
-  /* Light top-down dark gradient scrim behind the title only — lower 55% stays open, bright, and unobstructed */
+  /* Rich deep maroon-to-crimson top gradient (#4A0D18 -> #2A060C) seamlessly fading into the lower 55% illustration */
   .scrim {{
     position: absolute; inset: 0;
-    background:
-      linear-gradient(180deg,
-        rgba(18, 7, 4, 0.86) 0%,
-        rgba(24, 10, 5, 0.76) 20%,
-        rgba(24, 10, 5, 0.54) 34%,
-        rgba(24, 10, 5, 0.16) 44%,
-        rgba(24, 10, 5, 0.00) 50%,
-        rgba(24, 10, 5, 0.00) 90%,
-        rgba(18, 7, 4, 0.34) 100%
-      );
+    background: {top_scrim_css};
   }}
 
-  /* Top-heavy header stack anchored inside the 1080x1350 safe zone (emblem centered at y≈310px) */
+  /* Top header stack strictly inside 1080x1350 safe zone (y=285..1635) — 0deg straight, no boxes/pills/dividers */
   .top-stack {{
-    position: absolute; top: 266px; left: 64px; right: 64px;
+    position: absolute; top: 300px; left: 48px; right: 48px;
     display: flex; flex-direction: column; align-items: center; text-align: center;
+    transform: none;
   }}
-  .emblem {{
-    width: 88px; height: 88px; border-radius: 50%;
-    background: rgba(26, 12, 7, 0.86); border: 2.5px solid #F9D142;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75);
+  .logo-slot {{
     display: flex; align-items: center; justify-content: center;
-    margin-bottom: 22px;
+    margin-bottom: 28px;
   }}
-  .emblem-inner {{
-    width: 74px; height: 74px; border-radius: 50%; border: 1.5px solid rgba(236, 77, 37, 0.85);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05;
+  .logo-missing {{ width: 196px; height: 196px; }}
+  .gatha-logo {{
+    width: 196px; height: 196px; border-radius: 50%; object-fit: cover; display: block;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
   }}
-  .em-top {{ font-family: 'Poppins', sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: 1.4px; color: #F5E4C6; }}
-  .em-main {{ font-family: 'Noto Sans Devanagari', sans-serif; font-size: 24px; font-weight: 800; color: #F9D142; margin-top: 1px; }}
-  .impact-logo {{ height: 64px; margin-bottom: 22px; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.75)); }}
-  .impact-wordmark {{ font-family: 'Poppins', sans-serif; font-size: 24px; font-weight: 800; letter-spacing: 3px; color: #FFFFFF; margin-bottom: 22px; text-shadow: 0 6px 18px rgba(0,0,0,0.85); }}
+  .impact-logo {{ height: 74px; filter: drop-shadow(0 8px 20px rgba(0,0,0,0.65)); }}
+  .impact-wordmark {{ font-family: 'Poppins', sans-serif; font-size: 26px; font-weight: 800; letter-spacing: 3px; color: #FFFFFF; text-shadow: 0 4px 16px rgba(0,0,0,0.85); }}
 
-  /* Very large, bold Devanagari display title directly below emblem — NO enclosing box */
-  .title-wrap {{
-    font-family: {display_font}; font-size: {display_font_size}px; font-weight: 800; line-height: 1.14;
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    text-shadow: 0 6px 18px rgba(0, 0, 0, 0.85), 0 2px 6px rgba(0, 0, 0, 0.92);
+  /* Straight (0deg) single-line Marathi headline: bright #F9D142 + thick dark stroke + deep multi-layer shadow */
+  .title-single {{
+    max-width: 984px;
+    font-family: {display_font}; font-size: {init_title_px}px; font-weight: 900; line-height: 1.18;
+    color: #F9D142;
+    white-space: nowrap;
+    transform: none;
+    -webkit-text-stroke: 3.2px #1A0307;
+    paint-order: stroke fill;
+    text-shadow:
+      0 4px 0 #1A0307,
+      0 8px 18px rgba(0, 0, 0, 0.92),
+      0 14px 32px rgba(0, 0, 0, 0.78);
   }}
-  .title-main {{ color: #F9D142; }}
-  .title-accent {{ color: #F5E4C6; }}
 
-  /* Crisp white/cream subtitle hook directly below the title */
+  /* Straight (0deg) crisp white subtitle directly beneath the title */
   .subtitle {{
-    margin-top: 18px; max-width: 920px;
-    font-family: {sans_font}; font-size: 34px; font-weight: 700;
-    color: #FFFFFF; line-height: 1.32;
-    text-shadow: 0 6px 18px rgba(0, 0, 0, 0.85), 0 2px 6px rgba(0, 0, 0, 0.90);
-  }}
-
-  /* Subtle unobtrusive brand handle near bottom of 1080x1350 safe zone without blocking hero art */
-  .handle-bar {{
-    position: absolute; top: 1574px; left: 0; right: 0;
-    text-align: center;
-    font-family: 'Poppins', {sans_font}; font-size: 25px; font-weight: 700;
-    color: rgba(245, 228, 198, 0.90); letter-spacing: 0.7px;
-    text-shadow: 0 4px 14px rgba(0, 0, 0, 0.90);
+    margin-top: 16px; max-width: 940px;
+    font-family: {sans_font}; font-size: 35px; font-weight: 700; line-height: 1.32;
+    color: #FFFFFF;
+    transform: none;
+    text-shadow: 0 4px 14px rgba(0, 0, 0, 0.88), 0 2px 4px rgba(0, 0, 0, 0.92);
   }}
 </style></head><body>
 <div class="canvas">
   <div class="scrim"></div>
   <div class="top-stack">
-    {emblem_html}
-    <div class="title-wrap">{jacket_title_html}</div>
-    {f'<div class="subtitle">{esc_sub}</div>' if esc_sub else ''}
+    {logo_block_html}
+    <h1 id="jacket-title" class="title-single">{esc_title}</h1>
+    {f'<p class="subtitle">{esc_sub}</p>' if esc_sub else ''}
   </div>
-  <div class="handle-bar">{esc_handle}</div>
-</div></body></html>"""
+</div>
+<script>
+window.__fitSingleLineTitle = function() {{
+  const el = document.getElementById('jacket-title');
+  if (!el) return;
+  const maxW = 976;
+  let size = parseFloat(window.getComputedStyle(el).fontSize) || 86;
+  while (el.scrollWidth > maxW && size > 56) {{
+    size -= 2;
+    el.style.fontSize = size + 'px';
+  }}
+  if (el.scrollWidth > maxW) {{
+    el.style.whiteSpace = 'normal';
+  }}
+}};
+</script>
+</body></html>"""
 
     if overlay_type == "banner_design":
         return f"""<!DOCTYPE html>
@@ -629,6 +679,16 @@ def render_html_overlay_playwright(
         )
         return None
 
+    resolved_logo = logo_image_path
+    if brand_key == "culturegatha" and (resolved_logo is None or not resolved_logo.is_file()):
+        if CULTUREGATHA_LOGO_PATH.is_file():
+            resolved_logo = CULTUREGATHA_LOGO_PATH
+        else:
+            _plog(
+                f"WARNING: {CULTUREGATHA_LOGO_PATH.relative_to(REPO_ROOT)} not found — "
+                "add your exact PNG logo there (never redrawing logo as text)"
+            )
+
     t0 = time.monotonic()
     _plog(f"SHELL START playwright render {overlay_type} ({w}x{h}) -> {out_png.name} (timeout=30s)")
     html_str = _build_overlay_html(
@@ -642,7 +702,7 @@ def render_html_overlay_playwright(
         w=w,
         h=h,
         bg_data_uri=_image_to_data_uri(bg_path),
-        logo_data_uri=_image_to_data_uri(logo_image_path),
+        logo_data_uri=_image_to_data_uri(resolved_logo),
     )
 
     try:
@@ -661,7 +721,10 @@ def render_html_overlay_playwright(
                     # Offline or slow font CDN: proceed with loaded local Noto/Devanagari fonts cleanly
                     page.set_content(html_str, wait_until="load", timeout=10_000)
                 try:
-                    page.evaluate("() => document.fonts ? document.fonts.ready : Promise.resolve()")
+                    page.evaluate(
+                        "async () => { if (document.fonts) { await document.fonts.ready; } "
+                        "if (window.__fitSingleLineTitle) { window.__fitSingleLineTitle(); } }"
+                    )
                 except Exception:
                     pass
                 page.screenshot(
