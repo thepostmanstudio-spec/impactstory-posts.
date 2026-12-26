@@ -1,0 +1,49 @@
+{
+  "handle": "@culturegatha",
+  "alias": "gatha",
+  "composio_account_id_env": "COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA",
+  "language": "mr",
+  "language_description": "simple spoken Marathi",
+  "audience": "Marathi speakers aged 18-45 in Maharashtra, Konkan, Goa, and abroad",
+  "format": "vertical_reel",
+  "canvas": "1080x1920",
+  "title_safe_area": "1080x1350",
+  "target_duration_sec": [45, 75],
+  "cadence": "3 reels per week starting 2027-01-04",
+  "tagline": "संस्कृतीचा अभिमान, परंपरेचा सन्मान !",
+  "colors": {
+    "saffron_red": "#EC4D25",
+    "deep_maroon": "#692011",
+    "temple_brown": "#893B17",
+    "marigold": "#F9D142",
+    "parchment": "#F5E4C6",
+    "night_brown": "#331108"
+  },
+  "fonts": {
+    "title": "Baloo 2 ExtraBold",
+    "title_alt": "Yatra One",
+    "body": "Mukta"
+  },
+  "series": [
+    "सणामागची गोष्ट",
+    "महाराष्ट्राची गूढकथा",
+    "विसरलेला सुवर्णकाळ",
+    "संतांच्या गाथा"
+  ],
+  "launch_queue_jan_2027": [
+    "Rajmata Jijau: the mother behind Swarajya (before 12 January)",
+    "Why tilgul is given on Makar Sankranti",
+    "Why black clothes are worn on Sankranti",
+    "A temple in Maharashtra with an unexplained feature",
+    "A fort story that school books skip",
+    "A saint story from your region"
+  ],
+  "style_rules": [
+    "Address viewers warmly as 'मंडळी' in simple spoken Marathi",
+    "Hook: open with the most surprising fact immediately (no slow generic intros)",
+    "Ending: ask one specific question to drive comments, then end card with tagline",
+    "Accuracy: frame miracle accounts as belief ('अशी श्रद्धा आहे')",
+    "Rights: never use TV serial clips or uncredited third-party footage; label realistic AI visuals",
+    "Avoid political or caste disputes"
+  ]
+}

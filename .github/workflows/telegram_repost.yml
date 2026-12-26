@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       message:
-        description: "Optional direct message (e.g. 'impact | https://instagram.com/reel/... | note'). Blank = poll Telegram."
+        description: "Optional direct message (e.g. 'impact | https://instagram.com/reel/... | note' or 'gatha | https://instagram.com/reel/... | note'). Blank = poll Telegram."
         required: false
         default: ""
       dry_run:
@@ -84,7 +84,7 @@ jobs:
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
 
-      - name: Poll Telegram and process commands / voice / Reels for @theimpactstory
+      - name: Poll Telegram and process commands / voice / Reels for @theimpactstory & @culturegatha
         if: steps.check.outputs.has_work == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
@@ -93,6 +93,7 @@ jobs:
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
+          COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA: ${{ secrets.COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA }}
           INPUT_MESSAGE: ${{ inputs.message }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           VOICE_FILE_ID: ${{ inputs.voice_file_id }}

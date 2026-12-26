@@ -12,6 +12,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+BRANDS_DIR = REPO_ROOT / "brands"
 FONTS_DIR = REPO_ROOT / "engine" / "fonts"
 LOGOS_DIR = REPO_ROOT / "assets" / "logos"
 POSTS_DIR = REPO_ROOT / "posts"
@@ -707,6 +708,17 @@ def logo_path(variant: str) -> Path:
         "color": LOGOS_DIR / "theimpactstory_horizontal_color.png",
     }
     return mapping.get(variant, mapping["white"])
+
+
+def load_brand_config(brand_name: str) -> dict[str, Any]:
+    """Load a brand configuration JSON file from brands/<brand_name>.json."""
+    clean_name = re.sub(r"[^A-Za-z0-9_-]", "", (brand_name or "").strip().lower())
+    if not clean_name:
+        raise ValueError("Brand config name cannot be empty.")
+    cfg_path = BRANDS_DIR / f"{clean_name}.json"
+    if not cfg_path.exists():
+        raise FileNotFoundError(f"Brand config not found: {cfg_path}")
+    return json.loads(cfg_path.read_text(encoding="utf-8"))
 
 
 def clean_caption(caption: str) -> str:

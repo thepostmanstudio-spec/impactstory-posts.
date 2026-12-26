@@ -49,12 +49,25 @@ class MetaGraphError(RuntimeError):
 
 
 class ComposioPublisher:
-    """Publishes to @theimpactstory IG + FB Page via Composio Connect MCP."""
+    """Publishes to Instagram (+ @theimpactstory FB Page) via Composio Connect MCP."""
 
-    def __init__(self, consumer_key: str, mcp_url: str = COMPOSIO_MCP_URL):
+    def __init__(
+        self,
+        consumer_key: str,
+        mcp_url: str = COMPOSIO_MCP_URL,
+        *,
+        ig_user_id: str | None = None,
+        ig_username: str | None = None,
+        ig_account: str | None = None,
+    ):
         if not consumer_key:
             raise MetaGraphError("Missing COMPOSIO_CONSUMER_KEY environment variable.")
         self.mcp_url = mcp_url
+        self.ig_user_id = LOCKED_IG_USER_ID if ig_user_id is None else ig_user_id.strip()
+        self.ig_username = (
+            LOCKED_IG_USERNAME if ig_username is None else ig_username.strip().lstrip("@")
+        ).lower()
+        self.ig_account = (ig_account or "").strip() or None
         self.session = requests.Session()
         self.session.headers.update(
             {
@@ -120,10 +133,13 @@ class ComposioPublisher:
             return {"raw": joined}
 
     def _exec_tool(self, tool_slug: str, arguments: dict[str, Any], timeout_s: int = 180) -> dict[str, Any]:
+        tool_entry: dict[str, Any] = {"tool_slug": tool_slug, "arguments": arguments}
+        if self.ig_account and tool_slug.startswith("INSTAGRAM_"):
+            tool_entry["account"] = self.ig_account
         payload = self._mcp_call(
             "COMPOSIO_MULTI_EXECUTE_TOOL",
             {
-                "tools": [{"tool_slug": tool_slug, "arguments": arguments}],
+                "tools": [tool_entry],
                 "sync_response_to_workbench": False,
             },
             timeout_s=timeout_s,
@@ -141,16 +157,25 @@ class ComposioPublisher:
         return resp.get("data") or {}
 
     def verify_ig_page_lock(self) -> None:
-        """Hard safety check: confirm Composio Instagram connection resolves to @theimpactstory."""
+        """Hard safety check: confirm Composio Instagram connection resolves to the expected IG account."""
+        query_id = self.ig_user_id if (self.ig_user_id and self.ig_user_id != "me") else "me"
         ig_info = self._exec_tool(
             "INSTAGRAM_GET_USER_INFO",
-            {"ig_user_id": LOCKED_IG_USER_ID, "fields": "id,username,name"},
+            {"ig_user_id": query_id, "fields": "id,username,name"},
         )
-        if str(ig_info.get("id")) != LOCKED_IG_USER_ID:
-            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG id {LOCKED_IG_USER_ID}, got {ig_info}")
-        username = str(ig_info.get("username", "")).lower()
-        if username != LOCKED_IG_USERNAME:
-            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG @{LOCKED_IG_USERNAME}, got @{username}")
+        resolved_id = str(ig_info.get("id") or "").strip()
+        if self.ig_user_id and self.ig_user_id != "me":
+            if resolved_id != self.ig_user_id:
+                raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG id {self.ig_user_id}, got {ig_info}")
+        else:
+            if not resolved_id:
+                raise MetaGraphError(
+                    f"PAGE LOCK VIOLATION: could not resolve IG user id for @{self.ig_username}: {ig_info}"
+                )
+            self.ig_user_id = resolved_id
+        username = str(ig_info.get("username", "")).strip().lower()
+        if username != self.ig_username:
+            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG @{self.ig_username}, got @{username}")
 
     def verify_page_lock(self) -> None:
         """Hard safety check: confirm Composio connections resolve to @theimpactstory and FB Page 1537359822783407."""
@@ -175,11 +200,17 @@ class ComposioPublisher:
         except Exception:
             return fallback
 
+    def _require_resolved_ig_user_id(self) -> str:
+        if not self.ig_user_id or self.ig_user_id == "me":
+            self.verify_ig_page_lock()
+        return self.ig_user_id
+
     def _ig_publish_container(self, creation_id: str, max_wait_s: int = 120) -> str:
+        ig_uid = self._require_resolved_ig_user_id()
         pub = self._exec_tool(
             "INSTAGRAM_POST_IG_USER_MEDIA_PUBLISH",
             {
-                "ig_user_id": LOCKED_IG_USER_ID,
+                "ig_user_id": ig_uid,
                 "creation_id": str(creation_id),
                 "max_wait_seconds": max_wait_s,
                 "poll_interval_seconds": 5,
@@ -192,6 +223,7 @@ class ComposioPublisher:
         return str(mid)
 
     def publish_instagram(self, item: dict[str, Any]) -> tuple[str, str]:
+        ig_uid = self._require_resolved_ig_user_id()
         itype = item["type"]
         media: list[str] = item["media"]
         caption: str = item.get("caption", "")
@@ -200,7 +232,7 @@ class ComposioPublisher:
             c = self._exec_tool(
                 "INSTAGRAM_POST_IG_USER_MEDIA",
                 {
-                    "ig_user_id": LOCKED_IG_USER_ID,
+                    "ig_user_id": ig_uid,
                     "image_url": media[0],
                     "caption": caption,
                     "is_ai_generated": False,
@@ -215,7 +247,7 @@ class ComposioPublisher:
                 c = self._exec_tool(
                     "INSTAGRAM_POST_IG_USER_MEDIA",
                     {
-                        "ig_user_id": LOCKED_IG_USER_ID,
+                        "ig_user_id": ig_uid,
                         "image_url": url,
                         "is_carousel_item": True,
                         "is_ai_generated": False,
@@ -225,7 +257,7 @@ class ComposioPublisher:
             parent = self._exec_tool(
                 "INSTAGRAM_POST_IG_USER_MEDIA",
                 {
-                    "ig_user_id": LOCKED_IG_USER_ID,
+                    "ig_user_id": ig_uid,
                     "media_type": "CAROUSEL",
                     "children": child_ids,
                     "caption": caption,
@@ -237,7 +269,7 @@ class ComposioPublisher:
 
         if itype == "reel":
             args: dict[str, Any] = {
-                "ig_user_id": LOCKED_IG_USER_ID,
+                "ig_user_id": ig_uid,
                 "media_type": "REELS",
                 "video_url": media[0],
                 "caption": caption,
@@ -256,7 +288,7 @@ class ComposioPublisher:
             c = self._exec_tool(
                 "INSTAGRAM_POST_IG_USER_MEDIA",
                 {
-                    "ig_user_id": LOCKED_IG_USER_ID,
+                    "ig_user_id": ig_uid,
                     "media_type": "STORIES",
                     "image_url": media[0],
                 },

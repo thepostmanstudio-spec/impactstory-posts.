@@ -1,20 +1,23 @@
-"""Interactive Telegram remote controller & Reel reposting pipeline for @theimpactstory.
+"""Interactive Telegram remote controller & Reel reposting pipeline for @theimpactstory & @culturegatha.
 
 Polls Telegram Bot API (`getUpdates`) using TELEGRAM_BOT_TOKEN, strictly accepting
 messages only from TELEGRAM_CHAT_ID.
 
 Supported explicit commands & message formats (parsed first without invoking intent routing):
-    impact | https://instagram.com/reel/... | optional note
-    https://instagram.com/reel/...
-    /post <topic>            — generate a branded post draft (image + full caption) for review (NO auto-publish)
-    /caption <url_or_topic>  — generate & reply with ONLY the full ready-to-post caption (no publishing)
-    /slots [YYYY-MM-DD]      — show today's scheduled slots & quick reschedule/publish hints
-    /move <id> <HH:MM>       — reschedule an unpublished item in today's publish.json
-    /postnow <id>            — publish a scheduled item from today's publish.json immediately
-    /hold [item]             — hold today's scheduled publish.json items (all unpublished or specific item)
-    /resume [item]           — resume held items in today's publish.json back to planned
-    /status [YYYY-MM-DD]     — show today's scheduled slots & statuses (planned / published / held / failed)
-    /help                    — list all supported commands clearly
+    impact | https://instagram.com/reel/... | optional note   (default if no prefix)
+    gatha  | https://instagram.com/reel/... | optional note   (routes to @culturegatha)
+    https://instagram.com/reel/...                            (defaults to @theimpactstory)
+    /post <topic>                  — generate a branded @theimpactstory post draft (image + full caption) for review
+    /post gatha <topic>            — generate a Marathi heritage Reel script + caption draft for @culturegatha (NO auto-publish)
+    /caption <url_or_topic>        — generate & reply with ONLY the full ready-to-post @theimpactstory caption
+    /caption gatha <url_or_topic>  — generate & reply with ONLY the full ready-to-post Marathi @culturegatha caption
+    /slots [YYYY-MM-DD]            — show scheduled slots & queue for both @theimpactstory and @culturegatha
+    /move <id> <HH:MM>             — reschedule an unpublished item in today's @theimpactstory publish.json
+    /postnow <id>                  — publish a scheduled item from today's @theimpactstory publish.json immediately
+    /hold [item]                   — hold today's scheduled publish.json items (all unpublished or specific item)
+    /resume [item]                 — resume held items in today's publish.json back to planned
+    /status [YYYY-MM-DD]           — show status for both @theimpactstory and @culturegatha
+    /help                          — list all supported commands clearly
 
 Natural Language Intent Router:
     Plain text messages in English, Hindi, or Marathi are classified via Gemini structured JSON
@@ -23,6 +26,7 @@ Natural Language Intent Router:
 Usage:
     python3 -m automation.telegram_ingest --git-push
     python3 -m automation.telegram_ingest --message "impact | https://instagram.com/reel/ABC/ | Heartwarming story" --dry-run
+    python3 -m automation.telegram_ingest --message "gatha | https://instagram.com/reel/ABC/ | मकर संक्रांतीची कथा" --dry-run
     python3 -m automation.telegram_ingest --message "/status"
 """
 from __future__ import annotations
@@ -44,6 +48,7 @@ from typing import Any
 import requests
 
 from automation.config import (
+    BRANDS_DIR,
     IST,
     LOCKED_IG_USER_ID,
     LOCKED_IG_USERNAME,
@@ -53,6 +58,7 @@ from automation.config import (
     blob_github_url,
     clean_caption,
     get_series_for_date,
+    load_brand_config,
     raw_github_url,
 )
 from automation.notify import (
@@ -84,28 +90,108 @@ class PageTarget:
     ig_user_id: str
     ig_username: str
     handle: str
+    composio_account_id_env: str = ""
+    brand_config_name: str = ""
 
 
-# Hard-locked page registry (only @theimpactstory is permitted)
+_DEFAULT_CULTUREGATHA_BRAND: dict[str, Any] = {
+    "handle": "@culturegatha",
+    "alias": "gatha",
+    "composio_account_id_env": "COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA",
+    "language": "mr",
+    "language_description": "simple spoken Marathi",
+    "audience": "Marathi speakers aged 18-45 in Maharashtra, Konkan, Goa, and abroad",
+    "format": "vertical_reel",
+    "canvas": "1080x1920",
+    "title_safe_area": "1080x1350",
+    "target_duration_sec": [45, 75],
+    "cadence": "3 reels per week starting 2027-01-04",
+    "tagline": "संस्कृतीचा अभिमान, परंपरेचा सन्मान !",
+    "colors": {
+        "saffron_red": "#EC4D25",
+        "deep_maroon": "#692011",
+        "temple_brown": "#893B17",
+        "marigold": "#F9D142",
+        "parchment": "#F5E4C6",
+        "night_brown": "#331108",
+    },
+    "fonts": {
+        "title": "Baloo 2 ExtraBold",
+        "title_alt": "Yatra One",
+        "body": "Mukta",
+    },
+    "series": [
+        "सणामागची गोष्ट",
+        "महाराष्ट्राची गूढकथा",
+        "विसरलेला सुवर्णकाळ",
+        "संतांच्या गाथा",
+    ],
+    "launch_queue_jan_2027": [
+        "Rajmata Jijau: the mother behind Swarajya (before 12 January)",
+        "Why tilgul is given on Makar Sankranti",
+        "Why black clothes are worn on Sankranti",
+        "A temple in Maharashtra with an unexplained feature",
+        "A fort story that school books skip",
+        "A saint story from your region",
+    ],
+    "style_rules": [
+        "Address viewers warmly as 'मंडळी' in simple spoken Marathi",
+        "Hook: open with the most surprising fact immediately (no slow generic intros)",
+        "Ending: ask one specific question to drive comments, then end card with tagline",
+        "Accuracy: frame miracle accounts as belief ('अशी श्रद्धा आहे')",
+        "Rights: never use TV serial clips or uncredited third-party footage; label realistic AI visuals",
+        "Avoid political or caste disputes",
+    ],
+}
+
+
+def get_culturegatha_brand_config() -> dict[str, Any]:
+    """Load brands/culturegatha.json with resilient defaults if unavailable."""
+    try:
+        loaded = load_brand_config("culturegatha")
+        if isinstance(loaded, dict):
+            merged = dict(_DEFAULT_CULTUREGATHA_BRAND)
+            merged.update(loaded)
+            return merged
+    except Exception as exc:
+        print(f"[telegram_ingest] Could not load brands/culturegatha.json ({exc}); using defaults.")
+    return dict(_DEFAULT_CULTUREGATHA_BRAND)
+
+
+def _build_culturegatha_target() -> PageTarget:
+    cfg = get_culturegatha_brand_config()
+    handle = str(cfg.get("handle") or "@culturegatha").strip()
+    if not handle.startswith("@"):
+        handle = f"@{handle}"
+    username = handle.lstrip("@").lower()
+    alias = str(cfg.get("alias") or "gatha").strip().lower()
+    env_var = str(cfg.get("composio_account_id_env") or "COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA").strip()
+    return PageTarget(
+        key=alias,
+        ig_user_id="",
+        ig_username=username,
+        handle=handle,
+        composio_account_id_env=env_var,
+        brand_config_name="culturegatha",
+    )
+
+
+_IMPACT_TARGET = PageTarget(
+    key="impact",
+    ig_user_id=LOCKED_IG_USER_ID,
+    ig_username=LOCKED_IG_USERNAME,
+    handle=f"@{LOCKED_IG_USERNAME}",
+)
+_GATHA_TARGET = _build_culturegatha_target()
+
+# Multi-account page registry (@theimpactstory default + @culturegatha)
 PAGE_REGISTRY: dict[str, PageTarget] = {
-    "impact": PageTarget(
-        key="impact",
-        ig_user_id=LOCKED_IG_USER_ID,
-        ig_username=LOCKED_IG_USERNAME,
-        handle=f"@{LOCKED_IG_USERNAME}",
-    ),
-    "theimpactstory": PageTarget(
-        key="impact",
-        ig_user_id=LOCKED_IG_USER_ID,
-        ig_username=LOCKED_IG_USERNAME,
-        handle=f"@{LOCKED_IG_USERNAME}",
-    ),
-    "@theimpactstory": PageTarget(
-        key="impact",
-        ig_user_id=LOCKED_IG_USER_ID,
-        ig_username=LOCKED_IG_USERNAME,
-        handle=f"@{LOCKED_IG_USERNAME}",
-    ),
+    "impact": _IMPACT_TARGET,
+    "theimpactstory": _IMPACT_TARGET,
+    "@theimpactstory": _IMPACT_TARGET,
+    "gatha": _GATHA_TARGET,
+    "culturegatha": _GATHA_TARGET,
+    "@culturegatha": _GATHA_TARGET,
 }
 
 
@@ -162,6 +248,7 @@ def normalize_instagram_url(url: str) -> str:
 def parse_telegram_message(text: str) -> ParsedRequest | None:
     """Parse `pagekey | https://instagram.com/reel/... | optional note` or a plain Reel URL.
 
+    Supports `impact | <url> | <note>` (default) and `gatha | <url> | <note>`.
     Returns None if the message does not contain an Instagram URL.
     """
     cleaned = (text or "").strip()
@@ -187,20 +274,62 @@ def parse_telegram_message(text: str) -> ParsedRequest | None:
         return None
 
     url = normalize_instagram_url(m.group(0))
-    # Any extra text outside the URL becomes the optional note
-    leftover = (cleaned[: m.start()] + " " + cleaned[m.end() :]).strip()
+    before_text = cleaned[: m.start()].strip()
+    after_text = cleaned[m.end() :].strip()
+
+    # Allow clean leading alias without pipe, e.g. `gatha https://instagram.com/reel/... note`
+    before_tokens = before_text.split()
+    if len(before_tokens) == 1:
+        cand_key = before_tokens[0].strip(":-").lower()
+        if cand_key in PAGE_REGISTRY:
+            note = re.sub(r"\s+", " ", after_text).strip(" -:\n\t")
+            return ParsedRequest(page_key=cand_key, url=url, note=note)
+
+    # Any extra text outside the URL becomes the optional note (defaults to impact)
+    leftover = (before_text + " " + after_text).strip()
     leftover = re.sub(r"\s+", " ", leftover).strip(" -:\n\t")
     return ParsedRequest(page_key="impact", url=url, note=leftover)
+
+
+def extract_brand_prefix(arg: str, *, default_key: str = "impact") -> tuple[PageTarget, str]:
+    """Extract an optional leading page alias (`gatha` or `impact`) from a command argument.
+
+    Examples:
+        "gatha Why tilgul is given on Makar Sankranti" -> (_GATHA_TARGET, "Why tilgul is given on Makar Sankranti")
+        "gatha | https://instagram.com/reel/ABC/"      -> (_GATHA_TARGET, "https://instagram.com/reel/ABC/")
+        "Rural solar microgrids in Odisha"             -> (_IMPACT_TARGET, "Rural solar microgrids in Odisha")
+    """
+    cleaned = (arg or "").strip()
+    if not cleaned:
+        return resolve_page_target(default_key), ""
+
+    if "|" in cleaned:
+        first, rest = cleaned.split("|", 1)
+        cand = first.strip().lower()
+        if cand in PAGE_REGISTRY:
+            return PAGE_REGISTRY[cand], rest.strip()
+
+    m = re.match(r"^([^\s|:]+)(?:[:|]?\s+(.*))?$", cleaned, re.DOTALL)
+    if m:
+        first_tok = m.group(1).strip().lower()
+        remainder = (m.group(2) or "").strip()
+        if first_tok in PAGE_REGISTRY:
+            return PAGE_REGISTRY[first_tok], remainder
+
+    return resolve_page_target(default_key), cleaned
 
 
 def resolve_page_target(page_key: str) -> PageTarget:
     key = (page_key or "impact").strip().lower()
     target = PAGE_REGISTRY.get(key)
     if not target:
-        supported = ", ".join(sorted({p.key for p in PAGE_REGISTRY.values()}))
+        unique_targets: dict[str, PageTarget] = {}
+        for p in PAGE_REGISTRY.values():
+            unique_targets[p.key] = p
+        supported = ", ".join(f"{k} ({v.handle})" for k, v in sorted(unique_targets.items()))
         raise IngestError(
             "validation",
-            f"Unknown page key '{page_key}'. Supported page key(s): {supported} (@{LOCKED_IG_USERNAME}).",
+            f"Unknown page key '{page_key}'. Supported page keys: {supported}.",
         )
     return target
 
@@ -548,6 +677,11 @@ _INTENT_COMMON_PROPERTIES: dict[str, Any] = {
         "type": "string",
         "description": "For ask_gemini: language to reply in ('English', 'Hindi', 'Marathi', or 'Hinglish'; default 'English').",
     },
+    "page": {
+        "type": "string",
+        "enum": ["impact", "gatha", ""],
+        "description": "Target Instagram page alias: 'gatha' if user mentions Culture Gatha / @culturegatha / gatha / Marathi heritage page; otherwise 'impact' (default @theimpactstory).",
+    },
 }
 
 INTENT_ROUTER_JSON_SCHEMA: dict[str, Any] = {
@@ -707,23 +841,28 @@ def _build_intent_router_system_instruction(*, for_voice: bool = False) -> str:
         if for_voice
         else ""
     )
-    return f"""You are the full Gemini AI brain & Natural Language Intent Router for the @{LOCKED_IG_USERNAME} (The Impact Story — India's CSR & social impact Instagram/Facebook page) Telegram remote-control bot.
+    return f"""You are the full Gemini AI brain & Natural Language Intent Router for a multi-account Instagram Telegram remote-control bot managing:
+- `impact` (@{LOCKED_IG_USERNAME} — The Impact Story, DEFAULT): India's CSR & social impact Instagram/Facebook page (English).
+- `gatha` (@culturegatha — Culture Gatha): Marathi heritage storytelling vertical Reels page (simple spoken Marathi, Maharashtra's festivals, saints, rituals, forts, history).
+
 Users communicate in English, Hindi (Devanagari or Hinglish), or Marathi (Devanagari or Romanized Marathi).{voice_block}
 
 Today's date (IST): {today_ist}.
-Standard scheduled item IDs in publish.json:
+Standard scheduled item IDs in @theimpactstory publish.json:
 - `p1`: 09:00 morning feed post / carousel
 - `p2`: 13:00 midday card
 - `story_mid`: 16:30 afternoon interactive story (poll/quiz/tip/question/recap)
 - `reel`: 19:00 evening Reel video
 - `story`: 20:30 evening NEW REEL story
 
+Set `page` to `"gatha"` ONLY if the user explicitly mentions `gatha`, `Culture Gatha`, `@culturegatha`, or `संस्कृती गाथा` / Marathi heritage page; otherwise set `page` to `"impact"` (default).
+
 Classify the user's request into EXACTLY ONE `action` and extract relevant fields:
-1. `create_post` -> user asks to create, make, draft, or prepare a new post (editorial image + full caption) on a topic.
-   - Extract `topic` cleanly (remove Hindi/Marathi command wrappers like "par post banao" / "वर पोस्ट बनवा", preserving names/places/orgs in clean English).
+1. `create_post` -> user asks to create, make, draft, or prepare a new post/script on a topic.
+   - Extract `topic` cleanly (remove command wrappers like "par post banao" / "वर पोस्ट बनवा" and page name prefix; keep Marathi/English subject intact).
 2. `caption_only` -> user ONLY wants a caption written for a topic or URL (no image, no publishing).
    - Extract `topic_or_url`.
-3. `publish_reel` -> user asks to repost/download/publish an Instagram Reel URL to @{LOCKED_IG_USERNAME}.
+3. `publish_reel` -> user asks to repost/download/publish an Instagram Reel URL.
    - Extract `url` (exact Instagram URL if present) and optional `note`.
 4. `status` -> user asks for today's status, progress, what has posted, or what's pending.
 5. `slots` -> user asks to see today's schedule, slot timings, or lineup.
@@ -733,7 +872,7 @@ Classify the user's request into EXACTLY ONE `action` and extract relevant field
    - Extract `id` (`p1`, `p2`, `story_mid`, `reel`, `story`). Leave empty string if unspecified.
 8. `hold` -> user asks to pause, stop, or hold today's auto-publishing (all or a specific item `id`).
 9. `resume` -> user asks to resume, unpause, or restart today's auto-publishing (all or a specific item `id`).
-10. `ask_gemini` -> user asks a general question, wants brainstorming, content ideas, Reel hooks, CSR campaign strategy, hashtag ideas, growth advice, or conversational help with @{LOCKED_IG_USERNAME}.
+10. `ask_gemini` -> user asks a general question, wants brainstorming, content ideas, Reel hooks, CSR campaign or Marathi heritage strategy, hashtag ideas, growth advice, or conversational help.
     - Set `reply_language` to the language the user asked in (e.g. "English", "Hindi", "Marathi", or "Hinglish"; default "English").
 11. `help` -> user asks what commands/features this bot supports or how to control the bot.
 12. `unknown` -> completely unintelligible or empty noise that cannot be understood.
@@ -749,8 +888,11 @@ def _normalize_intent_dict(parsed: dict[str, Any]) -> dict[str, str]:
     action = str(parsed.get("action") or "unknown").strip().lower()
     if action not in INTENT_ACTIONS:
         action = "unknown"
+    raw_page = str(parsed.get("page") or "").strip().lower()
+    page = PAGE_REGISTRY[raw_page].key if raw_page in PAGE_REGISTRY else "impact"
     return {
         "action": action,
+        "page": page,
         "topic": str(parsed.get("topic") or "").strip(),
         "topic_or_url": str(parsed.get("topic_or_url") or "").strip(),
         "url": str(parsed.get("url") or "").strip(),
@@ -864,10 +1006,51 @@ def transcribe_and_classify_voice_audio(
     return transcript, _normalize_intent_dict(parsed), model_or_err
 
 
-def answer_with_gemini(question: str, *, reply_language: str = "English") -> tuple[str, str]:
+def _build_gatha_brand_prompt_block(brand: dict[str, Any]) -> str:
+    """Format brands/culturegatha.json guidelines into a concise Gemini prompt block."""
+    handle = brand.get("handle", "@culturegatha")
+    audience = brand.get("audience", "Marathi speakers aged 18-45 in Maharashtra, Konkan, Goa, and abroad")
+    dur = brand.get("target_duration_sec") or [45, 75]
+    tagline = brand.get("tagline", "संस्कृतीचा अभिमान, परंपरेचा सन्मान !")
+    series_list = brand.get("series") or []
+    rules_list = brand.get("style_rules") or []
+    series_str = ", ".join(str(s) for s in series_list)
+    rules_str = "\n".join(f"   - {r}" for r in rules_list)
+    return (
+        f"BRAND PROFILE ({handle} — Culture Gatha):\n"
+        f"- Language: Simple spoken Marathi (mr, Devanagari script)\n"
+        f"- Audience: {audience}\n"
+        f"- Format: {brand.get('format', 'vertical_reel')} ({brand.get('canvas', '1080x1920')}, "
+        f"title safe area {brand.get('title_safe_area', '1080x1350')}, target duration {dur[0]}-{dur[-1]}s)\n"
+        f"- Series pillars: {series_str}\n"
+        f"- End-card tagline: \"{tagline}\"\n"
+        f"- Mandatory style rules:\n{rules_str}"
+    )
+
+
+def answer_with_gemini(
+    question: str,
+    *,
+    reply_language: str = "English",
+    target: PageTarget | None = None,
+) -> tuple[str, str]:
     """Answer general questions, content brainstorming, or growth strategy chats directly via Gemini."""
     lang = (reply_language or "English").strip() or "English"
-    system_instruction = f"""You are the warm, sharp AI creative strategist and editorial assistant for @{LOCKED_IG_USERNAME} (The Impact Story — India's warm CSR, ESG, NGO & good-news Instagram and Facebook page, in the spirit of The Better India).
+    if target is not None and target.key == "gatha":
+        brand = get_culturegatha_brand_config()
+        brand_block = _build_gatha_brand_prompt_block(brand)
+        system_instruction = f"""You are the warm, sharp AI creative strategist and Marathi heritage storytelling assistant for {target.handle} (Culture Gatha).
+
+{brand_block}
+
+GUIDELINES:
+- Give practical, crisp, actionable, authentic answers tailored to Marathi heritage vertical Reels, Maharashtra's festivals, saints, rituals, forts, and forgotten history.
+- Respect all Culture Gatha style rules (warm 'मंडळी' storyteller voice, surprising-fact hooks, belief framing 'अशी श्रद्धा आहे' for miracle accounts, one specific ending question, no political/caste disputes, strict rights hygiene).
+- Reply cleanly in {lang} (prefer simple spoken Marathi if the user asked in Marathi, or clear English if asked in English).
+- Keep formatting super clean and readable in Telegram (short paragraphs or bullet points, no markdown tables).
+- Never invent fake historical facts or claim you published anything to Instagram."""
+    else:
+        system_instruction = f"""You are the warm, sharp AI creative strategist and editorial assistant for @{LOCKED_IG_USERNAME} (The Impact Story — India's warm CSR, ESG, NGO & good-news Instagram and Facebook page, in the spirit of The Better India).
 
 GUIDELINES:
 - Give practical, crisp, actionable, human-sounding answers tailored to Indian social impact, CSR, storytelling, Reels, carousels, and Instagram/Facebook growth.
@@ -884,6 +1067,79 @@ GUIDELINES:
     return _strip_code_fences(raw_text), model_used
 
 
+def _generate_gatha_reel_caption(
+    *,
+    note: str,
+    video_meta: dict[str, Any],
+    source_url: str,
+    target: PageTarget,
+) -> tuple[str, str]:
+    """Generate a Marathi heritage Instagram Reel caption for @culturegatha using brands/culturegatha.json."""
+    brand = get_culturegatha_brand_config()
+    tagline = str(brand.get("tagline") or "संस्कृतीचा अभिमान, परंपरेचा सन्मान !").strip()
+    brand_block = _build_gatha_brand_prompt_block(brand)
+
+    title = str(video_meta.get("title") or "").strip()
+    description = str(video_meta.get("description") or "").strip()[:1200]
+    uploader = str(video_meta.get("uploader") or "").strip()
+
+    system_instruction = f"""You are the Marathi heritage storyteller voice of {target.handle} (Culture Gatha).
+
+{brand_block}
+
+WRITE ONE READY-TO-POST MARATHI INSTAGRAM REEL CAPTION FOLLOWING THESE STRICT RULES:
+1. LANGUAGE & TONE: Simple spoken Marathi (Devanagari). Warm, proud, respectful storyteller addressing viewers as 'मंडळी'. Zero political or caste disputes.
+2. STRUCTURE:
+   - Line 1 (HOOK): Open immediately with the most surprising fact (no slow generic intros like "आज आपण पाहणार आहोत..."), warmly addressing 'मंडळी'.
+   - Body: 2 to 4 crisp, easy-to-read lines in simple spoken Marathi explaining the heritage story, ritual, festival, fort, or saint behind the Reel. Use the owner's note as the primary angle if provided.
+   - Accuracy / Belief Framing: If any miracle, supernatural detail, or folklore is mentioned, ALWAYS frame it respectfully as belief (e.g., 'अशी श्रद्धा आहे' / 'अशी लोकश्रद्धा आहे'), never as proven fact.
+   - Ending Question: Ask ONE specific question to drive comments (no generic "like share subscribe").
+   - Tagline line: Include the brand tagline: {tagline}
+   - Hashtags: 6 to 8 relevant Marathi & heritage hashtags on the last line, always starting with #CultureGatha #मराठीसंस्कृती #महाराष्ट्र.
+3. FORBIDDEN LINES (CRITICAL OWNER RULE):
+   - NEVER write "Source:", "Sources:", "Photo:", "Credit:", "Video credit:", "Representative photo", or "Representative footage".
+   - NEVER paste raw URLs into the caption.
+   - Do NOT invent fake dates, statistics, or historical claims that aren't verified or present in context.
+4. OUTPUT ONLY THE FINAL CAPTION TEXT (no markdown fences, no preamble, no quotes). Keep under 1,600 characters."""
+
+    context_parts: list[str] = []
+    if note:
+        context_parts.append(f"OWNER NOTE / ANGLE: {note}")
+    if title:
+        context_parts.append(f"ORIGINAL REEL TITLE: {title}")
+    if uploader:
+        context_parts.append(f"ORIGINAL CREATOR NAME (for context only): {uploader}")
+    if description:
+        context_parts.append(f"ORIGINAL REEL DESCRIPTION:\n{description}")
+    if not context_parts:
+        context_parts.append(
+            f"No text metadata was available for this Reel ({source_url}). "
+            "Write a short, warm, proud spoken-Marathi heritage Reel caption addressing 'मंडळी' without inventing specific unverified names or dates."
+        )
+
+    user_prompt = (
+        f"Craft a fresh, original spoken-Marathi Instagram Reel caption for {target.handle} based on the context below. "
+        "Rewrite completely in our warm 'मंडळी' heritage storyteller voice.\n\n"
+        + "\n\n".join(context_parts)
+    )
+
+    raw_text, chosen_model = _call_gemini_text(system_instruction, user_prompt)
+    if raw_text:
+        cleaned = clean_caption(_strip_code_fences(raw_text).strip('"').strip())
+        if cleaned:
+            return cleaned[:2100], chosen_model
+
+    lead = note or title or "महाराष्ट्राच्या या परंपरेमागची गोष्ट तुम्हाला माहिती आहे का?"
+    fallback = clean_caption(
+        f"🚩 मंडळी, {lead}\n\n"
+        "आपल्या संस्कृतीतील अशा प्रत्येक परंपरेमागे एक खास अर्थ आणि पिढ्यान्‌पिढ्या चालत आलेली लोककथा असते — अशी श्रद्धा आहे.\n\n"
+        "तुमच्या गावात किंवा भागात ही परंपरा कशी साजरी केली जाते? कमेंटमध्ये नक्की सांगा!\n\n"
+        f"{tagline}\n\n"
+        "#CultureGatha #मराठीसंस्कृती #महाराष्ट्र #MarathiHeritage #परंपरा #इतिहास #MaharashtraCulture"
+    )
+    return fallback[:2100], "fallback"
+
+
 def generate_warm_caption(
     *,
     note: str,
@@ -891,10 +1147,18 @@ def generate_warm_caption(
     source_url: str,
     target: PageTarget,
 ) -> tuple[str, str]:
-    """Generate a warm @theimpactstory Reel caption via Gemini API.
+    """Generate a Reel caption via Gemini API routed by target brand (@theimpactstory or @culturegatha).
 
     Returns (caption, model_used). Strictly strips any Source/Representative lines.
     """
+    if target.key == "gatha":
+        return _generate_gatha_reel_caption(
+            note=note,
+            video_meta=video_meta,
+            source_url=source_url,
+            target=target,
+        )
+
     title = str(video_meta.get("title") or "").strip()
     description = str(video_meta.get("description") or "").strip()[:1200]
     uploader = str(video_meta.get("uploader") or "").strip()
@@ -953,8 +1217,52 @@ WRITE ONE INSTAGRAM REEL CAPTION FOLLOWING THESE STRICT RULES:
 
 
 def generate_topic_caption(topic: str, target: PageTarget) -> tuple[str, str]:
-    """Generate a ready-to-post @theimpactstory caption for a given topic (no publishing)."""
+    """Generate a ready-to-post caption for a given topic routed by brand (@theimpactstory or @culturegatha)."""
     clean_topic = (topic or "").strip()
+
+    if target.key == "gatha":
+        brand = get_culturegatha_brand_config()
+        tagline = str(brand.get("tagline") or "संस्कृतीचा अभिमान, परंपरेचा सन्मान !").strip()
+        brand_block = _build_gatha_brand_prompt_block(brand)
+
+        system_instruction = f"""You are the Marathi heritage storyteller voice of {target.handle} (Culture Gatha).
+
+{brand_block}
+
+WRITE ONE READY-TO-POST MARATHI INSTAGRAM REEL CAPTION FOLLOWING THESE STRICT RULES:
+1. LANGUAGE & TONE: Simple spoken Marathi (Devanagari). Warm, proud, respectful storyteller addressing viewers as 'मंडळी'. Avoid political or caste disputes completely.
+2. STRUCTURE:
+   - Line 1 (HOOK): Open IMMEDIATELY with the most surprising fact about the topic, addressing 'मंडळी' (no slow generic intros).
+   - Body: 2 to 4 crisp, engaging short paragraphs in simple spoken Marathi explaining the heritage, ritual, festival, fort, or saint story.
+   - Belief Framing (ACCURACY): Frame any miracle, supernatural, or mythological accounts respectfully as belief ('अशी श्रद्धा आहे' / 'अशी लोकश्रद्धा आहे').
+   - Ending: Ask ONE specific question to drive comments.
+   - Tagline: End with "{tagline}".
+   - Hashtags: 6 to 8 relevant hashtags on the last line, always starting with #CultureGatha #मराठीसंस्कृती #महाराष्ट्र.
+3. FORBIDDEN LINES:
+   - NEVER write "Source:", "Sources:", "Photo:", "Credit:", "Video credit:", "Representative photo", or "Representative footage".
+   - NEVER paste raw URLs or invent fake historical statistics/dates.
+4. OUTPUT ONLY THE FINAL READY-TO-POST MARATHI CAPTION TEXT (no markdown fences, no preamble, no quotes)."""
+
+        user_prompt = (
+            f"Write a fresh, complete, ready-to-post spoken-Marathi Instagram Reel caption for {target.handle} on this topic:\n\n"
+            f"TOPIC: {clean_topic}"
+        )
+
+        raw_text, chosen_model = _call_gemini_text(system_instruction, user_prompt)
+        if raw_text:
+            cleaned = clean_caption(_strip_code_fences(raw_text).strip('"').strip())
+            if cleaned:
+                return cleaned[:2100], chosen_model
+
+        fallback = clean_caption(
+            f"🚩 मंडळी, {clean_topic} — यामागची रंजक गोष्ट तुम्हाला माहिती आहे का?\n\n"
+            "महाराष्ट्राच्या समृद्ध परंपरेत अशा अनेक कथा दडलेल्या आहेत, ज्या आपल्या संस्कृतीची ओळख जपतात — अशी श्रद्धा आहे.\n\n"
+            "तुम्ही या परंपरेबद्दल तुमच्या घरात कोणती गोष्ट ऐकली आहे? कमेंटमध्ये नक्की सांगा!\n\n"
+            f"{tagline}\n\n"
+            "#CultureGatha #मराठीसंस्कृती #महाराष्ट्र #MarathiHeritage #सणामागचीगोष्ट #परंपरा #MaharashtraCulture"
+        )
+        return fallback[:2100], "fallback"
+
     system_instruction = f"""You are the editorial voice of {target.handle} (The Impact Story) — India's warm, inspiring, celebratory CSR & social impact Instagram page.
 
 WRITE ONE READY-TO-POST INSTAGRAM CAPTION FOLLOWING THESE STRICT RULES:
@@ -1170,6 +1478,211 @@ def create_post_draft(
     return record
 
 
+def generate_gatha_script_draft(topic: str, target: PageTarget) -> tuple[dict[str, Any], str]:
+    """Generate a structured Marathi vertical Reel script + ready-to-post caption using brands/culturegatha.json."""
+    clean_topic = (topic or "").strip()
+    brand = get_culturegatha_brand_config()
+    tagline = str(brand.get("tagline") or "संस्कृतीचा अभिमान, परंपरेचा सन्मान !").strip()
+    series_list = list(brand.get("series") or ["सणामागची गोष्ट", "महाराष्ट्राची गूढकथा", "विसरलेला सुवर्णकाळ", "संतांच्या गाथा"])
+    dur = brand.get("target_duration_sec") or [45, 75]
+    brand_block = _build_gatha_brand_prompt_block(brand)
+
+    system_instruction = f"""You are the senior Marathi heritage Reel scriptwriter and creative producer for {target.handle} (Culture Gatha).
+
+{brand_block}
+
+Return ONLY valid JSON (no markdown fences, no extra commentary) with these exact keys:
+{{
+  "series": "Exact match from {json.dumps(series_list, ensure_ascii=False)}",
+  "cover_title": "Short bold Marathi title (2-5 words, fits central 1080x1350 safe area)",
+  "cover_subtitle": "One crisp Marathi subtitle line",
+  "hook": "0-3 sec spoken opening line in simple Marathi starting IMMEDIATELY with the most surprising fact and addressing 'मंडळी' (NO slow generic intro)",
+  "script_body": "Full spoken Marathi narration for a {dur[0]}-{dur[-1]} second vertical Reel in short, natural spoken chunks. Frame any miracle/supernatural/folklore accounts strictly as belief ('अशी श्रद्धा आहे' / 'अशी लोकश्रद्धा आहे').",
+  "ending_question": "ONE specific, engaging question in simple Marathi to drive comments",
+  "end_card": "{tagline}",
+  "visual_notes": "Concise visual/footage cues (real ritual footage, temple architecture, old-manuscript textures; explicitly note to label realistic AI visuals and NEVER use TV serial clips or uncredited third-party footage)",
+  "caption": "Complete ready-to-post spoken-Marathi Instagram Reel caption: surprising-fact hook addressing 'मंडळी', 2-4 crisp body lines with belief framing ('अशी श्रद्धा आहे' where applicable), ONE specific ending question, '{tagline}', and 6-8 hashtags starting with #CultureGatha #मराठीसंस्कृती #महाराष्ट्र."
+}}
+
+STRICT RULES:
+- Simple spoken Marathi (Devanagari), warm & respectful storyteller addressing 'मंडळी'.
+- Avoid political or caste disputes completely.
+- Never invent fake historical dates or unverified claims as fact.
+- NEVER include "Source:", "Sources:", "Photo:", "Credit:", "Video credit:", or "Representative photo/footage" anywhere."""
+
+    user_prompt = (
+        f"Draft a complete {dur[0]}-{dur[-1]}s Marathi vertical Reel script and ready-to-post caption for {target.handle} "
+        f"on this topic:\n\nTOPIC: {clean_topic}"
+    )
+
+    raw_text, chosen_model = _call_gemini_text(system_instruction, user_prompt)
+    parsed: dict[str, Any] | None = None
+    if raw_text:
+        candidate = _strip_code_fences(raw_text)
+        start = candidate.find("{")
+        end = candidate.rfind("}")
+        if start != -1 and end > start:
+            try:
+                obj = json.loads(candidate[start : end + 1])
+                if isinstance(obj, dict):
+                    parsed = obj
+            except Exception as exc:
+                print(f"[telegram_ingest] Could not parse /post gatha JSON from {chosen_model}: {exc}")
+
+    if parsed:
+        series = str(parsed.get("series") or series_list[0]).strip()
+        cover_title = str(parsed.get("cover_title") or clean_topic).strip()
+        cover_subtitle = str(parsed.get("cover_subtitle") or "").strip()
+        hook = str(parsed.get("hook") or "").strip()
+        script_body = str(parsed.get("script_body") or "").strip()
+        ending_question = str(parsed.get("ending_question") or "").strip()
+        end_card = str(parsed.get("end_card") or tagline).strip() or tagline
+        visual_notes = str(parsed.get("visual_notes") or "").strip()
+        caption = clean_caption(str(parsed.get("caption") or "").strip())
+        if not caption:
+            caption, _ = generate_topic_caption(clean_topic, target)
+        if not hook:
+            hook = f"मंडळी, {clean_topic} — यामागचं एक थक्क करणारं सत्य तुम्हाला माहिती आहे का?"
+        if not script_body:
+            script_body = (
+                "आपल्या महाराष्ट्राच्या परंपरेत प्रत्येक गोष्टीमागे खास इतिहास आणि लोकसंस्कृती दडलेली आहे. "
+                "अशी श्रद्धा आहे की या परंपरेतून समाज एकत्र येतो आणि आपला वारसा पुढच्या पिढीपर्यंत पोहोचतो."
+            )
+        if not ending_question:
+            ending_question = "तुमच्या भागात किंवा घरात या परंपरेबद्दल कोणती खास गोष्ट सांगितली जाते? कमेंटमध्ये नक्की सांगा!"
+        if not visual_notes:
+            visual_notes = (
+                "Real ritual/temple/heritage footage or old-manuscript textures with parchment border; "
+                "label any realistic AI visuals clearly; never use TV serial clips or uncredited footage."
+            )
+        return (
+            {
+                "series": series,
+                "cover_title": cover_title,
+                "cover_subtitle": cover_subtitle,
+                "hook": hook,
+                "script_body": script_body,
+                "ending_question": ending_question,
+                "end_card": end_card,
+                "visual_notes": visual_notes,
+                "caption": caption[:2100],
+            },
+            chosen_model,
+        )
+
+    caption, cap_model = generate_topic_caption(clean_topic, target)
+    return (
+        {
+            "series": series_list[0],
+            "cover_title": clean_topic[:60],
+            "cover_subtitle": "महाराष्ट्राच्या परंपरेमागची गोष्ट",
+            "hook": f"मंडळी, {clean_topic} — यामागची एक आश्चर्यकारक गोष्ट तुम्हाला माहिती आहे का?",
+            "script_body": (
+                "महाराष्ट्राच्या सण, परंपरा आणि इतिहासात अशा अनेक कथा आहेत ज्या आपण लहानपणापासून ऐकतो, "
+                "पण त्यामागचा खरा अर्थ फार कमी लोकांना माहिती असतो.\n\n"
+                "अशी श्रद्धा आहे की या प्रथेमागे आपल्या पूर्वजांचा निसर्ग, ऋतू आणि समाजाशी असलेला खोल संबंध दडलेला आहे."
+            ),
+            "ending_question": "तुमच्या गावात किंवा घरात ही परंपरा कशी पाळली जाते? कमेंटमध्ये नक्की सांगा!",
+            "end_card": tagline,
+            "visual_notes": (
+                "Parchment frame around licensed heritage/ritual visuals or clearly labelled AI artwork "
+                "(1080x1920, title inside 1080x1350 safe area); never use TV serial clips."
+            ),
+            "caption": caption,
+        },
+        cap_model,
+    )
+
+
+def create_gatha_post_draft(
+    topic: str,
+    *,
+    dry_run: bool = False,
+    git_push: bool = False,
+    source_update_id: int | None = None,
+) -> dict[str, Any]:
+    """Generate a Marathi vertical Reel script + caption draft for @culturegatha (NEVER auto-publishes)."""
+    target = resolve_page_target("gatha")
+    brand = get_culturegatha_brand_config()
+    draft, model_used = generate_gatha_script_draft(topic, target)
+
+    ts_name, out_dir = make_timestamp_folder()
+    script_path = out_dir / "script.md"
+    meta_path = out_dir / "meta.json"
+    rel_script = f"posts/manual/{ts_name}/script.md"
+    github_url = blob_github_url(rel_script)
+
+    dur = brand.get("target_duration_sec") or [45, 75]
+    script_md = "\n".join(
+        [
+            f"# {target.handle} Reel Script Draft — {topic}",
+            "",
+            f"- **Series:** {draft['series']}",
+            f"- **Format:** {brand.get('format', 'vertical_reel')} ({brand.get('canvas', '1080x1920')}, title safe {brand.get('title_safe_area', '1080x1350')}, {dur[0]}–{dur[-1]}s)",
+            f"- **Cover Title:** {draft['cover_title']}",
+            f"- **Cover Subtitle:** {draft['cover_subtitle']}" if draft.get("cover_subtitle") else "",
+            f"- **Model:** {model_used}",
+            "",
+            "## Hook (0–3s)",
+            draft["hook"],
+            "",
+            "## Narration Script (Spoken Marathi)",
+            draft["script_body"],
+            "",
+            "## Ending Question",
+            draft["ending_question"],
+            "",
+            "## End Card",
+            draft["end_card"],
+            "",
+            "## Visual & Rights Notes",
+            draft["visual_notes"],
+            "",
+            "## Ready-to-Post Caption",
+            draft["caption"],
+            "",
+        ]
+    )
+    script_path.write_text(script_md, encoding="utf-8")
+
+    record: dict[str, Any] = {
+        "type": "post_draft",
+        "timestamp": ts_name,
+        "received_at": dt.datetime.now(IST).isoformat(timespec="seconds"),
+        "update_id": source_update_id,
+        "page_key": target.key,
+        "target_handle": target.handle,
+        "language": brand.get("language", "mr"),
+        "format": brand.get("format", "vertical_reel"),
+        "canvas": brand.get("canvas", "1080x1920"),
+        "title_safe_area": brand.get("title_safe_area", "1080x1350"),
+        "target_duration_sec": dur,
+        "topic": topic,
+        "series": draft["series"],
+        "cover_title": draft["cover_title"],
+        "cover_subtitle": draft.get("cover_subtitle", ""),
+        "hook": draft["hook"],
+        "script_body": draft["script_body"],
+        "ending_question": draft["ending_question"],
+        "end_card": draft["end_card"],
+        "visual_notes": draft["visual_notes"],
+        "caption": draft["caption"],
+        "caption_model": model_used,
+        "local_path": rel_script,
+        "github_blob_url": github_url,
+        "status": "draft",
+        "published": False,
+    }
+    meta_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    if git_push and not dry_run:
+        git_commit_and_push(
+            [script_path, meta_path],
+            f"Add Telegram @culturegatha script draft {ts_name}",
+        )
+
+    return record
+
 
 def _run_git(args: list[str], *, check: bool = True) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
@@ -1299,14 +1812,36 @@ def process_reel_request(
                 f"reel.mp4 was saved locally ({rel_reel}) but --git-push was not set so {video_url} is not live yet.",
             )
 
-    # 4. Publish directly to @theimpactstory (30356690913932651) via Composio Connect MCP
+    # 4. Publish directly to the resolved Instagram account via Composio Connect MCP
     consumer_key = os.getenv("COMPOSIO_CONSUMER_KEY", "").strip()
     if not consumer_key:
         raise IngestError("publish", "Missing COMPOSIO_CONSUMER_KEY secret — cannot publish to Instagram.")
 
+    publisher_kwargs: dict[str, Any] = {}
+    if target.composio_account_id_env:
+        account_val = os.getenv(target.composio_account_id_env, "").strip()
+        if not account_val:
+            raise IngestError(
+                "publish",
+                f"Missing {target.composio_account_id_env} secret — cannot publish to {target.handle}. "
+                "Add it in GitHub Actions Secrets first.",
+            )
+        if account_val.isdigit():
+            publisher_kwargs = {
+                "ig_user_id": account_val,
+                "ig_username": target.ig_username,
+            }
+        else:
+            publisher_kwargs = {
+                "ig_user_id": "me",
+                "ig_username": target.ig_username,
+                "ig_account": account_val,
+            }
+
     try:
-        publisher = ComposioPublisher(consumer_key)
+        publisher = ComposioPublisher(consumer_key, **publisher_kwargs)
         publisher.verify_ig_page_lock()
+        record["target_ig_user_id"] = publisher.ig_user_id
         media_id, permalink = publisher.publish_instagram(
             {
                 "type": "reel",
@@ -1319,7 +1854,7 @@ def process_reel_request(
         record["status"] = "publish_failed"
         record["error"] = str(exc)
         meta_path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        raise IngestError("instagram_publish", f"Composio/Instagram publish failed: {exc}") from exc
+        raise IngestError("instagram_publish", f"Composio/Instagram publish failed for {target.handle}: {exc}") from exc
 
     record["status"] = "published"
     record["ig_media_id"] = media_id
@@ -1372,6 +1907,28 @@ def _format_post_draft_reply(record: dict[str, Any]) -> str:
     )
 
 
+def _format_gatha_post_draft_reply(record: dict[str, Any]) -> str:
+    """Format the `/post gatha <topic>` Marathi Reel script + caption draft for Telegram review."""
+    github_link = str(record.get("github_blob_url") or blob_github_url(record["local_path"]))
+    dur = record.get("target_duration_sec") or [45, 75]
+    subtitle_line = f"\nCover Subtitle: {record['cover_subtitle']}" if record.get("cover_subtitle") else ""
+    return (
+        f"🚩 Marathi Reel Script Draft Ready ({record['target_handle']} — NOT published)\n\n"
+        f"Topic: {record.get('topic', '')}\n"
+        f"Series: {record.get('series', '')}\n"
+        f"Format: Vertical Reel ({record.get('canvas', '1080x1920')}, safe {record.get('title_safe_area', '1080x1350')}, {dur[0]}–{dur[-1]}s)\n"
+        f"Cover Title: {record.get('cover_title', '')}{subtitle_line}\n"
+        f"GitHub: {github_link}\n"
+        f"Model: {record.get('caption_model', 'gemini')}\n\n"
+        f"🎣 Hook (0–3s):\n{record.get('hook', '')}\n\n"
+        f"🎙️ Spoken Marathi Script:\n{record.get('script_body', '')}\n\n"
+        f"💬 Ending Question:\n{record.get('ending_question', '')}\n\n"
+        f"🏷️ End Card: {record.get('end_card', '')}\n\n"
+        f"🎬 Visual & Rights Notes:\n{record.get('visual_notes', '')}\n\n"
+        f"Caption:\n{str(record.get('caption') or '').strip()}"
+    )
+
+
 def _format_error_reply(source_text: str, err: Exception, *, action_label: str | None = None) -> str:
     stage = getattr(err, "stage", "ingest")
     msg = getattr(err, "user_message", str(err))
@@ -1391,29 +1948,33 @@ def _format_error_reply(source_text: str, err: Exception, *, action_label: str |
 
 
 def _format_help_reply(*, intro: str | None = None) -> str:
-    heading = intro or f"🤖 @{LOCKED_IG_USERNAME} Gemini AI Remote Controller"
+    heading = intro or f"🤖 @{LOCKED_IG_USERNAME} & @culturegatha Gemini AI Remote Controller"
     return (
         f"{heading}\n\n"
         "Use slash commands, send a voice note, or message me in plain English, Hindi, or Marathi — "
         "including content ideas, strategy questions, or brainstorming!\n\n"
+        "Supported accounts:\n"
+        f"• impact -> @{LOCKED_IG_USERNAME} (default)\n"
+        "• gatha  -> @culturegatha (Marathi heritage Reels)\n\n"
         "Supported commands & actions:\n"
-        "• impact | <reel_url> | <optional_note>\n"
-        "  or plain <reel_url>\n"
-        "  Download Reel, write full Gemini caption, publish to @theimpactstory, and reply with live IG URL + full caption.\n\n"
-        "• /post <topic>\n"
-        "  Generate a fresh branded post draft (image + full caption) and send here for review (NEVER auto-publishes).\n\n"
-        "• /caption <url_or_topic>\n"
+        "• impact | <reel_url> | <optional_note>  (or plain <reel_url>)\n"
+        "  Download Reel, write Gemini caption, and publish to @theimpactstory.\n\n"
+        "• gatha | <reel_url> | <optional_note>\n"
+        "  Download Reel, write Marathi heritage Gemini caption, and publish to @culturegatha.\n\n"
+        "• /post <topic>  |  /post gatha <topic>\n"
+        "  Draft a branded @theimpactstory post (image + caption) or a @culturegatha Marathi Reel script + caption (NEVER auto-publishes).\n\n"
+        "• /caption <url_or_topic>  |  /caption gatha <url_or_topic>\n"
         "  Generate and reply with ONLY the full ready-to-post caption (no publishing).\n\n"
         "• /slots [YYYY-MM-DD]\n"
-        "  Show today's scheduled slots (09:00, 13:00, 16:30, 19:00, 20:30 IST) and item IDs.\n\n"
+        "  Show scheduled slots & upcoming queue for both @theimpactstory and @culturegatha.\n\n"
         "• /move <id> <HH:MM>\n"
-        "  Reschedule an unpublished item in today's publish.json (e.g. /move reel 19:30).\n\n"
+        "  Reschedule an unpublished item in today's @theimpactstory publish.json (e.g. /move reel 19:30).\n\n"
         "• /postnow <id>\n"
-        "  Publish a scheduled item from today's publish.json immediately (e.g. /postnow p1).\n\n"
+        "  Publish a scheduled item from today's @theimpactstory publish.json immediately (e.g. /postnow p1).\n\n"
         "• /hold [item]  &  /resume [item]\n"
-        "  Pause or resume today's auto-publishing (default: all unpublished; optional: p1, p2, story_mid, reel, story).\n\n"
+        "  Pause or resume today's @theimpactstory auto-publishing (default: all unpublished; optional: p1, p2, story_mid, reel, story).\n\n"
         "• /status [YYYY-MM-DD]\n"
-        "  Show today's scheduled slots and their current status (planned / published / held / failed).\n\n"
+        "  Show current status for both @theimpactstory and @culturegatha.\n\n"
         "• /help\n"
         "  List all supported commands."
     )
@@ -1495,16 +2056,79 @@ def _parse_date_and_item_arg(arg: str) -> tuple[dt.date, str]:
     return target_date, target_item
 
 
-def _build_schedule_status_report(target_date: dt.date) -> str:
-    """Build a Telegram-friendly status report for today's scheduled slots."""
+def _parse_date_and_page_arg(arg: str) -> tuple[dt.date, str | None]:
+    """Parse optional `[YYYY-MM-DD]` and optional page alias (`impact`/`gatha`) for /status and /slots."""
+    target_date = dt.datetime.now(IST).date()
+    page_filter: str | None = None
+    tokens = [t.strip() for t in (arg or "").split() if t.strip()]
+    for tok in tokens:
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", tok):
+            try:
+                target_date = dt.date.fromisoformat(tok)
+                continue
+            except ValueError as exc:
+                raise IngestError("validation", f"Invalid date '{tok}'. Use YYYY-MM-DD.") from exc
+        low = tok.lower()
+        if low in PAGE_REGISTRY:
+            page_filter = PAGE_REGISTRY[low].key
+    return target_date, page_filter
+
+
+def _load_manual_page_activity(page_key: str, target_date: dt.date) -> dict[str, Any]:
+    """Summarize manual Reels & drafts recorded under posts/manual/*/meta.json for a given page_key."""
+    date_compact = target_date.strftime("%Y%m%d")
+    published_today = 0
+    drafts_today = 0
+    failed_today = 0
+    total_published = 0
+    total_drafts = 0
+    latest_entry: dict[str, Any] | None = None
+
+    if MANUAL_DIR.exists():
+        for meta_file in sorted(MANUAL_DIR.glob("*/meta.json")):
+            try:
+                data = json.loads(meta_file.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            pkey = str(data.get("page_key") or "impact").strip().lower()
+            if pkey != page_key:
+                continue
+            status = str(data.get("status") or "").strip().lower()
+            ts = str(data.get("timestamp") or meta_file.parent.name)
+            is_today = ts.startswith(date_compact)
+            if status == "published":
+                total_published += 1
+                if is_today:
+                    published_today += 1
+            elif status == "draft":
+                total_drafts += 1
+                if is_today:
+                    drafts_today += 1
+            elif status in ("error", "publish_failed"):
+                if is_today:
+                    failed_today += 1
+            latest_entry = data
+
+    return {
+        "published_today": published_today,
+        "drafts_today": drafts_today,
+        "failed_today": failed_today,
+        "total_published": total_published,
+        "total_drafts": total_drafts,
+        "latest": latest_entry,
+    }
+
+
+def _build_impact_status_section(target_date: dt.date) -> str:
+    """Build the @theimpactstory schedule status block for target_date."""
     now_ist = dt.datetime.now(IST)
     date_str = target_date.isoformat()
     pub_file = POSTS_DIR / date_str / "publish.json"
 
-    header = f"📅 @{LOCKED_IG_USERNAME} Schedule Status — {date_str} ({now_ist.strftime('%H:%M IST')})"
+    header = f"📅 @{LOCKED_IG_USERNAME} (impact) — {date_str} ({now_ist.strftime('%H:%M IST')})"
     if not pub_file.exists():
         slot_lines = [f"• {slot} IST — not scheduled (no publish.json)" for slot in DEFAULT_SCHEDULE_SLOTS]
-        return f"{header}\n\n" + "\n".join(slot_lines) + f"\n\nMissing file: posts/{date_str}/publish.json"
+        return f"{header}\n" + "\n".join(slot_lines) + f"\nMissing file: posts/{date_str}/publish.json"
 
     try:
         doc = json.loads(pub_file.read_text(encoding="utf-8"))
@@ -1519,7 +2143,7 @@ def _build_schedule_status_report(target_date: dt.date) -> str:
 
     ordered_slots = sorted(by_slot.keys()) if by_slot else list(DEFAULT_SCHEDULE_SLOTS)
 
-    lines: list[str] = [header, ""]
+    lines: list[str] = [header]
     for slot in ordered_slots:
         matched = by_slot.get(slot)
         if not matched:
@@ -1550,15 +2174,105 @@ def _build_schedule_status_report(target_date: dt.date) -> str:
     return "\n".join(lines)
 
 
-def _build_slots_report(target_date: dt.date) -> str:
-    """Build a schedule/slots lineup view with quick /move and /postnow hints."""
-    report = _build_schedule_status_report(target_date)
+def _build_culturegatha_status_section(target_date: dt.date, *, include_queue: bool = False) -> str:
+    """Build the @culturegatha status & cadence/queue block for target_date."""
+    brand = get_culturegatha_brand_config()
+    handle = str(brand.get("handle") or "@culturegatha")
+    alias = str(brand.get("alias") or "gatha")
+    env_var = str(brand.get("composio_account_id_env") or "COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA")
+    cadence = str(brand.get("cadence") or "3 reels per week starting 2027-01-04")
+    dur = brand.get("target_duration_sec") or [45, 75]
+    date_str = target_date.isoformat()
+
+    acct_configured = bool(os.getenv(env_var, "").strip())
+    acct_status = "✅ configured" if acct_configured else f"⚠️ not set (add GitHub Secret {env_var})"
+
+    lines: list[str] = [f"🚩 {handle} ({alias}) — {date_str}"]
+
+    # Support future scheduled publish.json under posts/culturegatha/<YYYY-MM-DD>/publish.json
+    gatha_pub_file = POSTS_DIR / "culturegatha" / date_str / "publish.json"
+    if gatha_pub_file.exists():
+        try:
+            doc = json.loads(gatha_pub_file.read_text(encoding="utf-8"))
+            for item in doc.get("items") or []:
+                norm_status = _normalize_slot_status(item)
+                icon = _status_icon(norm_status)
+                slot = str(item.get("slot") or "?")
+                item_id = item.get("id", "?")
+                itype = item.get("type", "reel")
+                entry = f"{icon} {slot} IST · {item_id} ({itype}) — {norm_status}"
+                ig_link = (item.get("permalinks") or {}).get("instagram")
+                if norm_status == "published" and ig_link:
+                    entry += f"\n   IG: {ig_link}"
+                lines.append(entry)
+        except Exception as exc:
+            lines.append(f"⚠️ Could not parse posts/culturegatha/{date_str}/publish.json: {exc}")
+    else:
+        lines.append(f"• Account ({env_var}): {acct_status}")
+        lines.append(f"• Cadence: {cadence} (vertical Reel, {dur[0]}–{dur[-1]}s)")
+
+    activity = _load_manual_page_activity(alias, target_date)
+    lines.append(
+        f"• Activity ({date_str}): {activity['published_today']} published, "
+        f"{activity['drafts_today']} draft(s)"
+        + (f", {activity['failed_today']} failed" if activity["failed_today"] else "")
+        + f" (all-time: {activity['total_published']} published, {activity['total_drafts']} draft(s))"
+    )
+    latest = activity.get("latest")
+    if isinstance(latest, dict):
+        latest_status = latest.get("status", "?")
+        latest_ts = latest.get("timestamp", "?")
+        latest_topic = str(latest.get("topic") or latest.get("note") or latest.get("source_url") or "")[:70]
+        latest_link = latest.get("permalink") or latest.get("github_blob_url") or ""
+        summary = f"• Latest: [{latest_status}] {latest_ts}"
+        if latest_topic:
+            summary += f" — {latest_topic}"
+        lines.append(summary)
+        if latest_link:
+            lines.append(f"   Link: {latest_link}")
+
+    if include_queue:
+        queue = list(brand.get("launch_queue_jan_2027") or [])
+        series = list(brand.get("series") or [])
+        if series:
+            lines.append("• Series: " + " · ".join(str(s) for s in series))
+        if queue:
+            lines.append("• Jan 2027 Launch Queue:")
+            for idx, item_topic in enumerate(queue, start=1):
+                lines.append(f"   {idx}. {item_topic}")
+
+    return "\n".join(lines)
+
+
+def _build_schedule_status_report(target_date: dt.date, *, page_filter: str | None = None) -> str:
+    """Build a Telegram-friendly status report for both @theimpactstory and @culturegatha."""
+    if page_filter == "impact":
+        return _build_impact_status_section(target_date)
+    if page_filter == "gatha":
+        return _build_culturegatha_status_section(target_date, include_queue=False)
+    impact_block = _build_impact_status_section(target_date)
+    gatha_block = _build_culturegatha_status_section(target_date, include_queue=False)
+    return f"{impact_block}\n\n{'─' * 24}\n\n{gatha_block}"
+
+
+def _build_slots_report(target_date: dt.date, *, page_filter: str | None = None) -> str:
+    """Build a schedule/slots lineup view for both @theimpactstory and @culturegatha with quick hints."""
+    if page_filter == "impact":
+        report = _build_impact_status_section(target_date)
+    elif page_filter == "gatha":
+        report = _build_culturegatha_status_section(target_date, include_queue=True)
+    else:
+        impact_block = _build_impact_status_section(target_date)
+        gatha_block = _build_culturegatha_status_section(target_date, include_queue=True)
+        report = f"{impact_block}\n\n{'─' * 24}\n\n{gatha_block}"
     return (
         f"{report}\n\n"
         "Quick controls:\n"
-        "• Reschedule: /move <id> <HH:MM>  (e.g. /move reel 19:30)\n"
-        "• Publish now: /postnow <id>  (e.g. /postnow p1)\n"
-        "• Pause / Resume: /hold [id]  or  /resume [id]"
+        "• Reschedule (@theimpactstory): /move <id> <HH:MM>  (e.g. /move reel 19:30)\n"
+        "• Publish now (@theimpactstory): /postnow <id>  (e.g. /postnow p1)\n"
+        "• Pause / Resume: /hold [id]  or  /resume [id]\n"
+        "• Draft @culturegatha Reel: /post gatha <topic>  |  /caption gatha <topic_or_url>\n"
+        "• Repost Reel: impact | <url> | <note>  or  gatha | <url> | <note>"
     )
 
 
@@ -1813,13 +2527,17 @@ def _handle_caption_command(
     reply_to_message_id: int | None,
     update_id: int | None,
     existing_ack_id: int | None = None,
+    default_page_key: str = "impact",
 ) -> dict[str, Any]:
-    if not arg:
+    target, cleaned_arg = extract_brand_prefix(arg, default_key=default_page_key)
+    if not cleaned_arg:
         usage = (
             "⚠️ Please provide a Reel URL or topic after /caption.\n\n"
             "Examples:\n"
             "• /caption https://instagram.com/reel/...\n"
-            "• /caption Tata Trusts solar microgrids in rural Odisha"
+            "• /caption Tata Trusts solar microgrids in rural Odisha\n"
+            "• /caption gatha Why tilgul is given on Makar Sankranti\n"
+            "• /caption gatha https://instagram.com/reel/..."
         )
         update_or_send_telegram_message(
             existing_ack_id,
@@ -1828,30 +2546,44 @@ def _handle_caption_command(
             token=token,
             reply_to_message_id=reply_to_message_id,
         )
-        return {"type": "caption", "status": "usage_hint", "update_id": update_id}
+        return {
+            "type": "caption",
+            "page_key": target.key,
+            "target_handle": target.handle,
+            "status": "usage_hint",
+            "update_id": update_id,
+        }
 
+    ack_text = (
+        f"⏳ Got it! Generating Marathi heritage caption for {target.handle}..."
+        if target.key == "gatha"
+        else f"⏳ Got it! Generating full ready-to-post caption for {target.handle}..."
+    )
     ack_id = existing_ack_id
     if ack_id:
         edit_telegram_message(
             ack_id,
-            "⏳ Got it! Generating full ready-to-post caption...",
+            ack_text,
             chat_id=chat_id,
             token=token,
         )
     else:
         ack_id = send_telegram_message_returning_id(
-            "⏳ Got it! Generating full ready-to-post caption...",
+            ack_text,
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
         )
 
     try:
-        target = resolve_page_target("impact")
-        m = IG_URL_RE.search(arg)
+        m = IG_URL_RE.search(cleaned_arg)
         if m:
             url = normalize_instagram_url(m.group(0))
-            note = re.sub(r"\s+", " ", (arg[: m.start()] + " " + arg[m.end() :]).strip()).strip(" -|:\n\t")
+            note = re.sub(
+                r"\s+",
+                " ",
+                (cleaned_arg[: m.start()] + " " + cleaned_arg[m.end() :]).strip(),
+            ).strip(" -|:\n\t")
             try:
                 meta = fetch_instagram_metadata(url)
             except Exception as meta_exc:
@@ -1867,8 +2599,8 @@ def _handle_caption_command(
             )
             source_ref = url
         else:
-            caption, model_used = generate_topic_caption(arg, target)
-            source_ref = arg
+            caption, model_used = generate_topic_caption(cleaned_arg, target)
+            source_ref = cleaned_arg
 
         # Reply with ONLY the full ready-to-post caption (no publishing, no truncation)
         update_or_send_telegram_message(
@@ -1882,6 +2614,8 @@ def _handle_caption_command(
             "type": "caption",
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
+            "page_key": target.key,
+            "target_handle": target.handle,
             "source_url": source_ref,
             "caption": caption,
             "caption_model": model_used,
@@ -1890,7 +2624,11 @@ def _handle_caption_command(
         }
     except Exception as exc:
         print(f"[telegram_ingest] /caption failed ({arg[:120]}): {exc}")
-        err_text = _format_error_reply(f"/caption {arg}", exc, action_label="Could not generate caption")
+        err_text = _format_error_reply(
+            f"/caption {arg}",
+            exc,
+            action_label=f"Could not generate caption for {target.handle}",
+        )
         update_or_send_telegram_message(
             ack_id,
             err_text,
@@ -1902,7 +2640,9 @@ def _handle_caption_command(
             "type": "caption",
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
-            "source_url": arg,
+            "page_key": target.key,
+            "target_handle": target.handle,
+            "source_url": cleaned_arg,
             "status": "error",
             "error": str(exc),
         }
@@ -1918,12 +2658,15 @@ def _handle_post_command(
     git_push: bool,
     update_id: int | None,
     existing_ack_id: int | None = None,
+    default_page_key: str = "impact",
 ) -> dict[str, Any]:
-    if not topic:
+    target, clean_topic = extract_brand_prefix(topic, default_key=default_page_key)
+    if not clean_topic:
         usage = (
-            "⚠️ Please provide a topic for the post draft.\n\n"
-            "Example:\n"
-            "• /post Rural women solar entrepreneurs in Rajasthan"
+            "⚠️ Please provide a topic for the draft.\n\n"
+            "Examples:\n"
+            "• /post Rural women solar entrepreneurs in Rajasthan\n"
+            "• /post gatha Why tilgul is given on Makar Sankranti"
         )
         update_or_send_telegram_message(
             existing_ack_id,
@@ -1932,9 +2675,19 @@ def _handle_post_command(
             token=token,
             reply_to_message_id=reply_to_message_id,
         )
-        return {"type": "post_draft", "status": "usage_hint", "update_id": update_id}
+        return {
+            "type": "post_draft",
+            "page_key": target.key,
+            "target_handle": target.handle,
+            "status": "usage_hint",
+            "update_id": update_id,
+        }
 
-    ack_msg = f"⏳ Got it! Generating a fresh post draft (image + full caption) on: {topic[:160]}..."
+    ack_msg = (
+        f"⏳ Got it! Generating Marathi Reel script + caption draft for {target.handle} on: {clean_topic[:160]}..."
+        if target.key == "gatha"
+        else f"⏳ Got it! Generating a fresh post draft (image + full caption) on: {clean_topic[:160]}..."
+    )
     ack_id = existing_ack_id
     if ack_id:
         edit_telegram_message(ack_id, ack_msg, chat_id=chat_id, token=token)
@@ -1947,8 +2700,24 @@ def _handle_post_command(
         )
 
     try:
+        if target.key == "gatha":
+            record = create_gatha_post_draft(
+                clean_topic,
+                dry_run=dry_run,
+                git_push=git_push,
+                source_update_id=update_id,
+            )
+            update_or_send_telegram_message(
+                ack_id,
+                _format_gatha_post_draft_reply(record),
+                chat_id=chat_id,
+                token=token,
+                reply_to_message_id=reply_to_message_id,
+            )
+            return record
+
         record = create_post_draft(
-            topic,
+            clean_topic,
             dry_run=dry_run,
             git_push=git_push,
             source_update_id=update_id,
@@ -1964,7 +2733,7 @@ def _handle_post_command(
         image_file = REPO_ROOT / record["local_path"]
         send_telegram_photo(
             image_file,
-            caption=f"📝 Draft post for {record['target_handle']} (NOT published) — {topic[:200]}",
+            caption=f"📝 Draft post for {record['target_handle']} (NOT published) — {clean_topic[:200]}",
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
@@ -1978,11 +2747,15 @@ def _handle_post_command(
         return record
     except Exception as exc:
         print(f"[telegram_ingest] /post failed ({topic[:120]}): {exc}")
-        err_text = _format_error_reply(f"/post {topic}", exc, action_label="Could not create post draft")
+        err_text = _format_error_reply(
+            f"/post {topic}",
+            exc,
+            action_label=f"Could not create draft for {target.handle}",
+        )
         if ack_id:
             edit_telegram_message(
                 ack_id,
-                f"❌ Post draft failed at stage: {getattr(exc, 'stage', 'draft')}",
+                f"❌ Draft failed at stage: {getattr(exc, 'stage', 'draft')}",
                 chat_id=chat_id,
                 token=token,
             )
@@ -1996,7 +2769,9 @@ def _handle_post_command(
             "type": "post_draft",
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
-            "topic": topic,
+            "page_key": target.key,
+            "target_handle": target.handle,
+            "topic": clean_topic,
             "status": "error",
             "error": str(exc),
         }
@@ -2042,7 +2817,7 @@ def _handle_hold_resume_command(
             lines.append("\nUnchanged (already published):")
             lines.extend(f"• {s}" for s in result["skipped_published"])
         lines.append("")
-        lines.append(_build_schedule_status_report(dt.date.fromisoformat(result["date"])))
+        lines.append(_build_schedule_status_report(dt.date.fromisoformat(result["date"]), page_filter="impact"))
         update_or_send_telegram_message(
             ack_id,
             "\n".join(lines),
@@ -2082,14 +2857,14 @@ def _handle_status_command(
     ack_id = existing_ack_id
     if not ack_id:
         ack_id = send_telegram_message_returning_id(
-            "⏳ Checking today's @theimpactstory schedule...",
+            "⏳ Checking @theimpactstory & @culturegatha status...",
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
         )
     try:
-        target_date, _ = _parse_date_and_item_arg(arg)
-        report = _build_schedule_status_report(target_date)
+        target_date, page_filter = _parse_date_and_page_arg(arg)
+        report = _build_schedule_status_report(target_date, page_filter=page_filter)
         update_or_send_telegram_message(
             ack_id,
             report,
@@ -2102,6 +2877,7 @@ def _handle_status_command(
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
             "date": target_date.isoformat(),
+            "page_filter": page_filter or "all",
             "status": "ok",
         }
     except Exception as exc:
@@ -2135,14 +2911,14 @@ def _handle_slots_command(
     ack_id = existing_ack_id
     if not ack_id:
         ack_id = send_telegram_message_returning_id(
-            "⏳ Loading today's @theimpactstory slots...",
+            "⏳ Loading @theimpactstory & @culturegatha slots...",
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
         )
     try:
-        target_date, _ = _parse_date_and_item_arg(arg)
-        report = _build_slots_report(target_date)
+        target_date, page_filter = _parse_date_and_page_arg(arg)
+        report = _build_slots_report(target_date, page_filter=page_filter)
         update_or_send_telegram_message(
             ack_id,
             report,
@@ -2155,6 +2931,7 @@ def _handle_slots_command(
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
             "date": target_date.isoformat(),
+            "page_filter": page_filter or "all",
             "status": "ok",
         }
     except Exception as exc:
@@ -2204,7 +2981,7 @@ def _handle_move_command(
         msg = (
             f"{prefix}🕒 Moved `{result['item_id']}` on {result['date']}: "
             f"{result['old_slot']} IST → {result['new_slot']} IST\n\n"
-            + _build_schedule_status_report(dt.date.fromisoformat(result["date"]))
+            + _build_schedule_status_report(dt.date.fromisoformat(result["date"]), page_filter="impact")
         )
         update_or_send_telegram_message(
             ack_id,
@@ -2316,9 +3093,11 @@ def _handle_reel_request(
     existing_ack_id: int | None = None,
 ) -> dict[str, Any]:
     """Execute the full Reel download + Gemini caption + Composio publish flow with live progress."""
+    preview_target = PAGE_REGISTRY.get((req.page_key or "impact").strip().lower())
+    target_handle = preview_target.handle if preview_target else f"'{req.page_key}'"
     mode_label = "[DRY-RUN] " if dry_run else ""
     ack_msg = (
-        f"⏳ Got it! {mode_label}Processing Reel for @{LOCKED_IG_USERNAME} "
+        f"⏳ Got it! {mode_label}Processing Reel for {target_handle} "
         "(downloading, writing full Gemini caption"
         + (")..." if dry_run else ", publishing)...")
     )
@@ -2378,7 +3157,7 @@ def _handle_reel_request(
                 token=token,
             )
         send_telegram_message(
-            _format_error_reply(source_text, exc),
+            _format_error_reply(source_text, exc, action_label=f"Could not repost Reel to {target_handle}"),
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
@@ -2389,6 +3168,7 @@ def _handle_reel_request(
             "update_id": update_id,
             "source_url": req.url,
             "page_key": req.page_key,
+            "target_handle": target_handle,
             "status": "error",
             "error": str(exc),
         }
@@ -2398,6 +3178,7 @@ def _handle_ask_gemini_command(
     question: str,
     *,
     reply_language: str = "English",
+    page_key: str = "impact",
     chat_id: str,
     token: str,
     reply_to_message_id: int | None,
@@ -2405,6 +3186,7 @@ def _handle_ask_gemini_command(
     existing_ack_id: int | None = None,
 ) -> dict[str, Any]:
     """Answer general questions, brainstorming, content ideas, or strategy chat directly via Gemini."""
+    target = PAGE_REGISTRY.get((page_key or "impact").strip().lower(), _IMPACT_TARGET)
     ack_id = existing_ack_id
     if ack_id:
         edit_telegram_message(ack_id, "⏳ Thinking with Gemini...", chat_id=chat_id, token=token)
@@ -2417,7 +3199,7 @@ def _handle_ask_gemini_command(
         )
 
     try:
-        answer, model_used = answer_with_gemini(question, reply_language=reply_language)
+        answer, model_used = answer_with_gemini(question, reply_language=reply_language, target=target)
         update_or_send_telegram_message(
             ack_id,
             answer,
@@ -2429,6 +3211,8 @@ def _handle_ask_gemini_command(
             "type": "ask_gemini",
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
+            "page_key": target.key,
+            "target_handle": target.handle,
             "source_url": question[:160],
             "model": model_used,
             "status": "ok",
@@ -2447,6 +3231,8 @@ def _handle_ask_gemini_command(
             "type": "ask_gemini",
             "timestamp": dt.datetime.now(IST).strftime("%Y%m%d_%H%M%S"),
             "update_id": update_id,
+            "page_key": target.key,
+            "target_handle": target.handle,
             "source_url": question[:160],
             "status": "error",
             "error": str(exc),
@@ -2467,6 +3253,7 @@ def _dispatch_intent(
 ) -> dict[str, Any]:
     """Dispatch a normalized Gemini intent dictionary to the exact bot handler."""
     action = intent.get("action", "unknown")
+    page_key = intent.get("page") or "impact"
     date_part = intent.get("date", "")
     item_id = intent.get("id", "")
 
@@ -2482,6 +3269,7 @@ def _dispatch_intent(
             git_push=git_push,
             update_id=update_id,
             existing_ack_id=existing_ack_id,
+            default_page_key=page_key,
         )
 
     if action == "caption_only":
@@ -2493,23 +3281,26 @@ def _dispatch_intent(
             reply_to_message_id=reply_to_message_id,
             update_id=update_id,
             existing_ack_id=existing_ack_id,
+            default_page_key=page_key,
         )
 
     if action == "publish_reel":
         candidate_url = intent.get("url") or ""
         req = parse_telegram_message(candidate_url) if candidate_url else parse_telegram_message(original_text)
         if req is None:
+            target_obj = PAGE_REGISTRY.get(page_key, _IMPACT_TARGET)
             update_or_send_telegram_message(
                 existing_ack_id,
-                "⚠️ Please paste the Instagram Reel URL you want me to repost to "
-                f"@{LOCKED_IG_USERNAME} (e.g. https://instagram.com/reel/...).",
+                f"⚠️ Please paste the Instagram Reel URL you want me to repost to {target_obj.handle} "
+                f"(e.g. {target_obj.key} | https://instagram.com/reel/...).",
                 chat_id=chat_id,
                 token=token,
                 reply_to_message_id=reply_to_message_id,
             )
-            return {"type": "reel", "status": "needs_url", "update_id": update_id}
-        if intent.get("note") and not req.note:
-            req = ParsedRequest(page_key=req.page_key, url=req.url, note=intent["note"])
+            return {"type": "reel", "page_key": page_key, "status": "needs_url", "update_id": update_id}
+        resolved_key = req.page_key if req.page_key != "impact" else page_key
+        resolved_note = req.note or intent.get("note", "")
+        req = ParsedRequest(page_key=resolved_key, url=req.url, note=resolved_note)
         return _handle_reel_request(
             req,
             original_text,
@@ -2607,6 +3398,7 @@ def _dispatch_intent(
         return _handle_ask_gemini_command(
             original_text,
             reply_language=intent.get("reply_language", "English"),
+            page_key=page_key,
             chat_id=chat_id,
             token=token,
             reply_to_message_id=reply_to_message_id,
@@ -2616,9 +3408,9 @@ def _dispatch_intent(
 
     # help / unknown -> polite English reply listing supported actions
     intro = (
-        f"👋 Here is what I can do for @{LOCKED_IG_USERNAME}:"
+        f"👋 Here is what I can do for @{LOCKED_IG_USERNAME} & @culturegatha:"
         if action == "help"
-        else f"👋 I wasn't completely sure which action you wanted for @{LOCKED_IG_USERNAME}. Here is what I can help with:"
+        else f"👋 I wasn't completely sure which action you wanted for @{LOCKED_IG_USERNAME} / @culturegatha. Here is what I can help with:"
     )
     update_or_send_telegram_message(
         existing_ack_id,
@@ -2982,6 +3774,8 @@ def run_polling(*, dry_run: bool = False, git_push: bool = False, max_items: int
             state.setdefault("history", []).append(
                 {
                     "type": record.get("type", "reel"),
+                    "page_key": record.get("page_key"),
+                    "target_handle": record.get("target_handle"),
                     "timestamp": record.get("timestamp"),
                     "update_id": uid,
                     "source_url": record.get("source_url") or record.get("topic") or record.get("date"),
@@ -3035,12 +3829,12 @@ def has_pending_updates() -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Interactive Telegram remote controller, Gemini AI assistant & Reel reposter for @theimpactstory"
+        description="Interactive Telegram remote controller, Gemini AI assistant & multi-account Reel reposter (@theimpactstory & @culturegatha)"
     )
     parser.add_argument(
         "--message",
         default="",
-        help="Optional direct message/command to process instead of polling getUpdates (e.g. '/status' or 'impact | https://... | note')",
+        help="Optional direct message/command to process instead of polling getUpdates (e.g. '/status', 'impact | https://... | note', or 'gatha | https://... | note')",
     )
     parser.add_argument(
         "--voice-file-id",
