@@ -894,10 +894,15 @@ def tool_generate_visual(
 
     if brand["brand_key"] == "culturegatha":
         style_suffix = (
-            "Visual style: rich Maharashtra cultural heritage cinematography, warm saffron-red (#EC4D25), "
-            "deep maroon (#692011), marigold gold (#F9D142), and aged parchment (#F5E4C6) lighting, "
-            "authentic temple architecture / traditional rituals / historic fort atmosphere, high detail, "
-            "no text or watermarks in the image."
+            "Visual direction: epic royal Maratha heritage cinematography — historic Lal Mahal palace stone arches, "
+            "carved teakwood court pillars, Sahyadri mountain fort silhouette at golden hour, warm flickering brass "
+            "samai oil-lamp glow, museum-grade historical oil painting meets 35mm anamorphic film grain aesthetic. "
+            "Color palette: warm golden hour amber (#F9D142), burnished saffron (#EC4D25), deep royal maroon (#692011), "
+            "and rich shadowed umber (#1A0E08). "
+            f"Composition ({norm_ratio} vertical framing): frame the dramatic hero architecture/subject in the upper "
+            "half and upper-middle third, leaving smooth darker shadowed space in the lower-middle third for Marathi "
+            "title typography. High detail, authentic 17th-century Maharashtra heritage atmosphere. "
+            "STRICT: absolutely NO text, NO letters, NO Devanagari words, NO logos, NO watermarks, NO modern objects."
         )
     else:
         style_suffix = (
@@ -911,14 +916,23 @@ def tool_generate_visual(
         extra_style = f" Requested aesthetic: {style.strip()}."
     full_prompt = f"{clean_prompt}\n\n{style_suffix}{extra_style}"
 
-    # 1. Primary: Gemini Image Generation (fast default gemini-nano-banana-2.1, max 1 fallback, 1K size, <=90s total)
+    # 1. Primary: Gemini Native Image Generation + Imagen cascade (no stock photos for @culturegatha!)
     gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if gemini_key:
         try:
             from google import genai
 
             primary_img_model = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-nano-banana-2.1").strip()
-            img_models = list(dict.fromkeys([primary_img_model, "gemini-3.1-flash-lite-image"]))[:2]
+            img_models = list(
+                dict.fromkeys(
+                    [
+                        primary_img_model,
+                        "gemini-3.1-flash-image",
+                        "gemini-3.1-flash-lite-image",
+                        "gemini-2.5-flash-image",
+                    ]
+                )
+            )
             for model_name in img_models:
                 rem_sec = deadline - time.monotonic()
                 if rem_sec < 5.0:
@@ -993,6 +1007,78 @@ def tool_generate_visual(
                     msg = f"API END gemini_image:{model_name} -> {out_png.name} failed in {time.monotonic() - call_t0:.2f}s: {type(exc).__name__}: {exc}"
                     provider_errors.append(msg)
                     _log(msg)
+
+            # 1B. Imagen fallback via google-genai models.generate_images (when enabled on GEMINI_API_KEY)
+            primary_imagen = (os.getenv("GEMINI_IMAGEN_MODEL") or "imagen-4.0-generate-001").strip()
+            imagen_models = list(
+                dict.fromkeys([primary_imagen, "imagen-4.0-fast-generate-001", "imagen-3.0-generate-002"])
+            )
+            for imagen_model in imagen_models:
+                rem_sec = deadline - time.monotonic()
+                if rem_sec < 6.0:
+                    break
+                call_timeout_sec = min(float(GEMINI_IMAGE_CALL_TIMEOUT_SEC), rem_sec)
+                call_timeout_ms = int(call_timeout_sec * 1000)
+                call_t0 = time.monotonic()
+                _log(f"API START imagen:{imagen_model} -> {out_png.name} (timeout={call_timeout_sec:.0f}s)")
+                try:
+                    imagen_client = genai.Client(
+                        api_key=gemini_key,
+                        http_options={
+                            "timeout": call_timeout_ms,
+                            "retry_options": {"attempts": 1},
+                        },
+                    )
+                    img_resp = imagen_client.models.generate_images(
+                        model=imagen_model,
+                        prompt=full_prompt,
+                        config={
+                            "number_of_images": 1,
+                            "aspect_ratio": norm_ratio,
+                            "output_mime_type": "image/png",
+                        },
+                    )
+                    gen_imgs = list(getattr(img_resp, "generated_images", None) or [])
+                    img_bytes = getattr(getattr(gen_imgs[0], "image", None), "image_bytes", None) if gen_imgs else None
+                    _log(
+                        f"API END imagen:{imagen_model} -> {out_png.name} "
+                        f"has_image={bool(img_bytes)} in {time.monotonic() - call_t0:.2f}s"
+                    )
+                    if img_bytes:
+                        out_png.write_bytes(img_bytes)
+                        with Image.open(out_png) as im:
+                            w, h = im.size
+                        ctx.add_generated_file(out_png)
+                        ctx.record_visual_path(out_png)
+                        elapsed = round(time.monotonic() - t0, 2)
+                        _log(f"generate_visual OK -> {out_png.name} via imagen:{imagen_model} ({w}x{h}) in {elapsed}s")
+                        sent_now = _send_immediate_tool_preview(
+                            ctx,
+                            out_png,
+                            media_type="photo",
+                            caption=f"🎨 Generated visual ({out_png.name}, {w}x{h}) for {brand['handle']}",
+                            brand=brand["brand_key"],
+                        )
+                        return {
+                            "ok": True,
+                            "image_path": str(out_png),
+                            "rel_path": ctx.to_rel_path(out_png),
+                            "aspect_ratio": norm_ratio,
+                            "brand": brand["brand_key"],
+                            "provider": f"imagen:{imagen_model}",
+                            "width": w,
+                            "height": h,
+                            "ai_generated": True,
+                            "telegram_preview_sent": sent_now,
+                            "elapsed_sec": elapsed,
+                            "rights_note": "AI-generated visual (label as AI visual per Culture Gatha rules if realistic).",
+                        }
+                except Exception as exc:
+                    if "timeout" in str(exc).lower() or isinstance(exc, TimeoutError):
+                        any_timeout = True
+                    msg = f"API END imagen:{imagen_model} -> {out_png.name} failed in {time.monotonic() - call_t0:.2f}s: {type(exc).__name__}: {exc}"
+                    provider_errors.append(msg)
+                    _log(msg)
         except Exception as exc:
             msg = f"Gemini image client init failed: {exc}"
             provider_errors.append(msg)
@@ -1065,14 +1151,14 @@ def tool_generate_visual(
             provider_errors.append(msg)
             _log(msg)
 
-    # 3. Fallback 2: Real documentary photo via Pexels / Wikimedia Commons (strictly capped at STOCK_FALLBACK_TIMEOUT_SEC)
+    # 3. Fallback 2 (ONLY for @theimpactstory — NEVER pull random stock/temple photos for @culturegatha!)
     rem_sec = deadline - time.monotonic()
-    if rem_sec >= 5:
+    if brand["brand_key"] != "culturegatha" and rem_sec >= 5:
         stock_deadline = min(deadline, time.monotonic() + STOCK_FALLBACK_TIMEOUT_SEC)
         try:
             from automation.media_fetcher import PexelsClient, WikimediaCommonsClient
 
-            queries = [clean_prompt[:90], "Maharashtra temple heritage India" if brand["brand_key"] == "culturegatha" else "India community sunrise"]
+            queries = [clean_prompt[:90], "India community sunrise"]
             media = None
             pexels = PexelsClient()
             if pexels.api_key and time.monotonic() < stock_deadline:
@@ -1140,21 +1226,28 @@ def tool_generate_visual(
             msg = f"Stock photo fallback failed: {exc}"
             provider_errors.append(msg)
             _log(msg)
+    elif brand["brand_key"] == "culturegatha":
+        _log("generate_visual skipping generic web/stock-photo fallback for @culturegatha (AI heritage art only)")
 
-    # 4. Final resilient fallback: procedural brand-palette textured canvas so downstream design/video never crashes
+    # 4. Final resilient fallback: atmospheric cinematic heritage scene (Sahyadri golden-hour fort silhouette for @culturegatha)
     dims_map = {"9:16": (1080, 1920), "4:5": (1080, 1350), "16:9": (1920, 1080), "1:1": (1080, 1080)}
     w, h = dims_map.get(norm_ratio, (1080, 1920))
-    bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
+    if brand["brand_key"] == "culturegatha":
+        bg = _make_culturegatha_cinematic_backdrop(w, h, brand["_palette"])
+        provider_label = "cinematic_sahyadri_backdrop"
+    else:
+        bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
+        provider_label = "procedural_brand_backdrop"
     bg.convert("RGB").save(out_png, format="PNG")
     ctx.add_generated_file(out_png)
     ctx.record_visual_path(out_png)
     elapsed = round(time.monotonic() - t0, 2)
-    _log(f"generate_visual fallback -> {out_png.name} via procedural_brand_backdrop in {elapsed}s (timeout={any_timeout})")
+    _log(f"generate_visual fallback -> {out_png.name} via {provider_label} in {elapsed}s (timeout={any_timeout})")
     sent_now = _send_immediate_tool_preview(
         ctx,
         out_png,
         media_type="photo",
-        caption=f"🎨 Brand backdrop preview ({out_png.name}, {w}x{h}) for {brand['handle']}",
+        caption=f"🎨 Cinematic heritage backdrop ({out_png.name}, {w}x{h}) for {brand['handle']}",
         brand=brand["brand_key"],
     )
     return {
@@ -1163,7 +1256,7 @@ def tool_generate_visual(
         "rel_path": ctx.to_rel_path(out_png),
         "aspect_ratio": norm_ratio,
         "brand": brand["brand_key"],
-        "provider": "procedural_brand_backdrop",
+        "provider": provider_label,
         "width": w,
         "height": h,
         "ai_generated": False,
@@ -1179,14 +1272,14 @@ def tool_generate_visual(
 # =============================================================================
 
 
-def _cover_crop(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
+def _cover_crop(img: Image.Image, target_w: int, target_h: int, *, top_ratio: float = 0.35) -> Image.Image:
     img = img.convert("RGB")
     sw, sh = img.size
     scale = max(target_w / max(1, sw), target_h / max(1, sh))
     nw, nh = int(round(sw * scale)), int(round(sh * scale))
     resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
     left = (nw - target_w) // 2
-    top = int((nh - target_h) * 0.35)
+    top = int((nh - target_h) * max(0.0, min(1.0, top_ratio)))
     return resized.crop((left, top, left + target_w, top + target_h))
 
 
@@ -1222,6 +1315,322 @@ def _make_gradient_backdrop(
         rgb = tuple(int(round(top_rgb[c] * (1.0 - t) + bot_rgb[c] * t)) for c in range(3))
         draw.line((0, y, w, y), fill=rgb + (255,))
     return img
+
+
+def _make_culturegatha_cinematic_backdrop(w: int, h: int, pal: dict[str, tuple[int, int, int]]) -> Image.Image:
+    """Render an atmospheric royal Sahyadri golden-hour fort silhouette with warm cinema grain (never a flat box)."""
+    if np is not None:
+        ys = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+        xs = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
+
+        # Multi-stop golden-hour twilight sky: deep dusk maroon -> warm burnished saffron -> deep #1A0E08 base
+        stops_y = np.array([0.0, 0.16, 0.34, 0.46, 0.62, 1.0], dtype=np.float32)
+        stops_rgb = np.array(
+            [
+                [38, 13, 8],      # rich twilight umber-maroon
+                [108, 34, 16],    # royal Maratha maroon
+                [214, 92, 32],    # warm saffron horizon
+                [244, 178, 66],   # golden-hour horizon bloom
+                [52, 22, 12],     # shadowed valley mist
+                [20, 10, 6],      # deep #140A06 foreground
+            ],
+            dtype=np.float32,
+        )
+        arr = np.zeros((h, w, 3), dtype=np.float32)
+        for c in range(3):
+            arr[:, :, c] = np.interp(ys[:, 0], stops_y, stops_rgb[:, c])[:, None]
+
+        # Warm radial golden-hour sun halo + subtle volumetric shafts above the fort ridge
+        dx = (xs - 0.50) * (w / max(1.0, float(h))) * 1.45
+        dy = ys - 0.39
+        dist = np.sqrt(dx * dx + dy * dy)
+        sun_core = np.exp(-((dist / 0.16) ** 2)) * 0.58
+        sun_halo = np.exp(-((dist / 0.42) ** 2)) * 0.28
+        ang = np.arctan2(dy, dx + 1e-6)
+        rays = (0.5 + 0.5 * np.cos(ang * 10.0 + 0.4)) * np.exp(-((dist / 0.52) ** 2)) * 0.10
+        warm_gold = np.array([255, 218, 120], dtype=np.float32)
+        warm_saffron = np.array([236, 110, 42], dtype=np.float32)
+        for c in range(3):
+            arr[:, :, c] = np.clip(
+                arr[:, :, c] * (1.0 - sun_core) + warm_gold[c] * sun_core + warm_saffron[c] * (sun_halo + rays),
+                0,
+                255,
+            )
+
+        # Subtle 35mm cinematic film grain
+        rng = np.random.default_rng(1674)
+        grain = rng.normal(0.0, 3.8, size=(h, w, 1)).astype(np.float32)
+        arr = np.clip(arr + grain, 0, 255)
+        canvas = Image.fromarray(arr.astype(np.uint8), mode="RGB").convert("RGBA")
+    else:
+        canvas = _make_gradient_backdrop(w, h, (118, 38, 18), (24, 12, 7), (249, 209, 66))
+
+    # Layered Sahyadri Western Ghats ridges & historic Maratha fort ramparts in the upper-middle horizon
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+
+    # Distant misty Sahyadri mountain ridge
+    far_ridge = [
+        (0, int(h * 0.52)),
+        (int(w * 0.08), int(h * 0.45)),
+        (int(w * 0.20), int(h * 0.48)),
+        (int(w * 0.34), int(h * 0.41)),
+        (int(w * 0.48), int(h * 0.44)),
+        (int(w * 0.64), int(h * 0.39)),
+        (int(w * 0.79), int(h * 0.43)),
+        (int(w * 0.92), int(h * 0.40)),
+        (w, int(h * 0.46)),
+        (w, h),
+        (0, h),
+    ]
+    d.polygon(far_ridge, fill=(78, 28, 16, 165))
+
+    # Mid Sahyadri plateau & Maratha hill-fort silhouette (bastions, walls, central citadel arch, bhagwa flag)
+    ridge_y = int(h * 0.475)
+    mid_ridge = [
+        (0, int(h * 0.56)),
+        (int(w * 0.14), int(h * 0.50)),
+        (int(w * 0.26), ridge_y + 12),
+        (int(w * 0.32), ridge_y),
+        (int(w * 0.68), ridge_y),
+        (int(w * 0.75), ridge_y + 14),
+        (int(w * 0.88), int(h * 0.51)),
+        (w, int(h * 0.55)),
+        (w, h),
+        (0, h),
+    ]
+    fort_col = (40, 17, 10, 232)
+    d.polygon(mid_ridge, fill=fort_col)
+
+    # Fort bastion towers & merlon battlements along the plateau
+    wall_top = ridge_y - int(h * 0.022)
+    d.rectangle((int(w * 0.33), wall_top, int(w * 0.67), ridge_y + 16), fill=fort_col)
+    # Left & right corner round bastions (Buruj)
+    d.rectangle((int(w * 0.30), wall_top - int(h * 0.018), int(w * 0.37), ridge_y + 20), fill=fort_col)
+    d.rectangle((int(w * 0.63), wall_top - int(h * 0.018), int(w * 0.70), ridge_y + 20), fill=fort_col)
+    # Central royal darbar / Lal Mahal gateway silhouette with gentle dome crest
+    d.rectangle((int(w * 0.44), wall_top - int(h * 0.032), int(w * 0.56), ridge_y + 16), fill=fort_col)
+    d.pieslice(
+        (int(w * 0.455), wall_top - int(h * 0.062), int(w * 0.545), wall_top - int(h * 0.002)),
+        180,
+        360,
+        fill=fort_col,
+    )
+    # Crenellations / battlements
+    for bx in range(int(w * 0.31), int(w * 0.69), max(14, w // 42)):
+        d.rectangle((bx, wall_top - 10, bx + max(6, w // 90), wall_top + 2), fill=fort_col)
+    # Royal flagpole + fluttering saffron Bhagwa silhouette on citadel crest
+    pole_x = int(w * 0.50)
+    pole_top = wall_top - int(h * 0.095)
+    pole_bot = wall_top - int(h * 0.052)
+    d.line((pole_x, pole_bot, pole_x, pole_top), fill=(48, 20, 12, 240), width=4)
+    flag_pts = [
+        (pole_x + 2, pole_top + 2),
+        (pole_x + int(w * 0.055), pole_top + 14),
+        (pole_x + int(w * 0.030), pole_top + 24),
+        (pole_x + int(w * 0.062), pole_top + 36),
+        (pole_x + 2, pole_top + 42),
+    ]
+    d.polygon(flag_pts, fill=(214, 72, 30, 220))
+
+    # Soft golden palace lamp glow through central gateway arch
+    arch_w, arch_h = int(w * 0.032), int(h * 0.022)
+    d.pieslice(
+        (pole_x - arch_w // 2, ridge_y - arch_h, pole_x + arch_w // 2, ridge_y + arch_h // 2),
+        180,
+        360,
+        fill=(249, 196, 86, 155),
+    )
+
+    # Foreground shadowed cliff silhouette for rich dark text zone
+    near_ridge = [
+        (0, int(h * 0.58)),
+        (int(w * 0.22), int(h * 0.53)),
+        (int(w * 0.45), int(h * 0.57)),
+        (int(w * 0.72), int(h * 0.525)),
+        (w, int(h * 0.57)),
+        (w, h),
+        (0, h),
+    ]
+    d.polygon(near_ridge, fill=(26, 14, 8, 248))
+
+    layer = layer.filter(ImageFilter.GaussianBlur(radius=1.2))
+    canvas = Image.alpha_composite(canvas, layer)
+    return canvas
+
+
+def _apply_cinematic_jacket_scrim(canvas: Image.Image, *, dark_rgb: tuple[int, int, int] = (26, 14, 8)) -> Image.Image:
+    """Apply a smooth dark cinematic gradient scrim (clear upper hero -> deep #1A0E08 text & bottom zone)."""
+    w, h = canvas.size
+    if np is not None:
+        ys = np.linspace(0.0, 1.0, h, dtype=np.float32)
+        # Multi-stop alpha profile: gentle top vignette -> transparent hero window -> smooth rich dark lower half
+        stops_y = np.array([0.0, 0.14, 0.24, 0.36, 0.45, 0.56, 0.68, 0.84, 1.0], dtype=np.float32)
+        stops_a = np.array([0.46, 0.30, 0.14, 0.05, 0.16, 0.58, 0.82, 0.92, 0.97], dtype=np.float32)
+        alpha_y = np.interp(ys, stops_y, stops_a)[:, None]
+
+        # Subtle horizontal cinema vignette along left/right edges
+        xs = np.linspace(-1.0, 1.0, w, dtype=np.float32)[None, :]
+        edge_vig = np.clip((np.abs(xs) - 0.58) / 0.42, 0.0, 1.0) ** 2 * 0.22
+        alpha = np.clip(alpha_y + edge_vig * (1.0 - alpha_y), 0.0, 0.98)
+
+        scrim_arr = np.zeros((h, w, 4), dtype=np.uint8)
+        scrim_arr[:, :, 0] = dark_rgb[0]
+        scrim_arr[:, :, 1] = dark_rgb[1]
+        scrim_arr[:, :, 2] = dark_rgb[2]
+        scrim_arr[:, :, 3] = np.clip(alpha * 255.0, 0, 255).astype(np.uint8)
+        scrim = Image.fromarray(scrim_arr, mode="RGBA")
+        out = Image.alpha_composite(canvas.convert("RGBA"), scrim)
+
+        # Ultra-subtle warm royal saffron-gold aura behind title center (y≈0.58)
+        yg = (ys[:, None] - 0.59) * 3.2
+        xg = xs * 1.45
+        aura = np.exp(-(xg * xg + yg * yg) * 1.8) * 0.09
+        aura_arr = np.zeros((h, w, 4), dtype=np.uint8)
+        aura_arr[:, :, 0] = 236
+        aura_arr[:, :, 1] = 115
+        aura_arr[:, :, 2] = 40
+        aura_arr[:, :, 3] = np.clip(aura * 255.0, 0, 255).astype(np.uint8)
+        return Image.alpha_composite(out, Image.fromarray(aura_arr, mode="RGBA"))
+
+    # Pure Pillow fallback scrim
+    scrim = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(scrim)
+    for y in range(h):
+        t = y / float(max(1, h - 1))
+        if t < 0.24:
+            a = 0.44 * (1.0 - t / 0.24) + 0.12 * (t / 0.24)
+        elif t < 0.44:
+            a = 0.08
+        elif t < 0.72:
+            u = (t - 0.44) / 0.28
+            a = 0.08 + (3 * u * u - 2 * u * u * u) * 0.76
+        else:
+            u = (t - 0.72) / 0.28
+            a = 0.84 + u * 0.12
+        sd.line((0, y, w, y), fill=dark_rgb + (int(round(a * 255)),))
+    return Image.alpha_composite(canvas.convert("RGBA"), scrim)
+
+
+def _draw_subtle_culturegatha_emblem(
+    canvas: Image.Image,
+    brand: dict[str, Any],
+    cx: int,
+    cy: int,
+    radius: int = 44,
+) -> Image.Image:
+    """Draw a sleek, subtle round heritage emblem for @culturegatha (or compact Impact logo) with soft shadow."""
+    w, h = canvas.size
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    if brand["brand_key"] == "culturegatha":
+        # Soft drop shadow under emblem
+        sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(sh)
+        sd.ellipse((cx - radius - 2, cy - radius + 4, cx + radius + 2, cy + radius + 8), fill=(10, 4, 2, 165))
+        canvas = Image.alpha_composite(canvas, sh.filter(ImageFilter.GaussianBlur(8)))
+
+        d = ImageDraw.Draw(layer)
+        # Translucent deep #1A0E08 seal with crisp thin gold border and delicate saffron inner ring
+        d.ellipse(
+            (cx - radius, cy - radius, cx + radius, cy + radius),
+            fill=(26, 14, 8, 212),
+            outline=(232, 190, 98, 235),
+            width=3,
+        )
+        inner_r = radius - 6
+        d.ellipse(
+            (cx - inner_r, cy - inner_r, cx + inner_r, cy + inner_r),
+            outline=(236, 77, 37, 175),
+            width=1,
+        )
+        f_top = load_smart_font("CULTURE", bold=True, size=max(11, int(radius * 0.25)))
+        f_main = load_smart_font("गाथा", bold=True, size=max(18, int(radius * 0.56)))
+        tw1 = d.textlength("CULTURE", font=f_top)
+        tw2 = d.textlength("गाथा", font=f_main)
+        d.text((cx - tw1 / 2, cy - int(radius * 0.54)), "CULTURE", font=f_top, fill=(245, 228, 198, 235))
+        d.text((cx - tw2 / 2, cy - int(radius * 0.14)), "गाथा", font=f_main, fill=(249, 209, 66, 255))
+        return Image.alpha_composite(canvas, layer)
+
+    d = ImageDraw.Draw(layer)
+    _draw_brand_badge(layer, d, brand, cx, cy, radius=radius)
+    return Image.alpha_composite(canvas, layer)
+
+
+def _draw_cinematic_centered_text(
+    canvas: Image.Image,
+    lines: list[str],
+    font: ImageFont.FreeTypeFont,
+    center_x: float,
+    start_y: float,
+    line_fills: list[tuple[int, int, int, int]],
+    *,
+    line_spacing: float = 1.18,
+    shadow_blur: int = 12,
+    shadow_offset: tuple[int, int] = (0, 7),
+    stroke_width: int = 2,
+    stroke_fill: tuple[int, int, int, int] = (18, 8, 4, 215),
+) -> tuple[Image.Image, float]:
+    """Render centered dramatic typography with multi-pass soft drop shadow and zero enclosing box."""
+    w, h = canvas.size
+    step = int(round(font.size * line_spacing))
+    sh_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    txt_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh_layer)
+    td = ImageDraw.Draw(txt_layer)
+
+    y = start_y
+    for idx, ln in enumerate(lines):
+        fill = line_fills[min(idx, len(line_fills) - 1)]
+        tw = td.textlength(ln, font=font)
+        x = center_x - tw / 2
+        sd.text((x + shadow_offset[0], y + shadow_offset[1]), ln, font=font, fill=(8, 3, 1, 225))
+        td.text(
+            (x, y),
+            ln,
+            font=font,
+            fill=fill,
+            stroke_width=stroke_width,
+            stroke_fill=stroke_fill if stroke_width else None,
+        )
+        y += step
+
+    if shadow_blur > 0:
+        sh_layer = sh_layer.filter(ImageFilter.GaussianBlur(shadow_blur))
+    out = Image.alpha_composite(canvas, sh_layer)
+    out = Image.alpha_composite(out, txt_layer)
+    return out, y
+
+
+def _draw_ornamental_gold_divider(
+    canvas: Image.Image,
+    cx: int,
+    cy: int,
+    *,
+    width: int = 400,
+    gold_rgb: tuple[int, int, int] = (232, 190, 98),
+    accent_rgb: tuple[int, int, int] = (236, 77, 37),
+) -> Image.Image:
+    """Draw a sleek tapering horizontal gold hairline with a central royal diamond ornament."""
+    w, h = canvas.size
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    half = width // 2
+    gap = 18
+
+    # Smoothly tapered gold hairline left & right of center diamond
+    for i in range(gap, half):
+        t = 1.0 - (i - gap) / float(max(1, half - gap))
+        a = int(round((t ** 1.4) * 235))
+        col = gold_rgb + (a,)
+        d.line((cx - i, cy - 1, cx - i, cy + 1), fill=col)
+        d.line((cx + i, cy - 1, cx + i, cy + 1), fill=col)
+
+    # Central royal diamond motif + flanking pinpoint dots
+    r = 7
+    d.polygon([(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], fill=gold_rgb + (255,), outline=accent_rgb + (210,))
+    d.ellipse((cx - gap - 2, cy - 2, cx - gap + 2, cy + 2), fill=gold_rgb + (220,))
+    d.ellipse((cx + gap - 2, cy - 2, cx + gap + 2, cy + 2), fill=gold_rgb + (220,))
+    return Image.alpha_composite(canvas, layer)
 
 
 def _wrap_text_lines(
@@ -1521,66 +1930,194 @@ def tool_design_overlay(
             "telegram_preview_sent": sent_now,
         }
 
-    # 3. jacket_design — 1080x1920 vertical Reel cover with strict 1080x1350 central safe-zone (y=285..1635)
+    # 3. jacket_design — 1080x1920 cinematic full-bleed Reel cover (strict 1080x1350 central safe-zone y=285..1635)
     if overlay_type == "jacket_design":
         w, h = (width or 1080), (height or 1920)
-        canvas = _compose_background(w, h, brand_cfg, bg_path, fade_bottom=False, scrim_alpha=145)
-        draw = ImageDraw.Draw(canvas)
 
-        # Signature parchment frame border for @culturegatha (or brand accent frame for @theimpactstory)
-        border_w = 24
-        draw.rectangle((0, 0, w, border_w), fill=pal["parchment"] + (255,))
-        draw.rectangle((0, h - border_w, w, h), fill=pal["parchment"] + (255,))
-        draw.rectangle((0, 0, border_w, h), fill=pal["parchment"] + (255,))
-        draw.rectangle((w - border_w, 0, w, h), fill=pal["parchment"] + (255,))
-        draw.rectangle((border_w, border_w, w - border_w, h - border_w), outline=pal["frame"] + (255,), width=6)
+        # Auto-use the latest generated visual from this run if Gemini omitted background_image_path
+        resolved_bg = bg_path if (bg_path and Path(bg_path).is_file()) else ""
+        if not resolved_bg:
+            with ctx._lock:
+                latest_vis = ctx._visual_paths[-1] if ctx._visual_paths else None
+            if latest_vis is not None and latest_vis.is_file():
+                resolved_bg = str(latest_vis)
 
-        # Safe zone is y = 285 .. 1635 (1080x1350 central grid preview!)
-        safe_top = 315
-        _draw_brand_badge(canvas, draw, brand_cfg, w // 2, safe_top + 76, radius=76)
+        # Full-bleed 9:16 hero visual (never a flat brown box!)
+        if resolved_bg:
+            with Image.open(resolved_bg) as raw_bg:
+                canvas = _cover_crop(raw_bg, w, h, top_ratio=0.22).convert("RGBA")
+        elif brand_cfg["brand_key"] == "culturegatha":
+            canvas = _make_culturegatha_cinematic_backdrop(w, h, pal)
+        else:
+            canvas = _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"])
 
-        # Series tag pill
-        pf = load_smart_font(pill_label, bold=True, size=30)
-        pw = draw.textlength(pill_label, font=pf)
-        pill_y = safe_top + 188
-        draw.rounded_rectangle(((w - pw - 64) / 2, pill_y, (w + pw + 64) / 2, pill_y + 60), radius=30, fill=pal["bg_primary"] + (245,), outline=pal["highlight"] + (255,), width=3)
-        draw.text(((w - pw) / 2, pill_y + 12), pill_label, font=pf, fill=pal["highlight"] + (255,))
+        # Smooth dark cinematic gradient scrim: clear upper hero -> deep #1A0E08 across text zone & bottom
+        scrim_dark = (26, 14, 8) if brand_cfg["brand_key"] == "culturegatha" else pal["bg_dark"]
+        canvas = _apply_cinematic_jacket_scrim(canvas, dark_rgb=scrim_dark)
 
-        # Central title banner box inside safe area
-        banner_top = pill_y + 105
-        max_tw = w - 180
-        tf, tlines = _fit_wrapped_text(draw, clean_title, bold=True, max_size=92, min_size=50, max_width=max_tw, max_lines=3, line_spacing=1.22)
-        title_block_h = len(tlines) * int(round(tf.size * 1.22))
-        sub_h = 0
+        # Subtle museum-print gold corner hairlines at safe-zone edges (zero heavy parchment wall!)
+        corner_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(corner_layer)
+        gold_line = (232, 190, 98, 105) if brand_cfg["brand_key"] == "culturegatha" else pal["highlight"] + (105,)
+        m_x, top_sz, bot_sz, arm = 48, 294, 1626, 44
+        for (px, py, sx, sy) in (
+            (m_x, top_sz, 1, 1),
+            (w - m_x, top_sz, -1, 1),
+            (m_x, bot_sz, 1, -1),
+            (w - m_x, bot_sz, -1, -1),
+        ):
+            cd.line((px, py, px + sx * arm, py), fill=gold_line, width=2)
+            cd.line((px, py, px, py + sy * arm), fill=gold_line, width=2)
+        canvas = Image.alpha_composite(canvas, corner_layer)
+
+        # Subtle @culturegatha round emblem at top of the 1080x1350 safe zone (y ≈ 310)
+        emblem_radius = 44
+        emblem_cy = 342
+        canvas = _draw_subtle_culturegatha_emblem(canvas, brand_cfg, w // 2, emblem_cy, radius=emblem_radius)
+
+        # Sleek thin gold-accented series badge directly below emblem (e.g. विसरलेला सुवर्णकाळ)
+        badge_text = (tag or "").strip()
+        if not badge_text and brand_cfg["brand_key"] == "culturegatha":
+            badge_text = "विसरलेला सुवर्णकाळ"
+        elif not badge_text:
+            badge_text = pill_label
+        badge_layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(badge_layer)
+        pf = load_smart_font(badge_text, bold=True, size=27)
+        pw = bd.textlength(badge_text, font=pf)
+        pill_h = 48
+        pill_pad_x = 34
+        pill_y = emblem_cy + emblem_radius + 22  # y ≈ 408
+        px0 = (w - pw) / 2 - pill_pad_x
+        px1 = (w + pw) / 2 + pill_pad_x
+        bd.rounded_rectangle(
+            (px0, pill_y, px1, pill_y + pill_h),
+            radius=pill_h // 2,
+            fill=(26, 14, 8, 178),
+            outline=(232, 190, 98, 225),
+            width=2,
+        )
+        # Flanking tiny warm-saffron/gold diamond dots inside the sleek badge
+        dot_y = pill_y + pill_h // 2
+        for dot_x in (px0 + 16, px1 - 16):
+            bd.polygon([(dot_x, dot_y - 4), (dot_x + 4, dot_y), (dot_x, dot_y + 4), (dot_x - 4, dot_y)], fill=(236, 77, 37, 235))
+        bd.text(((w - pw) / 2, pill_y + 9), badge_text, font=pf, fill=(245, 228, 198, 250))
+        canvas = Image.alpha_composite(canvas, badge_layer)
+
+        # Dramatic bold Devanagari title in lower-middle third — NO enclosing box!
+        measure_draw = ImageDraw.Draw(canvas)
+        max_tw = w - 136
+        tf, tlines = _fit_wrapped_text(
+            measure_draw,
+            clean_title,
+            bold=True,
+            max_size=102,
+            min_size=56,
+            max_width=max_tw,
+            max_lines=3,
+            line_spacing=1.18,
+        )
+        title_block_h = len(tlines) * int(round(tf.size * 1.18))
+
         sf, slines = None, []
+        sub_block_h = 0
         if clean_subtitle:
-            sf, slines = _fit_wrapped_text(draw, clean_subtitle, bold=False, max_size=40, min_size=26, max_width=max_tw, max_lines=2, line_spacing=1.28)
-            sub_h = len(slines) * int(round(sf.size * 1.28)) + 32
+            sf, slines = _fit_wrapped_text(
+                measure_draw,
+                clean_subtitle,
+                bold=False,
+                max_size=38,
+                min_size=26,
+                max_width=w - 170,
+                max_lines=2,
+                line_spacing=1.30,
+            )
+            sub_block_h = len(slines) * int(round(sf.size * 1.30))
 
-        box_h = title_block_h + sub_h + 88
-        box_y = max(banner_top, (h - box_h) // 2 + 20)
-        draw.rounded_rectangle((68, box_y, w - 68, box_y + box_h), radius=34, fill=pal["bg_dark"] + (212,), outline=pal["highlight"] + (240,), width=4)
-        after_t = _draw_centered_lines(
-            draw,
+        # Anchor title + ornamental divider + subtitle comfortably above the safe-zone footer (y=1485)
+        divider_gap_top = 24
+        divider_gap_bot = 26
+        total_copy_h = title_block_h + (divider_gap_top + divider_gap_bot + sub_block_h if slines else 0)
+        title_start_y = max(895, min(1135, 1425 - total_copy_h))
+
+        # Royal palette: warm parchment #F5E4C6 with burnished warm gold #F9D142 / saffron accent on final line
+        if brand_cfg["brand_key"] == "culturegatha":
+            if len(tlines) >= 2:
+                title_fills = [(245, 228, 198, 255)] * (len(tlines) - 1) + [(249, 209, 66, 255)]
+            else:
+                title_fills = [(245, 228, 198, 255)]
+        else:
+            title_fills = [(255, 255, 255, 255)]
+
+        canvas, after_title_y = _draw_cinematic_centered_text(
+            canvas,
             tlines,
             tf,
             w / 2,
-            box_y + 40,
-            pal["highlight"] + (255,) if brand_cfg["brand_key"] == "culturegatha" else (255, 255, 255, 255),
-            line_spacing=1.22,
-            stroke_width=3,
-            stroke_fill=pal["bg_dark"] + (230,),
+            title_start_y,
+            title_fills,
+            line_spacing=1.18,
+            shadow_blur=14,
+            shadow_offset=(0, 8),
+            stroke_width=2,
+            stroke_fill=(20, 9, 4, 225),
         )
-        if sf and slines:
-            _draw_centered_lines(draw, slines, sf, w / 2, after_t + 22, pal["text_light"] + (255,), line_spacing=1.28)
 
-        # Safe bottom tagline & handle (above y=1635!)
-        tgf = load_smart_font(tagline, bold=True, size=30)
-        tgw = draw.textlength(tagline, font=tgf)
-        draw.text(((w - tgw) / 2, 1495), tagline, font=tgf, fill=pal["parchment"] + (255,))
+        # Thin ornamental gold divider line above the subtitle
+        div_y = int(after_title_y) + divider_gap_top - 6
+        canvas = _draw_ornamental_gold_divider(
+            canvas,
+            w // 2,
+            div_y,
+            width=420,
+            gold_rgb=(232, 190, 98),
+            accent_rgb=(236, 77, 37),
+        )
+
+        if sf and slines:
+            canvas, _ = _draw_cinematic_centered_text(
+                canvas,
+                slines,
+                sf,
+                w / 2,
+                div_y + divider_gap_bot,
+                [(245, 228, 198, 245)],
+                line_spacing=1.30,
+                shadow_blur=8,
+                shadow_offset=(0, 4),
+                stroke_width=1,
+                stroke_fill=(18, 8, 4, 195),
+            )
+
+        # Clean tagline + @culturegatha handle at bottom of the 1080x1350 safe zone (safely above y=1635)
+        tgf = load_smart_font(tagline, bold=True, size=27)
+        canvas, _ = _draw_cinematic_centered_text(
+            canvas,
+            [tagline],
+            tgf,
+            w / 2,
+            1495,
+            [(236, 217, 186, 240)],
+            line_spacing=1.2,
+            shadow_blur=6,
+            shadow_offset=(0, 3),
+            stroke_width=1,
+            stroke_fill=(18, 8, 4, 180),
+        )
         hf = load_smart_font(handle, bold=True, size=28)
-        hw = draw.textlength(handle, font=hf)
-        draw.text(((w - hw) / 2, 1550), handle, font=hf, fill=pal["highlight"] + (255,))
+        canvas, _ = _draw_cinematic_centered_text(
+            canvas,
+            [handle],
+            hf,
+            w / 2,
+            1544,
+            [(249, 209, 66, 255)],
+            line_spacing=1.2,
+            shadow_blur=6,
+            shadow_offset=(0, 3),
+            stroke_width=1,
+            stroke_fill=(18, 8, 4, 190),
+        )
 
         canvas.convert("RGB").save(out_png, format="PNG")
         ctx.add_generated_file(out_png)
@@ -1599,6 +2136,7 @@ def tool_design_overlay(
             "brand": brand_cfg["brand_key"],
             "width": w,
             "height": h,
+            "background_used": ctx.to_rel_path(Path(resolved_bg)) if resolved_bg else "cinematic_sahyadri_backdrop",
             "safe_zone": "1080x1350 (y=285..1635)",
             "transparent": False,
             "recommended_media_type": "photo",
@@ -2751,7 +3289,12 @@ def _build_timeout_visual_fallback(ctx: RouterContext, args: dict[str, Any], ela
     dims_map = {"9:16": (1080, 1920), "4:5": (1080, 1350), "16:9": (1920, 1080), "1:1": (1080, 1080)}
     w, h = dims_map.get(norm_ratio, (1080, 1920))
     out_png = ctx.next_file("visual_fb", ".png")
-    bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
+    if brand["brand_key"] == "culturegatha":
+        bg = _make_culturegatha_cinematic_backdrop(w, h, brand["_palette"])
+        provider_label = "cinematic_sahyadri_backdrop"
+    else:
+        bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
+        provider_label = "procedural_brand_backdrop"
     bg.convert("RGB").save(out_png, format="PNG")
     ctx.add_generated_file(out_png)
     ctx.record_visual_path(out_png)
@@ -2760,7 +3303,7 @@ def _build_timeout_visual_fallback(ctx: RouterContext, args: dict[str, Any], ela
         ctx,
         out_png,
         media_type="photo",
-        caption=f"🎨 Brand backdrop preview ({out_png.name}, {w}x{h}) for {brand['handle']}",
+        caption=f"🎨 Cinematic heritage backdrop ({out_png.name}, {w}x{h}) for {brand['handle']}",
         brand=brand["brand_key"],
     )
     return {
@@ -2769,7 +3312,7 @@ def _build_timeout_visual_fallback(ctx: RouterContext, args: dict[str, Any], ela
         "rel_path": ctx.to_rel_path(out_png),
         "aspect_ratio": norm_ratio,
         "brand": brand["brand_key"],
-        "provider": "procedural_brand_backdrop",
+        "provider": provider_label,
         "width": w,
         "height": h,
         "ai_generated": False,

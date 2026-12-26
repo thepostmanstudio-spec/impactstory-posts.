@@ -71,7 +71,7 @@ jobs:
       - name: Ensure ffmpeg and Devanagari fonts (fast)
         if: steps.check.outputs.has_work == 'true'
         run: |
-          PKGS=(fonts-lohit-deva)
+          PKGS=(fonts-noto-core fonts-lohit-deva)
           if ! command -v ffmpeg >/dev/null 2>&1; then
             PKGS+=(ffmpeg)
           fi
