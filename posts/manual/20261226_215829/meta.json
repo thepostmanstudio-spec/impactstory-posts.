@@ -1,0 +1,80 @@
+{
+  "type": "ai_router",
+  "timestamp": "20261226_215829",
+  "received_at": "2026-12-26T21:59:05+05:30",
+  "model": "gemini-helium",
+  "elapsed_sec": 35.2,
+  "timed_out": false,
+  "user_message": "@culturegatha साठी राजमाता जिजाऊंचा कारभार या रीलचं 1080x1920 जॅकेट (कव्हर) डिझाइन करून प्रिव्ह्यू पाठव. पब्लिश करू नकोस.",
+  "tools_called": [
+    "generate_visual",
+    "design_overlay"
+  ],
+  "tool_trace": [
+    {
+      "tool": "generate_visual",
+      "elapsed_sec": 4.76,
+      "arguments": {
+        "aspect_ratio": "9:16",
+        "prompt": "Cinematic vertical historical artwork of a dignified 17th-century Maratha royal palace hall (wada) in Maharashtra at warm golden sunrise. In the background, arched carved teakwood pillars open to a misty view of Sahyadri mountain forts. In the dignified mid-ground, a traditional red velvet royal seat (gaddi) with a royal saffron drape, antique brass oil lamps (samai) glowing softly, brass inkwell with a peacock feather quill, and ancient parchment scrolls on a low carved wooden desk (chaurang). Warm atmospheric sunbeams with floating dust motes, deep maroon, antique gold, and saffron color palette. Subtle, moody darker center space ideal for typography overlay. Zero text, no letters, no watermarks, no modern objects, painterly cinematic realism.",
+        "style": "culturegatha"
+      },
+      "result": {
+        "ok": true,
+        "image_path": "/home/runner/work/impactstory-posts./impactstory-posts./posts/manual/20261226_215829/visual.png",
+        "rel_path": "posts/manual/20261226_215829/visual.png",
+        "aspect_ratio": "9:16",
+        "brand": "culturegatha",
+        "provider": "cinematic_sahyadri_backdrop",
+        "width": 1080,
+        "height": 1920,
+        "ai_generated": false,
+        "telegram_preview_sent": true,
+        "timed_out": false,
+        "elapsed_sec": 1.52,
+        "warnings": [
+          "API END imagen:imagen-4.0-fast-generate-001 -> visual.png failed in 0.02s: ValueError: This method is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode.",
+          "API END imagen:imagen-3.0-generate-002 -> visual.png failed in 0.02s: ValueError: This method is only supported in Gemini Enterprise Agent Platform mode, not in Gemini Developer API mode."
+        ]
+      }
+    },
+    {
+      "tool": "design_overlay",
+      "elapsed_sec": 3.06,
+      "arguments": {
+        "background_image_path": "/home/runner/work/impactstory-posts./impactstory-posts./posts/manual/20261226_215829/visual.png",
+        "brand": "culturegatha",
+        "subtitle": "स्वराज्याचा पाया रचणारी दूरदृष्टीची राज्यकारभार पद्धत",
+        "tag": "विसरलेला सुवर्णकाळ",
+        "title": "राजमाता जिजाऊंचा कारभार",
+        "type": "jacket_design"
+      },
+      "result": {
+        "ok": true,
+        "file_path": "/home/runner/work/impactstory-posts./impactstory-posts./posts/manual/20261226_215829/design_jacket_design.png",
+        "rel_path": "posts/manual/20261226_215829/design_jacket_design.png",
+        "type": "jacket_design",
+        "brand": "culturegatha",
+        "width": 1080,
+        "height": 1920,
+        "background_used": "posts/manual/20261226_215829/visual.png",
+        "safe_zone": "1080x1350 (y=285..1635)",
+        "transparent": false,
+        "recommended_media_type": "photo",
+        "telegram_preview_sent": true,
+        "elapsed_sec": 3.06
+      }
+    }
+  ],
+  "generated_files": [
+    "posts/manual/20261226_215829/visual.png",
+    "posts/manual/20261226_215829/design_jacket_design.png"
+  ],
+  "preview_sent": true,
+  "published": false,
+  "permalink": null,
+  "page_key": "gatha",
+  "target_handle": "@culturegatha",
+  "reply": "**@culturegatha** साठी **\"राजमाता जिजाऊंचा कारभार\"** या रीलचं **1080×1920 जॅकेट (कव्हर)** डिझाइन तयार करून त्याचा प्रिव्ह्यू टेलिग्रामवर पाठवला आहे. *(पब्लिश केलेले नाही.)*\n\n**डिझाइन तपशील:**\n- **साइज:** 1080×1920 px (सेंट्रल सेफ-झोन: 1080×1350 px)\n- **सिरीज टॅग:** विसरलेला सुवर्णकाळ\n- **टायटल:** राजमाता जिजाऊंचा कारभार\n- **सबटायटल:** स्वराज्याचा पाया रचणारी दूरदृष्टीची राज्यकारभार पद्धत\n- **पार्श्वभूमी:** सिनेमॅटिक सह्याद्री बॅकड्रॉप\n\n---\n\n**तयार कॅप्शन (कॉपी-पेस्टसाठी):**\n\nमंडळी, छत्रपती शिवाजी महाराजांनी स्वराज्य घडवलं, पण त्या स्वराज्याचा पहिला राज्यकारभार कोणी सुरू केला, माहितीये का?\n\nपुण्याच्या ओसाड झालेल्या भूमीत राजमाता जिजाऊंनी केवळ वस्तीच वसवली नाही, तर न्याय, शेती, सुरक्षा आणि प्रजेचा विश्वास यांचा भक्कम पाया रचला. एका कणखर आईच्या दूरदृष्टीतूनच स्वराज्याची पहिली प्रशासन व्यवस्था उभी राहिली.\n\nराजमाता जिजाऊंच्या कारभारातील कोणता गुण तुम्हाला आजही सर्वाधिक प्रेरणादायी वाटतो? कमेंटमध्ये नक्की सांगा!\n\nसंस्कृतीचा अभिमान, परंपरेचा सन्मान !\n\n#CultureGatha #RajmataJijau #MarathaHistory #Swarajya #MaharashtraSanskruti #विसरलेलासुवर्णकाळ #मराठीइतिहास\n\n---\n\nप्रिव्ह्यू आवडला असेल आणि लाईव्ह पोस्ट करायचा असेल, तर फक्त **\"Approve publish\"** असा रिप्लाय द्या. काही बदल हवा असल्यासही नक्की सांगा!",
+  "status": "preview_sent"
+}
