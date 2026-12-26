@@ -28,6 +28,10 @@ LOCKED_IG_USER_ID = "30356690913932651"
 LOCKED_FB_PAGE_ID = "1537359822783407"
 LOCKED_IG_USERNAME = "theimpactstory"
 LOCKED_FB_PAGE_NAME = "The Impact Story"
+LOCKED_IG_COMPOSIO_ACCOUNT = (
+    os.getenv("COMPOSIO_IG_ACCOUNT_ID_IMPACT", "instagram_furred-loined").strip()
+    or "instagram_furred-loined"
+)
 
 
 @dataclass(frozen=True)

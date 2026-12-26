@@ -50,6 +50,7 @@ import requests
 from automation.config import (
     BRANDS_DIR,
     IST,
+    LOCKED_IG_COMPOSIO_ACCOUNT,
     LOCKED_IG_USER_ID,
     LOCKED_IG_USERNAME,
     POSTS_DIR,
@@ -91,12 +92,16 @@ class PageTarget:
     ig_username: str
     handle: str
     composio_account_id_env: str = ""
+    composio_account_id: str = ""
     brand_config_name: str = ""
 
 
 _DEFAULT_CULTUREGATHA_BRAND: dict[str, Any] = {
     "handle": "@culturegatha",
     "alias": "gatha",
+    "ig_user_id": "41012951211653476",
+    "composio_account_id": "instagram_honey-wince",
+    "composio_account_alias": "culturegatha",
     "composio_account_id_env": "COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA",
     "language": "mr",
     "language_description": "simple spoken Marathi",
@@ -166,12 +171,15 @@ def _build_culturegatha_target() -> PageTarget:
     username = handle.lstrip("@").lower()
     alias = str(cfg.get("alias") or "gatha").strip().lower()
     env_var = str(cfg.get("composio_account_id_env") or "COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA").strip()
+    acct_id = str(cfg.get("composio_account_id") or "").strip()
+    ig_uid = str(cfg.get("ig_user_id") or "").strip()
     return PageTarget(
         key=alias,
-        ig_user_id="",
+        ig_user_id=ig_uid,
         ig_username=username,
         handle=handle,
         composio_account_id_env=env_var,
+        composio_account_id=acct_id,
         brand_config_name="culturegatha",
     )
 
@@ -181,6 +189,7 @@ _IMPACT_TARGET = PageTarget(
     ig_user_id=LOCKED_IG_USER_ID,
     ig_username=LOCKED_IG_USERNAME,
     handle=f"@{LOCKED_IG_USERNAME}",
+    composio_account_id=LOCKED_IG_COMPOSIO_ACCOUNT,
 )
 _GATHA_TARGET = _build_culturegatha_target()
 
@@ -1819,7 +1828,10 @@ def process_reel_request(
 
     publisher_kwargs: dict[str, Any] = {}
     if target.composio_account_id_env:
-        account_val = os.getenv(target.composio_account_id_env, "").strip()
+        account_val = (
+            os.getenv(target.composio_account_id_env, "").strip()
+            or target.composio_account_id
+        )
         if not account_val:
             raise IngestError(
                 "publish",
@@ -1830,10 +1842,11 @@ def process_reel_request(
             publisher_kwargs = {
                 "ig_user_id": account_val,
                 "ig_username": target.ig_username,
+                "ig_account": target.composio_account_id or None,
             }
         else:
             publisher_kwargs = {
-                "ig_user_id": "me",
+                "ig_user_id": target.ig_user_id or "me",
                 "ig_username": target.ig_username,
                 "ig_account": account_val,
             }
@@ -2184,8 +2197,12 @@ def _build_culturegatha_status_section(target_date: dt.date, *, include_queue: b
     dur = brand.get("target_duration_sec") or [45, 75]
     date_str = target_date.isoformat()
 
-    acct_configured = bool(os.getenv(env_var, "").strip())
-    acct_status = "✅ configured" if acct_configured else f"⚠️ not set (add GitHub Secret {env_var})"
+    acct_val = os.getenv(env_var, "").strip() or str(brand.get("composio_account_id") or "").strip()
+    acct_status = (
+        f"✅ configured ({acct_val})"
+        if acct_val
+        else f"⚠️ not set (add GitHub Secret {env_var})"
+    )
 
     lines: list[str] = [f"🚩 {handle} ({alias}) — {date_str}"]
 

@@ -33,6 +33,7 @@ import requests
 from automation.config import (
     IST,
     LOCKED_FB_PAGE_ID,
+    LOCKED_IG_COMPOSIO_ACCOUNT,
     LOCKED_IG_USER_ID,
     LOCKED_IG_USERNAME,
     POSTS_DIR,
@@ -67,7 +68,10 @@ class ComposioPublisher:
         self.ig_username = (
             LOCKED_IG_USERNAME if ig_username is None else ig_username.strip().lstrip("@")
         ).lower()
-        self.ig_account = (ig_account or "").strip() or None
+        resolved_account = (ig_account or "").strip() or None
+        if resolved_account is None and ig_account is None and self.ig_username == LOCKED_IG_USERNAME:
+            resolved_account = LOCKED_IG_COMPOSIO_ACCOUNT
+        self.ig_account = resolved_account
         self.session = requests.Session()
         self.session.headers.update(
             {
