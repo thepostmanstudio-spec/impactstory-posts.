@@ -116,8 +116,9 @@ IMAGE_GEN_TIMEOUT_SEC = 90
 GEMINI_IMAGE_CALL_TIMEOUT_SEC = 40
 GEMINI_IMAGE_CALL_TIMEOUT_MS = GEMINI_IMAGE_CALL_TIMEOUT_SEC * 1000
 STOCK_FALLBACK_TIMEOUT_SEC = 15
-GEMINI_ROUTER_TIMEOUT_SEC = 90
-GEMINI_ROUTER_TIMEOUT_MS = GEMINI_ROUTER_TIMEOUT_SEC * 1000
+GEMINI_ROUTER_TIMEOUT_SEC = 180
+GEMINI_ROUTER_TIMEOUT_MS = GEMINI_ROUTER_TIMEOUT_SEC * 1000  # 180_000 ms
+GEMINI_ROUTER_MAX_RETRIES = 2  # google-genai retry_options.attempts = 1 + max_retries = 3
 FFMPEG_SEGMENT_TIMEOUT_SEC = 60
 FFMPEG_FINAL_TIMEOUT_SEC = 90
 PARALLEL_BATCH_TIMEOUT_SEC = 105
@@ -397,6 +398,7 @@ class RouterContext:
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _reserved_paths: set[Path] = field(default_factory=set, repr=False)
     _visual_paths: list[Path] = field(default_factory=list, repr=False)
+    _sent_preview_paths: set[Path] = field(default_factory=set, repr=False)
 
     def next_file(self, stem: str, ext: str) -> Path:
         """Reserve a unique file path in the workspace (thread-safe for parallel tool execution)."""
@@ -415,6 +417,15 @@ class RouterContext:
         with self._lock:
             if path not in self.generated_files:
                 self.generated_files.append(path)
+
+    def mark_preview_sent(self, path: Path) -> None:
+        with self._lock:
+            self.preview_sent = True
+            self._sent_preview_paths.add(path.resolve())
+
+    def was_preview_sent(self, path: Path) -> bool:
+        with self._lock:
+            return path.resolve() in self._sent_preview_paths
 
     def try_claim_visual_slot(self) -> tuple[bool, Path | None]:
         """Claim a visual generation slot up to MAX_VISUALS_PER_RUN; return (allowed, fallback_existing)."""
@@ -468,6 +479,86 @@ class RouterContext:
             return str(path.resolve().relative_to(REPO_ROOT.resolve()))
         except ValueError:
             return str(path)
+
+
+def _send_immediate_tool_preview(
+    ctx: RouterContext,
+    file_path: Path,
+    *,
+    media_type: str,
+    caption: str,
+    brand: str = "",
+) -> bool:
+    """Send generated image/video directly to Telegram right after creation (without waiting for Turn 2)."""
+    if not file_path.is_file():
+        return False
+
+    mtype = (media_type or "photo").strip().lower()
+    clean_cap = clean_caption((caption or "").strip())
+    rel_path = ctx.to_rel_path(file_path)
+    raw_url = raw_github_url(rel_path)
+    blob_url = blob_github_url(rel_path)
+    acct_key = "gatha" if normalize_brand_key(brand or ctx.user_message) == "culturegatha" else "impact"
+    ig_media_type = "reel" if mtype == "video" else "image"
+
+    sent = False
+    if ctx.token and ctx.chat_id:
+        tg_t0 = time.monotonic()
+        _log(f"API START telegram immediate send_{mtype} {file_path.name} ({file_path.stat().st_size} bytes)")
+        try:
+            if mtype == "video":
+                if file_path.stat().st_size < TELEGRAM_MAX_VIDEO_BYTES:
+                    sent = send_telegram_video(
+                        file_path,
+                        caption=clean_cap,
+                        chat_id=ctx.chat_id,
+                        token=ctx.token,
+                        reply_to_message_id=ctx.reply_to_message_id,
+                    )
+                else:
+                    sent = send_telegram_message(
+                        f"🎬 Preview Reel ready (exceeds 50 MB Telegram upload cap)\nGitHub: {blob_url}\n\n{clean_cap}",
+                        chat_id=ctx.chat_id,
+                        token=ctx.token,
+                        reply_to_message_id=ctx.reply_to_message_id,
+                    )
+            elif mtype == "document":
+                sent = send_telegram_document(
+                    file_path,
+                    caption=clean_cap,
+                    chat_id=ctx.chat_id,
+                    token=ctx.token,
+                    reply_to_message_id=ctx.reply_to_message_id,
+                )
+            else:
+                sent = send_telegram_photo(
+                    file_path,
+                    caption=clean_cap,
+                    chat_id=ctx.chat_id,
+                    token=ctx.token,
+                    reply_to_message_id=ctx.reply_to_message_id,
+                )
+            _log(f"API END telegram immediate send_{mtype} {file_path.name} sent={sent} in {time.monotonic() - tg_t0:.2f}s")
+        except Exception as exc:
+            _log(f"API END telegram immediate send_{mtype} {file_path.name} failed in {time.monotonic() - tg_t0:.2f}s: {exc}")
+            sent = False
+    else:
+        sent = True
+
+    if sent:
+        ctx.mark_preview_sent(file_path)
+    with ctx._lock:
+        ctx.pending_approval_update = {
+            "account": acct_key,
+            "handle": "@culturegatha" if acct_key == "gatha" else f"@{LOCKED_IG_USERNAME}",
+            "file_path": rel_path,
+            "media_url": raw_url,
+            "github_blob_url": blob_url,
+            "media_type": ig_media_type,
+            "caption": clean_cap,
+            "created_at": dt.datetime.now(IST).isoformat(timespec="seconds"),
+        }
+    return sent
 
 
 # =============================================================================
@@ -872,6 +963,13 @@ def tool_generate_visual(
                         ctx.record_visual_path(out_png)
                         elapsed = round(time.monotonic() - t0, 2)
                         _log(f"generate_visual OK -> {out_png.name} via gemini:{model_name} ({w}x{h}) in {elapsed}s")
+                        sent_now = _send_immediate_tool_preview(
+                            ctx,
+                            out_png,
+                            media_type="photo",
+                            caption=f"🎨 Generated visual ({out_png.name}, {w}x{h}) for {brand['handle']}",
+                            brand=brand["brand_key"],
+                        )
                         return {
                             "ok": True,
                             "image_path": str(out_png),
@@ -882,6 +980,7 @@ def tool_generate_visual(
                             "width": w,
                             "height": h,
                             "ai_generated": True,
+                            "telegram_preview_sent": sent_now,
                             "elapsed_sec": elapsed,
                             "rights_note": "AI-generated visual (label as AI visual per Culture Gatha rules if realistic).",
                         }
@@ -935,6 +1034,13 @@ def tool_generate_visual(
                     ctx.record_visual_path(out_png)
                     elapsed = round(time.monotonic() - t0, 2)
                     _log(f"generate_visual OK -> {out_png.name} via openai_image ({w}x{h}) in {elapsed}s")
+                    sent_now = _send_immediate_tool_preview(
+                        ctx,
+                        out_png,
+                        media_type="photo",
+                        caption=f"🎨 Generated visual ({out_png.name}, {w}x{h}) for {brand['handle']}",
+                        brand=brand["brand_key"],
+                    )
                     return {
                         "ok": True,
                         "image_path": str(out_png),
@@ -945,6 +1051,7 @@ def tool_generate_visual(
                         "width": w,
                         "height": h,
                         "ai_generated": True,
+                        "telegram_preview_sent": sent_now,
                         "elapsed_sec": elapsed,
                     }
             provider_errors.append(f"OpenAI HTTP {resp.status_code}: {resp.text[:120]}")
@@ -1009,6 +1116,13 @@ def tool_generate_visual(
                 ctx.record_visual_path(out_png)
                 elapsed = round(time.monotonic() - t0, 2)
                 _log(f"generate_visual OK -> {out_png.name} via stock:{media.source_label} ({w}x{h}) in {elapsed}s")
+                sent_now = _send_immediate_tool_preview(
+                    ctx,
+                    out_png,
+                    media_type="photo",
+                    caption=f"🎨 Visual preview ({out_png.name}, {w}x{h}) for {brand['handle']}",
+                    brand=brand["brand_key"],
+                )
                 return {
                     "ok": True,
                     "image_path": str(out_png),
@@ -1019,6 +1133,7 @@ def tool_generate_visual(
                     "width": w,
                     "height": h,
                     "ai_generated": False,
+                    "telegram_preview_sent": sent_now,
                     "elapsed_sec": elapsed,
                 }
         except Exception as exc:
@@ -1035,6 +1150,13 @@ def tool_generate_visual(
     ctx.record_visual_path(out_png)
     elapsed = round(time.monotonic() - t0, 2)
     _log(f"generate_visual fallback -> {out_png.name} via procedural_brand_backdrop in {elapsed}s (timeout={any_timeout})")
+    sent_now = _send_immediate_tool_preview(
+        ctx,
+        out_png,
+        media_type="photo",
+        caption=f"🎨 Brand backdrop preview ({out_png.name}, {w}x{h}) for {brand['handle']}",
+        brand=brand["brand_key"],
+    )
     return {
         "ok": True,
         "image_path": str(out_png),
@@ -1045,6 +1167,7 @@ def tool_generate_visual(
         "width": w,
         "height": h,
         "ai_generated": False,
+        "telegram_preview_sent": sent_now,
         "timed_out": any_timeout,
         "elapsed_sec": elapsed,
         "warnings": provider_errors[-2:],
@@ -1328,6 +1451,13 @@ def tool_design_overlay(
 
         canvas.save(out_png, format="PNG")
         ctx.add_generated_file(out_png)
+        sent_now = _send_immediate_tool_preview(
+            ctx,
+            out_png,
+            media_type="document",
+            caption=f"🧩 Transparent PiP title ({w}x{h}) for {handle}\n{clean_title}",
+            brand=brand_cfg["brand_key"],
+        )
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1338,6 +1468,7 @@ def tool_design_overlay(
             "height": h,
             "transparent": True,
             "recommended_media_type": "document",
+            "telegram_preview_sent": sent_now,
         }
 
     # 2. banner_design — 1640x624 (or custom width x height)
@@ -1370,6 +1501,13 @@ def tool_design_overlay(
 
         canvas.convert("RGB").save(out_png, format="PNG")
         ctx.add_generated_file(out_png)
+        sent_now = _send_immediate_tool_preview(
+            ctx,
+            out_png,
+            media_type="photo",
+            caption=f"🖼️ Banner preview ({w}x{h}) for {handle}\n{clean_title}",
+            brand=brand_cfg["brand_key"],
+        )
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1380,6 +1518,7 @@ def tool_design_overlay(
             "height": h,
             "transparent": False,
             "recommended_media_type": "photo",
+            "telegram_preview_sent": sent_now,
         }
 
     # 3. jacket_design — 1080x1920 vertical Reel cover with strict 1080x1350 central safe-zone (y=285..1635)
@@ -1445,6 +1584,13 @@ def tool_design_overlay(
 
         canvas.convert("RGB").save(out_png, format="PNG")
         ctx.add_generated_file(out_png)
+        sent_now = _send_immediate_tool_preview(
+            ctx,
+            out_png,
+            media_type="photo",
+            caption=f"🎬 Reel Jacket Cover preview ({w}x{h}) for {handle}\n{clean_title}",
+            brand=brand_cfg["brand_key"],
+        )
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1456,6 +1602,7 @@ def tool_design_overlay(
             "safe_zone": "1080x1350 (y=285..1635)",
             "transparent": False,
             "recommended_media_type": "photo",
+            "telegram_preview_sent": sent_now,
         }
 
     # 4. story_banner — 1080x1920 vertical story
@@ -1488,6 +1635,13 @@ def tool_design_overlay(
 
         canvas.convert("RGB").save(out_png, format="PNG")
         ctx.add_generated_file(out_png)
+        sent_now = _send_immediate_tool_preview(
+            ctx,
+            out_png,
+            media_type="photo",
+            caption=f"📱 Story preview ({w}x{h}) for {handle}\n{clean_title}",
+            brand=brand_cfg["brand_key"],
+        )
         return {
             "ok": True,
             "file_path": str(out_png),
@@ -1498,6 +1652,7 @@ def tool_design_overlay(
             "height": h,
             "transparent": False,
             "recommended_media_type": "photo",
+            "telegram_preview_sent": sent_now,
         }
 
     # 5. post_design (default) — 1080x1350 (4:5 portrait Instagram feed post)
@@ -1538,6 +1693,13 @@ def tool_design_overlay(
 
     canvas.convert("RGB").save(out_png, format="PNG")
     ctx.add_generated_file(out_png)
+    sent_now = _send_immediate_tool_preview(
+        ctx,
+        out_png,
+        media_type="photo",
+        caption=f"🖼️ Post preview ({w}x{h}) for {handle}\n{clean_title}",
+        brand=brand_cfg["brand_key"],
+    )
     return {
         "ok": True,
         "file_path": str(out_png),
@@ -1548,6 +1710,7 @@ def tool_design_overlay(
         "height": h,
         "transparent": False,
         "recommended_media_type": "photo",
+        "telegram_preview_sent": sent_now,
     }
 
 
@@ -1989,6 +2152,13 @@ def tool_render_reel_video(
     ctx.add_generated_file(out_mp4)
     elapsed = round(time.monotonic() - t0, 2)
     _log(f"render_reel_video OK -> {out_mp4.name} ({actual_dur:.1f}s, {size_mb} MB) in {elapsed}s")
+    sent_now = _send_immediate_tool_preview(
+        ctx,
+        out_mp4,
+        media_type="video",
+        caption=f"🎬 Reel preview ready ({actual_dur:.1f}s, {size_mb} MB) for {brand_cfg['handle']}\nReply 'Approve publish' when ready.",
+        brand=brand_cfg["brand_key"],
+    )
     return {
         "ok": True,
         "video_path": str(out_mp4),
@@ -1997,6 +2167,7 @@ def tool_render_reel_video(
         "duration_sec": actual_dur,
         "size_mb": size_mb,
         "subtitle_count": len(timed_subs),
+        "telegram_preview_sent": sent_now,
         "elapsed_sec": elapsed,
         "github_raw_url": raw_github_url(rel_path),
         "github_blob_url": blob_github_url(rel_path),
@@ -2042,13 +2213,50 @@ def tool_send_telegram_preview(
         except Exception as exc:
             _log(f"SHELL END git_commit_and_push preview failed in {time.monotonic() - git_t0:.2f}s: {exc}")
 
+    already_sent = ctx.was_preview_sent(target_path)
     sent = False
     if ctx.token and ctx.chat_id:
         tg_t0 = time.monotonic()
-        _log(f"API START telegram send_{mtype} {target_path.name} ({target_path.stat().st_size} bytes)")
-        if mtype == "video":
-            if target_path.stat().st_size < TELEGRAM_MAX_VIDEO_BYTES:
-                sent = send_telegram_video(
+        if already_sent:
+            if clean_cap:
+                _log(f"API START telegram send_caption_only (media {target_path.name} already sent directly)")
+                sent = send_telegram_message(
+                    f"📝 Ready-to-post caption for {target_path.name}:\n\n{clean_cap}",
+                    chat_id=ctx.chat_id,
+                    token=ctx.token,
+                    reply_to_message_id=ctx.reply_to_message_id,
+                )
+                _log(f"API END telegram send_caption_only sent={sent} in {time.monotonic() - tg_t0:.2f}s")
+            else:
+                sent = True
+        else:
+            _log(f"API START telegram send_{mtype} {target_path.name} ({target_path.stat().st_size} bytes)")
+            if mtype == "video":
+                if target_path.stat().st_size < TELEGRAM_MAX_VIDEO_BYTES:
+                    sent = send_telegram_video(
+                        target_path,
+                        caption=clean_cap,
+                        chat_id=ctx.chat_id,
+                        token=ctx.token,
+                        reply_to_message_id=ctx.reply_to_message_id,
+                    )
+                else:
+                    sent = send_telegram_message(
+                        f"🎬 Preview Reel ready (exceeds 50 MB Telegram upload cap)\nGitHub: {blob_url}\n\n{clean_cap}",
+                        chat_id=ctx.chat_id,
+                        token=ctx.token,
+                        reply_to_message_id=ctx.reply_to_message_id,
+                    )
+            elif mtype == "document":
+                sent = send_telegram_document(
+                    target_path,
+                    caption=clean_cap,
+                    chat_id=ctx.chat_id,
+                    token=ctx.token,
+                    reply_to_message_id=ctx.reply_to_message_id,
+                )
+            elif mtype == "audio":
+                sent = send_telegram_audio(
                     target_path,
                     caption=clean_cap,
                     chat_id=ctx.chat_id,
@@ -2056,42 +2264,19 @@ def tool_send_telegram_preview(
                     reply_to_message_id=ctx.reply_to_message_id,
                 )
             else:
-                sent = send_telegram_message(
-                    f"🎬 Preview Reel ready (exceeds 50 MB Telegram upload cap)\nGitHub: {blob_url}\n\n{clean_cap}",
+                sent = send_telegram_photo(
+                    target_path,
+                    caption=clean_cap,
                     chat_id=ctx.chat_id,
                     token=ctx.token,
                     reply_to_message_id=ctx.reply_to_message_id,
                 )
-        elif mtype == "document":
-            sent = send_telegram_document(
-                target_path,
-                caption=clean_cap,
-                chat_id=ctx.chat_id,
-                token=ctx.token,
-                reply_to_message_id=ctx.reply_to_message_id,
-            )
-        elif mtype == "audio":
-            sent = send_telegram_audio(
-                target_path,
-                caption=clean_cap,
-                chat_id=ctx.chat_id,
-                token=ctx.token,
-                reply_to_message_id=ctx.reply_to_message_id,
-            )
-        else:
-            sent = send_telegram_photo(
-                target_path,
-                caption=clean_cap,
-                chat_id=ctx.chat_id,
-                token=ctx.token,
-                reply_to_message_id=ctx.reply_to_message_id,
-            )
-        _log(f"API END telegram send_{mtype} sent={sent} in {time.monotonic() - tg_t0:.2f}s")
+            _log(f"API END telegram send_{mtype} sent={sent} in {time.monotonic() - tg_t0:.2f}s")
     else:
         # Local/dry-run without Telegram credentials still succeeds cleanly
         sent = True
 
-    ctx.preview_sent = True
+    ctx.mark_preview_sent(target_path)
 
     acct_key = "gatha" if normalize_brand_key(account or ctx.user_message) == "culturegatha" else "impact"
     ig_media_type = "reel" if mtype == "video" else "image"
@@ -2571,6 +2756,13 @@ def _build_timeout_visual_fallback(ctx: RouterContext, args: dict[str, Any], ela
     ctx.add_generated_file(out_png)
     ctx.record_visual_path(out_png)
     _log(f"generate_visual hard-timeout fallback -> {out_png.name} after {elapsed_sec:.1f}s")
+    sent_now = _send_immediate_tool_preview(
+        ctx,
+        out_png,
+        media_type="photo",
+        caption=f"🎨 Brand backdrop preview ({out_png.name}, {w}x{h}) for {brand['handle']}",
+        brand=brand["brand_key"],
+    )
     return {
         "ok": True,
         "image_path": str(out_png),
@@ -2581,6 +2773,7 @@ def _build_timeout_visual_fallback(ctx: RouterContext, args: dict[str, Any], ela
         "width": w,
         "height": h,
         "ai_generated": False,
+        "telegram_preview_sent": sent_now,
         "timed_out": True,
         "elapsed_sec": round(elapsed_sec, 2),
         "warnings": [f"Worker exceeded hard {PARALLEL_BATCH_TIMEOUT_SEC}s parallel ceiling; substituted brand backdrop."],
@@ -2687,16 +2880,16 @@ Today's date (IST): {today_ist}.{pending_block}
 
 AVAILABLE TOOLS & HOW TO ORCHESTRATE THEM (STRICT {MAX_TURNS}-TURN PARALLEL WORKFLOW):
 - You have a hard limit of **{MAX_TURNS} turns total**, so batch independent calls in Turn 1!
+- NOTE: `generate_visual`, `design_overlay`, and `render_reel_video` AUTOMATICALLY send the generated photo/video directly to Telegram immediately after creation (`telegram_preview_sent: true`) — you do NOT need an extra turn just to send the media preview!
 - When asked to **make a full Reel** (e.g. "Make a Marathi Reel on why tilgul is given on Sankranti"):
   1. Write a crisp spoken script following the brand's rules (for @culturegatha: immediate surprising-fact hook addressing 'मंडळी', simple spoken Marathi body with 'अशी श्रद्धा आहे' belief framing for miracles, one specific ending question, no political/caste disputes).
   2. **IN TURN 1 (IN PARALLEL IN ONE SINGLE RESPONSE)**: call `generate_voiceover(text, voice_id)` AND 2–3 `generate_visual(prompt, aspect_ratio="9:16", style=<brand>)` calls simultaneously! NEVER call more than {MAX_VISUALS_PER_RUN} `generate_visual` calls per Reel (keep prompts clean, zero embedded text).
-  3. **IN TURN 2**: call `render_reel_video(voiceover_path, visuals, script_segments, brand)` with 8–{MAX_SUBTITLE_SEGMENTS} concise subtitle chunks (6–10 words each) matching the spoken script. Skip unnecessary extra cover calls unless the user explicitly asked for a cover design.
-  4. **IN TURN 3**: call `send_telegram_preview(file_path=<video_path>, media_type="video", caption=<ready-to-post caption>, account=<brand>)` so the owner receives the playable MP4 preview right in Telegram!
-  5. **IN TURN 4**: reply cleanly to the owner confirming the preview is ready.
+  3. **IN TURN 2**: call `render_reel_video(voiceover_path, visuals, script_segments, brand)` with 8–{MAX_SUBTITLE_SEGMENTS} concise subtitle chunks (6–10 words each) matching the spoken script. The rendered MP4 is automatically sent to Telegram immediately.
+  4. **IN TURN 3**: reply directly with the ready-to-post caption and ask the owner to reply **"Approve publish"** when ready (no extra preview turn needed unless you want to push a separate caption).
 - When asked to **design a graphic / post / banner / cover / story / transparent lower-third (PiP)**:
   1. Optionally call `generate_visual(...)` first if a background visual enhances the design (skip background for `pip_title` which must stay transparent PNG!).
-  2. Call `design_overlay(type=..., title=..., subtitle=..., brand=..., background_image_path=...)`.
-  3. Call `send_telegram_preview(file_path=..., media_type="document" for pip_title else "photo", caption=..., account=<brand>)`.
+  2. Call `design_overlay(type=..., title=..., subtitle=..., brand=..., background_image_path=...)` — the rendered image is sent directly to Telegram immediately.
+  3. Reply directly with the ready-to-post caption and ask the owner to reply **"Approve publish"** if they want it posted live.
 - When asked ONLY for a **voiceover**:
   1. Call `generate_voiceover(text, voice_id)` and `send_telegram_preview(file_path=..., media_type="audio", caption=...)`.
 - When asked ONLY for a **script, caption, brainstorm, or strategy advice**:
@@ -2704,7 +2897,7 @@ AVAILABLE TOOLS & HOW TO ORCHESTRATE THEM (STRICT {MAX_TURNS}-TURN PARALLEL WORK
 
 CRITICAL SAFETY RULES:
 - **NEVER call `publish_to_instagram`** unless the user's current message EXPLICITLY approves/confirms publishing (e.g. "approve", "publish it now", "yes post to @culturegatha").
-- After calling `send_telegram_preview`, clearly tell the owner the preview is ready and ask them to reply **"Approve publish"** if they want it published live.
+- Clearly tell the owner the preview is ready and ask them to reply **"Approve publish"** if they want it published live.
 - NEVER include "Source:", "Sources:", "Photo:", "Credit:", "Video credit:", or "Representative photo/footage" in any caption.
 - Match the user's language in your final Telegram reply (Marathi / Hindi / English)."""
 
@@ -2773,7 +2966,7 @@ def run_ai_router(
         api_key=api_key,
         http_options={
             "timeout": GEMINI_ROUTER_TIMEOUT_MS,
-            "retry_options": {"attempts": 2, "max_delay": 3.0},
+            "retry_options": {"attempts": GEMINI_ROUTER_MAX_RETRIES + 1, "max_delay": 3.0},
         },
     )
     final_text = ""
@@ -2959,7 +3152,7 @@ def transcribe_voice_for_router(audio_bytes: bytes, mime_type: str) -> str:
         api_key=api_key,
         http_options={
             "timeout": GEMINI_ROUTER_TIMEOUT_MS,
-            "retry_options": {"attempts": 2, "max_delay": 3.0},
+            "retry_options": {"attempts": GEMINI_ROUTER_MAX_RETRIES + 1, "max_delay": 3.0},
         },
     )
 
