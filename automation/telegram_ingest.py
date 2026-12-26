@@ -1988,6 +1988,8 @@ def _format_help_reply(*, intro: str | None = None) -> str:
         "  Pause or resume today's @theimpactstory auto-publishing (default: all unpublished; optional: p1, p2, story_mid, reel, story).\n\n"
         "• /status [YYYY-MM-DD]\n"
         "  Show current status for both @theimpactstory and @culturegatha.\n\n"
+        "• /ai <creative_request>  (or send any natural-language message / voice note)\n"
+        "  Gemini Function Calling AI Router — automatically generates voiceovers, visuals, overlays (post/banner/PiP/jacket/story), subtitled Reels, and sends previews here (only publishes when you explicitly approve).\n\n"
         "• /help\n"
         "  List all supported commands."
     )

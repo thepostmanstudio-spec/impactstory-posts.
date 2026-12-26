@@ -1,0 +1,53 @@
+{
+  "handle": "@theimpactstory",
+  "alias": "impact",
+  "ig_user_id": "30356690913932651",
+  "fb_page_id": "1537359822783407",
+  "composio_account_id": "instagram_furred-loined",
+  "composio_account_alias": "theimpactstory",
+  "composio_account_id_env": "COMPOSIO_IG_ACCOUNT_ID_IMPACT",
+  "language": "en",
+  "language_description": "Warm, grounded Indian-English prose (The Better India style)",
+  "audience": "Socially conscious Indians, CSR leaders, students, and NGO supporters across India",
+  "format": "feed_post_and_reel",
+  "canvas": "1080x1440",
+  "reel_canvas": "1080x1920",
+  "title_safe_area": "1080x1350",
+  "target_duration_sec": [18, 28],
+  "cadence": "5 daily IST slots (09:00, 13:00, 16:30, 19:00, 20:30)",
+  "tagline": "Real people. Real impact. Real India.",
+  "colors": {
+    "deep_teal": "#005B50",
+    "warm_gold": "#E8B04B",
+    "deep_navy": "#1E3A5F",
+    "sky_accent": "#7CC4FA",
+    "burgundy": "#6B1E2E",
+    "charcoal": "#22302F",
+    "orange_accent": "#F28C28",
+    "white": "#FFFFFF",
+    "soft_tint": "#EAF4F2"
+  },
+  "fonts": {
+    "title": "Poppins Bold",
+    "title_alt": "Poppins Medium",
+    "body": "Poppins Regular"
+  },
+  "default_voice_id": "as3rPQuJO7zbm6EL5msD",
+  "series": [
+    "CSR Spotlight",
+    "CSR Scholarships Carousel",
+    "NGO Partner Story",
+    "Before→After Transformation",
+    "CSR in Numbers Infographic",
+    "Green & ESG India",
+    "Top 5 CSR Wins Carousel"
+  ],
+  "style_rules": [
+    "Warm, human, uplifting, celebratory Indian-English tone (The Better India style)",
+    "Lead with the human story or beneficiary impact before naming any corporate sponsor",
+    "Zero politics, zero negativity, zero clickbait hype",
+    "Never invent fake statistics, names, or unverified claims",
+    "Never include 'Source:', 'Sources:', 'Photo:', 'Credit:', or 'Representative photo/footage' lines in captions",
+    "Start hashtags with #TheImpactStory #CSRIndia"
+  ]
+}

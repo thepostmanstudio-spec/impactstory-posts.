@@ -68,15 +68,15 @@ jobs:
             echo "has_work=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Install ffmpeg
+      - name: Install ffmpeg and Devanagari fonts
         if: steps.check.outputs.has_work == 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-lohit-deva
 
-      - name: Install lightweight dependencies
+      - name: Install AI Router & media dependencies
         if: steps.check.outputs.has_work == 'true'
-        run: pip install --upgrade requests google-genai yt-dlp Pillow numpy
+        run: pip install --upgrade requests google-genai yt-dlp Pillow numpy edge-tts gTTS
 
       - name: Configure git bot identity
         if: steps.check.outputs.has_work == 'true'
@@ -84,16 +84,21 @@ jobs:
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
 
-      - name: Poll Telegram and process commands / voice / Reels for @theimpactstory & @culturegatha
+      - name: Run Gemini Function Calling AI Router for @theimpactstory & @culturegatha
         if: steps.check.outputs.has_work == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_MODEL_ID: ${{ vars.ELEVENLABS_MODEL_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
           COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA: ${{ secrets.COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA }}
+          COMPOSIO_IG_ACCOUNT_ID_IMPACT: ${{ secrets.COMPOSIO_IG_ACCOUNT_ID_IMPACT }}
           INPUT_MESSAGE: ${{ inputs.message }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           VOICE_FILE_ID: ${{ inputs.voice_file_id }}
@@ -105,4 +110,4 @@ jobs:
           if [ -n "$INPUT_MESSAGE" ]; then
             ARGS+=(--message "$INPUT_MESSAGE")
           fi
-          python3 -m automation.telegram_ingest "${ARGS[@]}"
+          python3 router.py "${ARGS[@]}"

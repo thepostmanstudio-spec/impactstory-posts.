@@ -389,6 +389,118 @@ def send_telegram_photo(
     return True
 
 
+def send_telegram_document(
+    file_path: str | Path,
+    *,
+    caption: str = "",
+    chat_id: str | None = None,
+    token: str | None = None,
+    reply_to_message_id: int | None = None,
+) -> bool:
+    """Upload and send a file via Telegram `sendDocument` (preserves PNG alpha transparency)."""
+    tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
+    path = Path(file_path)
+    if not tg_token or not tg_chat or not path.is_file():
+        return False
+
+    clean_cap = (caption or "").strip()
+    overflow_caption = ""
+    if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
+        overflow_caption = clean_cap
+        clean_cap = ""
+
+    data: dict[str, object] = {"chat_id": tg_chat}
+    if clean_cap:
+        data["caption"] = clean_cap
+    if reply_to_message_id is not None:
+        data["reply_to_message_id"] = str(reply_to_message_id)
+        data["allow_sending_without_reply"] = "true"
+
+    try:
+        with path.open("rb") as fh:
+            resp = requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendDocument",
+                data=data,
+                files={"document": (path.name, fh)},
+                timeout=90,
+            )
+        if not resp.ok:
+            print(f"[notify] Telegram sendDocument HTTP {resp.status_code}: {resp.text[:300]}")
+            return False
+        body = resp.json()
+        if not body.get("ok"):
+            print(f"[notify] Telegram sendDocument API error: {body}")
+            return False
+    except Exception as exc:
+        print(f"[notify] Telegram sendDocument failed: {exc}")
+        return False
+
+    if overflow_caption:
+        return send_telegram_message(
+            overflow_caption,
+            chat_id=tg_chat,
+            token=tg_token,
+            reply_to_message_id=reply_to_message_id,
+        )
+    return True
+
+
+def send_telegram_audio(
+    audio_path: str | Path,
+    *,
+    caption: str = "",
+    chat_id: str | None = None,
+    token: str | None = None,
+    reply_to_message_id: int | None = None,
+) -> bool:
+    """Upload and send an audio/voiceover file via Telegram `sendAudio`."""
+    tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
+    path = Path(audio_path)
+    if not tg_token or not tg_chat or not path.is_file():
+        return False
+
+    clean_cap = (caption or "").strip()
+    overflow_caption = ""
+    if len(clean_cap) > TELEGRAM_MAX_MEDIA_CAPTION_LEN:
+        overflow_caption = clean_cap
+        clean_cap = ""
+
+    data: dict[str, object] = {"chat_id": tg_chat}
+    if clean_cap:
+        data["caption"] = clean_cap
+    if reply_to_message_id is not None:
+        data["reply_to_message_id"] = str(reply_to_message_id)
+        data["allow_sending_without_reply"] = "true"
+
+    mime = "audio/mpeg" if path.suffix.lower() == ".mp3" else "audio/wav"
+    try:
+        with path.open("rb") as fh:
+            resp = requests.post(
+                f"https://api.telegram.org/bot{tg_token}/sendAudio",
+                data=data,
+                files={"audio": (path.name, fh, mime)},
+                timeout=90,
+            )
+        if not resp.ok:
+            print(f"[notify] Telegram sendAudio HTTP {resp.status_code}: {resp.text[:300]}")
+            return False
+        body = resp.json()
+        if not body.get("ok"):
+            print(f"[notify] Telegram sendAudio API error: {body}")
+            return False
+    except Exception as exc:
+        print(f"[notify] Telegram sendAudio failed: {exc}")
+        return False
+
+    if overflow_caption:
+        return send_telegram_message(
+            overflow_caption,
+            chat_id=tg_chat,
+            token=tg_token,
+            reply_to_message_id=reply_to_message_id,
+        )
+    return True
+
 
 def send_notification(
     title: str,
