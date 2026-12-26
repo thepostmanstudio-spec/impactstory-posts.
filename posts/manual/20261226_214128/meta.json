@@ -1,0 +1,73 @@
+{
+  "type": "ai_router",
+  "timestamp": "20261226_214128",
+  "received_at": "2026-12-26T21:42:09+05:30",
+  "model": "gemini-helium",
+  "elapsed_sec": 40.5,
+  "timed_out": false,
+  "user_message": "@culturegatha साठी राजमाता जिजाऊंचा कारभार या रीलचं 1080x1920 जॅकेट (कव्हर) डिझाइन करून प्रिव्ह्यू पाठव. पब्लिश करू नकोस.",
+  "tools_called": [
+    "generate_visual",
+    "design_overlay"
+  ],
+  "tool_trace": [
+    {
+      "tool": "generate_visual",
+      "elapsed_sec": 10.68,
+      "arguments": {
+        "aspect_ratio": "9:16",
+        "prompt": "Respectful cinematic historical artwork of a 17th-century Maratha royal court chamber in a historic fort wada overlooking the misty Sahyadri mountain hills at golden sunrise. A regal silhouette of a dignified Maratha royal stateswoman in traditional dark maroon and gold Nauvari saree standing gracefully near carved teakwood pillars, examining a rolled ancient parchment scroll beside a brass oil lamp (samai) and antique inkwell on a low wooden desk. Warm saffron banners gently waving on distant fort bastions, volumetric golden morning sunbeams, rich painterly heritage aesthetic, dramatic depth of field, royal maroon gold and deep indigo shadows, zero text, no letters, no watermark.",
+        "style": "culturegatha"
+      },
+      "result": {
+        "ok": true,
+        "image_path": "/home/runner/work/impactstory-posts./impactstory-posts./posts/manual/20261226_214128/visual.png",
+        "rel_path": "posts/manual/20261226_214128/visual.png",
+        "aspect_ratio": "9:16",
+        "brand": "culturegatha",
+        "provider": "stock:Wikipedia Commons (Aundha Nagnath Temple)",
+        "width": 1280,
+        "height": 1615,
+        "ai_generated": false,
+        "telegram_preview_sent": true,
+        "elapsed_sec": 7.78
+      }
+    },
+    {
+      "tool": "design_overlay",
+      "elapsed_sec": 1.37,
+      "arguments": {
+        "brand": "culturegatha",
+        "subtitle": "स्वराज्याचा पाया रचणारी अजोड दूरदृष्टी",
+        "tag": "विसरलेला सुवर्णकाळ",
+        "title": "राजमाता जिजाऊंचा कारभार",
+        "type": "jacket_design"
+      },
+      "result": {
+        "ok": true,
+        "file_path": "/home/runner/work/impactstory-posts./impactstory-posts./posts/manual/20261226_214128/design_jacket_design.png",
+        "rel_path": "posts/manual/20261226_214128/design_jacket_design.png",
+        "type": "jacket_design",
+        "brand": "culturegatha",
+        "width": 1080,
+        "height": 1920,
+        "safe_zone": "1080x1350 (y=285..1635)",
+        "transparent": false,
+        "recommended_media_type": "photo",
+        "telegram_preview_sent": true,
+        "elapsed_sec": 1.37
+      }
+    }
+  ],
+  "generated_files": [
+    "posts/manual/20261226_214128/visual.png",
+    "posts/manual/20261226_214128/design_jacket_design.png"
+  ],
+  "preview_sent": true,
+  "published": false,
+  "permalink": null,
+  "page_key": "gatha",
+  "target_handle": "@culturegatha",
+  "reply": "**@culturegatha** साठी **\"राजमाता जिजाऊंचा कारभार\"** या रीलचं **1080x1920 जॅकेट (कव्हर)** डिझाइन तयार करून तुमच्या Telegram वर प्रिव्ह्यू पाठवला आहे. **काहीही पब्लिश केलेले नाही.**\n\n### डिझाइन तपशील\n- **आकार:** 1080x1920 px (Instagram ग्रीडसाठी **1080x1350** मध्यवर्ती सेफ-झोन `y=285..1635`)\n- **सिरीज टॅग:** विसरलेला सुवर्णकाळ\n- **मुख्य शीर्षक:** राजमाता जिजाऊंचा कारभार\n- **उपशीर्षक:** स्वराज्याचा पाया रचणारी अजोड दूरदृष्टी\n- **ब्रँड स्टाइल:** `@culturegatha` रॉयल रंगसंगती आणि मराठी टायपोग्राफी\n\n> *टीप: पार्श्वभूमीसाठी इमेज जनरेशनने तात्पुरते वेगळ्या मंदिराचा (औंढा नागनाथ) स्टॉक फोटो दिला होता. ऐतिहासिक अचूकता जपण्यासाठी तो फोटो या कव्हरमध्ये वापरलेला नाही आणि स्वच्छ, राजेशाही `@culturegatha` ब्रँडेड कव्हर तयार केले आहे. (आधी गेलेला स्टॉक फोटो कृपया दुर्लक्षित करा.)*\n\n---\n\n### तयार Instagram कॅप्शन (कव्हर / रीलसाठी)\nमंडळी, स्वराज्याची मुहूर्तमेढ रोवताना केवळ तलवारीच नाही, तर अचूक न्यायदान, शेतीची पुनर्बांधणी आणि प्रजाहिताचा कडक कारभारही तितकाच महत्त्वाचा होता!\n\nजेव्हा छत्रपती शिवाजी महाराज मोहिमांवर असायचे, तेव्हा राजमाता जिजाऊंनी स्वतः पुणे जहागिरीचा आणि नंतर स्वराज्याचा कारभार मोठ्या दूरदृष्टीने आणि न्यायप्रियतेने सांभाळला. त्या काळातील त्यांच्या निर्णयांनीच प्रजेच्या मनात स्वराज्याबद्दलचा विश्वास घट्ट केला.\n\nराजमाता जिजाऊंच्या कारभारातील तुम्हाला सर्वात प्रेरणादायी वाटणारा निर्णय कोणता? कमेंटमध्ये नक्की सांगा!\n\nसंस्कृतीचा अभिमान, परंपरेचा सन्मान !\n\n#CultureGatha #विसरलेलासुवर्णकाळ #RajmataJijau #MarathaHistory #MaharashtraCulture #Swarajya #MarathiHeritage\n\n---\n\nकव्हर आवडल्यास किंवा वेगळी पार्श्वभूमी हवी असल्यास सांगा. लाईव्ह पोस्ट करायचे असल्यास फक्त **\"Approve publish\"** असा रिप्लाय करा.",
+  "status": "preview_sent"
+}
