@@ -95,8 +95,9 @@ jobs:
       - name: Ensure Playwright Chromium runtime
         if: steps.check.outputs.has_work == 'true'
         run: |
-          python3 -m playwright install chromium
-          sudo python3 -m playwright install-deps chromium
+          PY_BIN="$(which python3)"
+          "$PY_BIN" -m playwright install chromium
+          sudo -E "$PY_BIN" -m playwright install-deps chromium
 
       - name: Configure git bot identity
         if: steps.check.outputs.has_work == 'true'
