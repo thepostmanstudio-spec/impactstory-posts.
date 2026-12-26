@@ -3,6 +3,8 @@
 from automation.router import (  # noqa: F401
     ROUTER_TOOLS,
     RouterContext,
+    animate_visual_clip,
+    canva_autofill_and_export,
     main,
     poll_and_route,
     route_telegram_text,

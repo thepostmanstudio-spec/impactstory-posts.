@@ -87,6 +87,17 @@ from automation.notify import (
     update_or_send_telegram_message,
 )
 from automation.publish import ComposioPublisher, check_media_urls
+from automation.media_pipeline import (
+    animate_visual_clip,
+    build_ass_subtitles,
+    canva_autofill_and_export,
+    extract_word_timestamps,
+    generate_elevenlabs_sfx,
+    generate_flux_image,
+    render_html_overlay_playwright,
+    resolve_bgm_track,
+    resolve_sfx_track,
+)
 from automation.telegram_ingest import (
     MANUAL_DIR,
     PAGE_REGISTRY,
@@ -1084,7 +1095,49 @@ def tool_generate_visual(
             provider_errors.append(msg)
             _log(msg)
 
-    # 2. Fallback 1: OpenAI Image API if OPENAI_API_KEY is configured and budget remains
+    # 2. Fallback 1: Optional Flux image generation via Fal.ai (`FAL_KEY`) or Replicate (`REPLICATE_API_TOKEN`)
+    rem_sec = deadline - time.monotonic()
+    if rem_sec >= 10:
+        flux_png, flux_provider, flux_err = generate_flux_image(
+            full_prompt,
+            aspect_ratio=norm_ratio,
+            out_png=out_png,
+            deadline=deadline,
+        )
+        if flux_png is not None and flux_png.is_file():
+            with Image.open(flux_png) as im:
+                w, h = im.size
+            ctx.add_generated_file(flux_png)
+            ctx.record_visual_path(flux_png)
+            elapsed = round(time.monotonic() - t0, 2)
+            _log(f"generate_visual OK -> {flux_png.name} via {flux_provider} ({w}x{h}) in {elapsed}s")
+            sent_now = _send_immediate_tool_preview(
+                ctx,
+                flux_png,
+                media_type="photo",
+                caption=f"🎨 Generated visual ({flux_png.name}, {w}x{h}) via {flux_provider} for {brand['handle']}",
+                brand=brand["brand_key"],
+            )
+            return {
+                "ok": True,
+                "image_path": str(flux_png),
+                "rel_path": ctx.to_rel_path(flux_png),
+                "aspect_ratio": norm_ratio,
+                "brand": brand["brand_key"],
+                "provider": flux_provider,
+                "width": w,
+                "height": h,
+                "ai_generated": True,
+                "telegram_preview_sent": sent_now,
+                "elapsed_sec": elapsed,
+                "rights_note": "AI-generated visual (Flux).",
+            }
+        if flux_err:
+            if "timeout" in flux_err.lower():
+                any_timeout = True
+            provider_errors.append(flux_err)
+
+    # 3. Fallback 2: OpenAI Image API if OPENAI_API_KEY is configured and budget remains
     openai_key = os.getenv("OPENAI_API_KEY", "").strip()
     rem_sec = deadline - time.monotonic()
     if openai_key and rem_sec >= 10:
@@ -1151,9 +1204,49 @@ def tool_generate_visual(
             provider_errors.append(msg)
             _log(msg)
 
-    # 3. Fallback 2 (ONLY for @theimpactstory — NEVER pull random stock/temple photos for @culturegatha!)
+    # STRICT GUARDRAIL: For @culturegatha OR any historical/heritage topic, NEVER fall back
+    # to generic web/stock photos or send a random image. Report the exact error to Telegram!
+    is_historical_heritage = brand["brand_key"] == "culturegatha" or bool(
+        re.search(
+            r"(?:\b(?:maratha|shivaji|jijau|jijabai|swarajya|peshwa|sahyadri|rajmata|maharaj|fort|palace|mahal|"
+            r"wada|heritage|historical|history|ancient|dynasty|kingdom|warrior|temple|sanskriti|tradition|"
+            r"culturegatha|sambhaji|tanaji|baji|raigad|pratapgad|shivneri|sinhagad)\b|"
+            r"छत्रपती|शिवाजी|जिजाऊ|स्वराज्य|मराठा|गड|किल्ला|इतिहास|संस्कृती|परंपरा|पेशवा|राजमाता|लाल\s*महाल|सह्याद्री)",
+            f"{clean_prompt} {style}",
+            re.IGNORECASE,
+        )
+    )
+    if is_historical_heritage:
+        elapsed = round(time.monotonic() - t0, 2)
+        err_summary = " | ".join(provider_errors[-3:]) if provider_errors else "No AI image API key configured (GEMINI_API_KEY / FAL_KEY / REPLICATE_API_TOKEN / OPENAI_API_KEY)."
+        _log(f"generate_visual STRICT GUARDRAIL triggered -> no stock fallback for historical/heritage visual ({elapsed}s): {err_summary}")
+        if ctx.token and ctx.chat_id:
+            try:
+                send_telegram_message(
+                    ctx.token,
+                    ctx.chat_id,
+                    (
+                        f"⚠️ Visual generation failed for {brand['handle']} (no stock photo sent):\n"
+                        f"{err_summary[:900]}\n\n"
+                        "Tip: Enable Gemini image billing, or add FAL_KEY / REPLICATE_API_TOKEN (Flux) or OPENAI_API_KEY in GitHub Secrets."
+                    ),
+                )
+            except Exception as exc:
+                _log(f"Telegram error notice send failed: {exc}")
+        return {
+            "ok": False,
+            "brand": brand["brand_key"],
+            "aspect_ratio": norm_ratio,
+            "historical_guardrail": True,
+            "timed_out": any_timeout,
+            "elapsed_sec": elapsed,
+            "error": f"AI visual generation failed for historical/heritage topic (generic stock fallback disabled): {err_summary[:400]}",
+            "warnings": provider_errors[-3:],
+        }
+
+    # 4. Non-heritage documentary fallback (ONLY for non-historical @theimpactstory topics)
     rem_sec = deadline - time.monotonic()
-    if brand["brand_key"] != "culturegatha" and rem_sec >= 5:
+    if rem_sec >= 5:
         stock_deadline = min(deadline, time.monotonic() + STOCK_FALLBACK_TIMEOUT_SEC)
         try:
             from automation.media_fetcher import PexelsClient, WikimediaCommonsClient
@@ -1226,18 +1319,12 @@ def tool_generate_visual(
             msg = f"Stock photo fallback failed: {exc}"
             provider_errors.append(msg)
             _log(msg)
-    elif brand["brand_key"] == "culturegatha":
-        _log("generate_visual skipping generic web/stock-photo fallback for @culturegatha (AI heritage art only)")
 
-    # 4. Final resilient fallback: atmospheric cinematic heritage scene (Sahyadri golden-hour fort silhouette for @culturegatha)
+    # 5. Final resilient fallback for non-heritage editorial cards
     dims_map = {"9:16": (1080, 1920), "4:5": (1080, 1350), "16:9": (1920, 1080), "1:1": (1080, 1080)}
     w, h = dims_map.get(norm_ratio, (1080, 1920))
-    if brand["brand_key"] == "culturegatha":
-        bg = _make_culturegatha_cinematic_backdrop(w, h, brand["_palette"])
-        provider_label = "cinematic_sahyadri_backdrop"
-    else:
-        bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
-        provider_label = "procedural_brand_backdrop"
+    bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
+    provider_label = "procedural_brand_backdrop"
     bg.convert("RGB").save(out_png, format="PNG")
     ctx.add_generated_file(out_png)
     ctx.record_visual_path(out_png)
@@ -1247,7 +1334,7 @@ def tool_generate_visual(
         ctx,
         out_png,
         media_type="photo",
-        caption=f"🎨 Cinematic heritage backdrop ({out_png.name}, {w}x{h}) for {brand['handle']}",
+        caption=f"🎨 Editorial backdrop ({out_png.name}, {w}x{h}) for {brand['handle']}",
         brand=brand["brand_key"],
     )
     return {
@@ -1803,6 +1890,31 @@ def _compose_background(
     return canvas
 
 
+def _resolve_canva_template_id(brand_key: str, overlay_type: str) -> str:
+    """Resolve optional Canva Brand Template ID from environment variables."""
+    if brand_key == "culturegatha" and overlay_type == "jacket_design":
+        tpl = os.getenv("CANVA_TEMPLATE_GATHA_JACKET", "").strip()
+        if tpl:
+            return tpl
+    env_key = f"CANVA_TEMPLATE_{brand_key.upper()}_{overlay_type.upper()}"
+    return os.getenv(env_key, "").strip()
+
+
+def _resolve_brand_logo_file(brand_cfg: dict[str, Any]) -> Path | None:
+    """Return local PNG/JPG logo asset for the brand if present."""
+    brand_key = str(brand_cfg.get("brand_key") or "")
+    candidates: list[Path] = []
+    if brand_key == "theimpactstory":
+        candidates.append(logo_path())
+    else:
+        candidates.append(REPO_ROOT / "assets" / f"{brand_key}_logo.png")
+        candidates.append(REPO_ROOT / "assets" / "culturegatha_logo.png")
+    for p in candidates:
+        if p.is_file():
+            return p
+    return None
+
+
 def tool_design_overlay(
     ctx: RouterContext,
     *,
@@ -1815,7 +1927,8 @@ def tool_design_overlay(
     width: int = 0,
     height: int = 0,
 ) -> dict[str, Any]:
-    """Render branded Pillow overlay/artwork: post_design, banner_design, pip_title, jacket_design, story_banner."""
+    """Render branded artwork via Canva Connect API (optional primary) -> HTML/CSS + Playwright (primary fallback) -> Pillow fallback."""
+    t0 = time.monotonic()
     overlay_type = (type or "post_design").strip().lower()
     brand_cfg = get_brand_profile(brand)
     pal = brand_cfg["_palette"]
@@ -1830,6 +1943,143 @@ def tool_design_overlay(
         return {"ok": False, "error": "Overlay title cannot be empty."}
 
     out_png = ctx.next_file(f"design_{overlay_type}", ".png")
+
+    # Resolve canonical dimensions & full-bleed background path
+    default_dims = {
+        "pip_title": (1080, 360),
+        "banner_design": (1640, 624),
+        "jacket_design": (1080, 1920),
+        "story_banner": (1080, 1920),
+        "post_design": (1080, 1350),
+    }
+    dw, dh = default_dims.get(overlay_type, (1080, 1350))
+    w, h = (width or dw), (height or dh)
+
+    resolved_bg = bg_path if (bg_path and Path(bg_path).is_file()) else ""
+    if not resolved_bg and overlay_type != "pip_title":
+        with ctx._lock:
+            latest_vis = ctx._visual_paths[-1] if ctx._visual_paths else None
+        if latest_vis is not None and latest_vis.is_file():
+            resolved_bg = str(latest_vis)
+
+    series_tag = (tag or "").strip()
+    if not series_tag and brand_cfg["brand_key"] == "culturegatha" and overlay_type == "jacket_design":
+        series_tag = "विसरलेला सुवर्णकाळ"
+    elif not series_tag:
+        series_tag = pill_label
+
+    is_transparent = overlay_type == "pip_title"
+    rec_media_type = "document" if is_transparent else "photo"
+    caption_prefix = {
+        "pip_title": "🧩 Transparent PiP title",
+        "banner_design": "🖼️ Banner preview",
+        "jacket_design": "🎬 Reel Jacket Cover preview",
+        "story_banner": "📱 Story preview",
+    }.get(overlay_type, "🖼️ Post preview")
+
+    _log(f"design_overlay start -> {out_png.name} type={overlay_type} ({w}x{h}) brand={brand_cfg['brand_key']}")
+
+    # TIER 1 (Optional Primary): Canva Connect REST API autofill & PNG export
+    canva_tpl_id = _resolve_canva_template_id(brand_cfg["brand_key"], overlay_type)
+    if canva_tpl_id:
+        canva_png = canva_autofill_and_export(
+            canva_tpl_id,
+            resolved_bg or None,
+            series_tag,
+            clean_title,
+            clean_subtitle,
+            out_png=out_png,
+        )
+        if canva_png is not None and canva_png.is_file():
+            with Image.open(canva_png) as im:
+                cw, ch = im.size
+            ctx.add_generated_file(canva_png)
+            elapsed = round(time.monotonic() - t0, 2)
+            _log(f"design_overlay OK -> {canva_png.name} via canva_autofill ({cw}x{ch}) in {elapsed}s")
+            sent_now = _send_immediate_tool_preview(
+                ctx,
+                canva_png,
+                media_type=rec_media_type,
+                caption=f"{caption_prefix} ({cw}x{ch}) via Canva for {handle}\n{clean_title}",
+                brand=brand_cfg["brand_key"],
+            )
+            return {
+                "ok": True,
+                "file_path": str(canva_png),
+                "rel_path": ctx.to_rel_path(canva_png),
+                "type": overlay_type,
+                "brand": brand_cfg["brand_key"],
+                "provider": "canva_autofill",
+                "width": cw,
+                "height": ch,
+                "safe_zone": "1080x1350 (y=285..1635)" if overlay_type == "jacket_design" else f"{cw}x{ch}",
+                "transparent": is_transparent,
+                "recommended_media_type": rec_media_type,
+                "telegram_preview_sent": sent_now,
+                "elapsed_sec": elapsed,
+            }
+
+    # TIER 2 (Primary Fallback — Free & Instant): HTML/CSS + Playwright (Headless Chromium)
+    tmp_sahyadri: Path | None = None
+    try:
+        pw_bg_path = resolved_bg
+        if not pw_bg_path and overlay_type != "pip_title" and brand_cfg["brand_key"] == "culturegatha":
+            fd, tmp_name = tempfile.mkstemp(prefix="sahyadri_bg_", suffix=".png")
+            os.close(fd)
+            tmp_sahyadri = Path(tmp_name)
+            _make_culturegatha_cinematic_backdrop(w, h, pal).convert("RGB").save(tmp_sahyadri, format="PNG")
+            pw_bg_path = str(tmp_sahyadri)
+
+        pw_png = render_html_overlay_playwright(
+            overlay_type=overlay_type,
+            title=clean_title,
+            subtitle=clean_subtitle,
+            series_tag=series_tag,
+            brand_key=brand_cfg["brand_key"],
+            handle=handle,
+            tagline=tagline,
+            w=w,
+            h=h,
+            background_image_path=pw_bg_path or None,
+            out_png=out_png,
+            logo_image_path=_resolve_brand_logo_file(brand_cfg),
+        )
+        if pw_png is not None and pw_png.is_file():
+            ctx.add_generated_file(pw_png)
+            elapsed = round(time.monotonic() - t0, 2)
+            _log(f"design_overlay OK -> {pw_png.name} via playwright_html ({w}x{h}) in {elapsed}s")
+            sent_now = _send_immediate_tool_preview(
+                ctx,
+                pw_png,
+                media_type=rec_media_type,
+                caption=f"{caption_prefix} ({w}x{h}) for {handle}\n{clean_title}",
+                brand=brand_cfg["brand_key"],
+            )
+            return {
+                "ok": True,
+                "file_path": str(pw_png),
+                "rel_path": ctx.to_rel_path(pw_png),
+                "type": overlay_type,
+                "brand": brand_cfg["brand_key"],
+                "provider": "playwright_html",
+                "width": w,
+                "height": h,
+                "background_used": ctx.to_rel_path(Path(resolved_bg)) if resolved_bg else "cinematic_sahyadri_backdrop",
+                "safe_zone": "1080x1350 (y=285..1635)" if overlay_type == "jacket_design" else f"{w}x{h}",
+                "transparent": is_transparent,
+                "recommended_media_type": rec_media_type,
+                "telegram_preview_sent": sent_now,
+                "elapsed_sec": elapsed,
+            }
+    finally:
+        if tmp_sahyadri is not None:
+            try:
+                tmp_sahyadri.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    # TIER 3 (Zero-Crash Tertiary Fallback): Upgraded Cinematic Pillow Renderer
+    _log(f"design_overlay falling back to cinematic Pillow renderer for {overlay_type}")
 
     # 1. pip_title — Transparent RGBA PNG lower-third (1080x360)
     if overlay_type == "pip_title":
@@ -2415,6 +2665,46 @@ def _normalize_script_segments(
     return timed
 
 
+_FFMPEG_ASS_SUPPORT_CACHE: dict[str, bool] = {}
+
+
+def _ffmpeg_has_ass_filter(ffmpeg_bin: str) -> bool:
+    """Return True if the installed ffmpeg binary includes the libass `ass` subtitle filter."""
+    cached = _FFMPEG_ASS_SUPPORT_CACHE.get(ffmpeg_bin)
+    if cached is not None:
+        return cached
+    supported = False
+    try:
+        res = subprocess.run(
+            [ffmpeg_bin, "-nostdin", "-hide_banner", "-filters"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        supported = res.returncode == 0 and bool(re.search(r"\bass\b", res.stdout))
+    except Exception:
+        supported = False
+    _FFMPEG_ASS_SUPPORT_CACHE[ffmpeg_bin] = supported
+    return supported
+
+
+def _escape_ffmpeg_filter_path(path: Path) -> str:
+    """Escape a filesystem path for ffmpeg filtergraph arguments like ass='...'."""
+    s = str(path.resolve())
+    return s.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace("[", "\\[").replace("]", "\\]")
+
+
+def _has_video_motion_api() -> bool:
+    """Return True if any optional image-to-video API (Runway, Kling, Luma, Veo) is configured."""
+    return bool(
+        os.getenv("RUNWAY_API_KEY", "").strip()
+        or os.getenv("KLING_API_KEY", "").strip()
+        or os.getenv("LUMA_API_KEY", "").strip()
+        or os.getenv("VEO_ENABLE", "").strip().lower() in ("1", "true", "yes")
+    )
+
+
 def tool_render_reel_video(
     ctx: RouterContext,
     *,
@@ -2425,7 +2715,7 @@ def tool_render_reel_video(
     cover_path: str = "",
     tagline: str = "",
 ) -> dict[str, Any]:
-    """Stitch voiceover + visuals + burned-in Marathi/English subtitles + end card into an MP4 using fast ffmpeg."""
+    """Stitch voiceover + AI motion/Ken Burns visuals + word-by-word ASS Marathi subtitles + ducked BGM/SFX + end card into an MP4."""
     t0 = time.monotonic()
     ffmpeg_bin = shutil.which("ffmpeg")
     if not ffmpeg_bin:
@@ -2470,32 +2760,66 @@ def tool_render_reel_video(
         f"vo_dur={vo_dur:.1f}s total={total_dur:.1f}s fps={fps} preset=ultrafast"
     )
 
+    subtitle_engine = "none"
+    motion_animated_count = 0
+    bgm_used = ""
+    sfx_used: list[str] = []
+
     with tempfile.TemporaryDirectory(prefix="router_reel_") as td:
         work = Path(td)
         if not visual_files:
             fallback_bg = work / "backdrop.png"
             pal = brand_cfg["_palette"]
-            _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"]).convert("RGB").save(fallback_bg, format="PNG")
+            if brand_cfg["brand_key"] == "culturegatha":
+                _make_culturegatha_cinematic_backdrop(w, h, pal).convert("RGB").save(fallback_bg, format="PNG")
+            else:
+                _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"]).convert("RGB").save(fallback_bg, format="PNG")
             visual_files = [fallback_bg]
 
-        # 1. Build video segments across speech_end + end card
+        # 1. Build video segments across speech_end + end card (optional AI motion -> smooth ffmpeg Ken Burns)
         seg_t0 = time.monotonic()
         seg_paths: list[Path] = []
         n_vis = len(visual_files)
         shot_dur = speech_end / max(1, n_vis)
         video_exts = {".mp4", ".mov", ".mkv", ".webm"}
+        motion_api_enabled = _has_video_motion_api()
+
         for idx, vf_path in enumerate(visual_files):
             seg_out = work / f"seg_{idx:02d}.mp4"
             dur = round(shot_dur, 3)
             s_t0 = time.monotonic()
-            if vf_path.suffix.lower() in video_exts:
+            effective_vf = vf_path
+
+            # Optional AI motion clip (Runway / Kling / Luma / Veo) for up to 2 still scenes,
+            # falling back cleanly to ffmpeg Ken Burns if no key is configured or if it times out.
+            if (
+                motion_api_enabled
+                and effective_vf.suffix.lower() not in video_exts
+                and motion_animated_count < 2
+            ):
+                seg_hint = timed_subs[idx]["text"] if idx < len(timed_subs) else "cinematic golden-hour heritage scene"
+                motion_prompt = (
+                    f"Slow cinematic camera push-in, subtle atmospheric light rays and gentle parallax motion: {seg_hint[:140]}"
+                )
+                anim_mp4 = animate_visual_clip(
+                    effective_vf,
+                    motion_prompt,
+                    out_mp4=work / f"anim_{idx:02d}.mp4",
+                    duration_sec=5,
+                    timeout_sec=55,
+                )
+                if anim_mp4 is not None and anim_mp4.is_file():
+                    effective_vf = anim_mp4
+                    motion_animated_count += 1
+
+            if effective_vf.suffix.lower() in video_exts:
                 vf = (
                     f"fps={fps},scale={w}:{h}:force_original_aspect_ratio=increase:flags=fast_bilinear,"
                     f"crop={w}:{h},setsar=1,format=yuv420p"
                 )
                 cmd = [
                     ffmpeg_bin, "-nostdin", "-v", "error", "-y", "-stream_loop", "-1",
-                    "-t", f"{dur:.3f}", "-i", str(vf_path), "-an", "-vf", vf,
+                    "-t", f"{dur:.3f}", "-i", str(effective_vf), "-an", "-vf", vf,
                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-threads", "0",
                     "-pix_fmt", "yuv420p", "-r", str(fps),
                     str(seg_out),
@@ -2504,7 +2828,7 @@ def tool_render_reel_video(
                 # Pre-scale ONCE in Pillow to 1160x2062 (7.4% zoom margin) & feed single frame to zoompan
                 # (avoids -loop 1 + 4K per-frame software rescaling that previously took 6-10+ min!)
                 pre_jpg = work / f"pre_{idx:02d}.jpg"
-                with Image.open(vf_path) as im:
+                with Image.open(effective_vf) as im:
                     _cover_crop(im, 1160, 2062).save(pre_jpg, format="JPEG", quality=90)
                 frames = max(1, int(round(dur * fps)))
                 vf = (
@@ -2594,39 +2918,159 @@ def tool_render_reel_video(
             elapsed = round(time.monotonic() - t0, 2)
             return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg concat failed: {res_cat.stderr[-300:]}"}
 
-        # 2. Composite brand frame + tightly-cropped timed Marathi/English subtitle PNG overlays + audio
+        # 2. Word-by-Word Marathi Subtitles (OpenAI Whisper API / Faster-Whisper -> ASS + libass Noto Sans Devanagari)
         comp_t0 = time.monotonic()
         frame_png = _render_reel_frame_overlay(brand_cfg, work / "frame_overlay.png", w=w, h=h)
-        sub_pngs: list[tuple[Path, int, float, float]] = []
-        for idx, seg in enumerate(timed_subs):
-            sp, sub_y = _render_subtitle_overlay_png(seg["text"], brand_cfg, work / f"sub_{idx:02d}.png", w=w, h=h)
-            sub_pngs.append((sp, sub_y, float(seg["start"]), float(seg["end"])))
+        lang_hint = "mr" if brand_cfg["brand_key"] == "culturegatha" else "en"
 
+        ass_file: Path | None = None
+        sub_pngs: list[tuple[Path, int, float, float]] = []
+        word_items, ts_source = extract_word_timestamps(
+            vo_file,
+            fallback_segments=timed_subs,
+            vo_offset=vo_offset,
+            language=lang_hint,
+        )
+        if word_items and _ffmpeg_has_ass_filter(ffmpeg_bin):
+            ass_file = build_ass_subtitles(
+                word_items,
+                work / "subs.ass",
+                brand_key=brand_cfg["brand_key"],
+                play_res_x=w,
+                play_res_y=h,
+            )
+            subtitle_engine = f"ass_libass:{ts_source}"
+            _log(f"Subtitles ready via {subtitle_engine} ({len(word_items)} words)")
+        elif timed_subs:
+            for idx, seg in enumerate(timed_subs):
+                sp, sub_y = _render_subtitle_overlay_png(seg["text"], brand_cfg, work / f"sub_{idx:02d}.png", w=w, h=h)
+                sub_pngs.append((sp, sub_y, float(seg["start"]), float(seg["end"])))
+            subtitle_engine = "pillow_png_fallback"
+            _log(f"Subtitles ready via {subtitle_engine} ({len(sub_pngs)} cards)")
+
+        # 3. Resolve royalty-free BGM + transition SFX (local /assets/audio/ + optional ElevenLabs SFX API)
+        bgm_file = resolve_bgm_track(brand_cfg["brand_key"])
+        if bgm_file is not None:
+            bgm_used = bgm_file.name
+
+        el_sfx_enabled = os.getenv("ELEVENLABS_SFX_ENABLE", "").strip().lower() in ("1", "true", "yes")
+        whoosh_file = resolve_sfx_track("whoosh")
+        riser_file = resolve_sfx_track("riser")
+        if el_sfx_enabled or (whoosh_file is None and os.getenv("ELEVENLABS_API_KEY", "").strip()):
+            gen_w = generate_elevenlabs_sfx(
+                "subtle cinematic cloth whoosh transition",
+                work / "el_whoosh.mp3",
+                duration_sec=0.7,
+            )
+            if gen_w is not None:
+                whoosh_file = gen_w
+        if el_sfx_enabled or (riser_file is None and os.getenv("ELEVENLABS_API_KEY", "").strip()):
+            gen_r = generate_elevenlabs_sfx(
+                "subtle warm cinematic tanpura heritage riser swell",
+                work / "el_riser.mp3",
+                duration_sec=1.5,
+            )
+            if gen_r is not None:
+                riser_file = gen_r
+
+        # Assemble ffmpeg inputs cleanly & track stream indices
         ff_inputs: list[str] = ["-i", str(base_video), "-i", str(frame_png)]
+        next_in = 2
         for sp, _, _, _ in sub_pngs:
             ff_inputs.extend(["-i", str(sp)])
+            next_in += 1
 
-        audio_input_idx = 2 + len(sub_pngs)
+        vo_in_idx: int | None = None
         if vo_file is not None:
             ff_inputs.extend(["-i", str(vo_file)])
-        else:
-            # Silent stereo track so Instagram Reels always has a valid AAC audio stream
-            ff_inputs.extend(["-f", "lavfi", "-t", f"{total_dur:.2f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"])
+            vo_in_idx = next_in
+            next_in += 1
 
-        # Build filter_complex chain (cropped subtitle pills centered horizontally at exact safe-zone Y)
+        bgm_in_idx: int | None = None
+        if bgm_file is not None:
+            ff_inputs.extend(["-stream_loop", "-1", "-t", f"{total_dur:.2f}", "-i", str(bgm_file)])
+            bgm_in_idx = next_in
+            next_in += 1
+
+        # Schedule subtle riser at hook opening (0.15s) and whoosh at scene cuts (up to 3 cuts)
+        sfx_events: list[tuple[int, int, float, str]] = []  # (input_idx, delay_ms, volume, label)
+        if riser_file is not None and riser_file.is_file():
+            ff_inputs.extend(["-i", str(riser_file)])
+            sfx_events.append((next_in, 150, 0.16, f"riser:{riser_file.name}"))
+            sfx_used.append(riser_file.name)
+            next_in += 1
+        if whoosh_file is not None and whoosh_file.is_file() and n_vis > 1:
+            for cut_k in range(1, min(n_vis, 4)):
+                cut_ms = max(200, int(round((cut_k * shot_dur - 0.18) * 1000)))
+                ff_inputs.extend(["-i", str(whoosh_file)])
+                sfx_events.append((next_in, cut_ms, 0.22, f"whoosh_{cut_k}:{whoosh_file.name}"))
+                next_in += 1
+            sfx_used.append(whoosh_file.name)
+
+        silent_in_idx: int | None = None
+        if vo_in_idx is None and bgm_in_idx is None:
+            ff_inputs.extend(["-f", "lavfi", "-t", f"{total_dur:.2f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"])
+            silent_in_idx = next_in
+            next_in += 1
+
+        # Build video filter_complex chain (brand frame + ASS word-by-word subtitles OR Pillow PNG fallback)
         filters: list[str] = [f"[0:v][1:v]overlay=0:0:enable='lt(t,{speech_end:.2f})'[v0]"]
         prev = "v0"
-        for idx, (_, sub_y, st, en) in enumerate(sub_pngs):
-            in_idx = 2 + idx
-            nxt = f"v{idx + 1}"
-            filters.append(f"[{prev}][{in_idx}:v]overlay=(W-w)/2:{sub_y}:enable='between(t,{st:.2f},{en:.2f})'[{nxt}]")
-            prev = nxt
-
-        delay_ms = int(round(vo_offset * 1000))
-        if vo_file is not None:
-            filters.append(f"[{audio_input_idx}:a]adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur:.2f},loudnorm=I=-15:TP=-1.5:LRA=11[aout]")
+        if ass_file is not None:
+            escaped_ass = _escape_ffmpeg_filter_path(ass_file)
+            filters.append(f"[{prev}]ass='{escaped_ass}'[vsub]")
+            prev = "vsub"
         else:
-            filters.append(f"[{audio_input_idx}:a]anull[aout]")
+            for idx, (_, sub_y, st, en) in enumerate(sub_pngs):
+                in_idx = 2 + idx
+                nxt = f"v{idx + 1}"
+                filters.append(f"[{prev}][{in_idx}:v]overlay=(W-w)/2:{sub_y}:enable='between(t,{st:.2f},{en:.2f})'[{nxt}]")
+                prev = nxt
+
+        # Build audio filter_complex chain with automatic sidechaincompress BGM ducking + SFX mix
+        delay_ms = int(round(vo_offset * 1000))
+        fade_out_st = max(0.5, round(total_dur - 1.2, 2))
+        a_fmt = "aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo"
+        mix_labels: list[str] = []
+
+        if vo_in_idx is not None and bgm_in_idx is not None:
+            filters.append(
+                f"[{vo_in_idx}:a]{a_fmt},adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur:.2f},asplit=2[vo_main][vo_sc]"
+            )
+            filters.append(
+                f"[{bgm_in_idx}:a]{a_fmt},volume=0.28,afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_st:.2f}:d=1.2[bgm_pre]"
+            )
+            filters.append(
+                "[bgm_pre][vo_sc]sidechaincompress=threshold=0.025:ratio=6:attack=25:release=350:makeup=1[bgm_duck]"
+            )
+            mix_labels.extend(["[vo_main]", "[bgm_duck]"])
+        elif vo_in_idx is not None:
+            filters.append(
+                f"[{vo_in_idx}:a]{a_fmt},adelay={delay_ms}|{delay_ms},apad=whole_dur={total_dur:.2f}[vo_main]"
+            )
+            mix_labels.append("[vo_main]")
+        elif bgm_in_idx is not None:
+            filters.append(
+                f"[{bgm_in_idx}:a]{a_fmt},volume=0.45,afade=t=in:st=0:d=0.6,afade=t=out:st={fade_out_st:.2f}:d=1.2[bgm_only]"
+            )
+            mix_labels.append("[bgm_only]")
+
+        for s_idx, (in_i, s_delay_ms, s_vol, _) in enumerate(sfx_events):
+            lbl = f"sfx_{s_idx}"
+            filters.append(
+                f"[{in_i}:a]{a_fmt},volume={s_vol:.2f},adelay={s_delay_ms}|{s_delay_ms},apad=whole_dur={total_dur:.2f}[{lbl}]"
+            )
+            mix_labels.append(f"[{lbl}]")
+
+        if len(mix_labels) > 1:
+            filters.append(
+                f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:dropout_transition=0:normalize=0,"
+                "alimiter=limit=0.95,loudnorm=I=-15:TP=-1.5:LRA=11[aout]"
+            )
+        elif len(mix_labels) == 1:
+            filters.append(f"{mix_labels[0]}loudnorm=I=-15:TP=-1.5:LRA=11[aout]")
+        else:
+            filters.append(f"[{silent_in_idx}:a]anull[aout]")
 
         cmd_final = [
             ffmpeg_bin,
@@ -2665,7 +3109,10 @@ def tool_render_reel_video(
             f"{total_dur:.2f}",
             str(out_mp4),
         ]
-        _log(f"SHELL START ffmpeg final_composite ({len(sub_pngs)} subs, {total_dur:.1f}s, timeout={FFMPEG_FINAL_TIMEOUT_SEC}s)")
+        _log(
+            f"SHELL START ffmpeg final_composite (sub={subtitle_engine}, bgm={bgm_used or 'none'}, "
+            f"sfx={len(sfx_events)}, {total_dur:.1f}s, timeout={FFMPEG_FINAL_TIMEOUT_SEC}s)"
+        )
         try:
             res_fin = subprocess.run(
                 cmd_final,
@@ -2704,7 +3151,12 @@ def tool_render_reel_video(
         "brand": brand_cfg["brand_key"],
         "duration_sec": actual_dur,
         "size_mb": size_mb,
-        "subtitle_count": len(timed_subs),
+        "subtitle_count": len(word_items) if ass_file is not None else len(timed_subs),
+        "subtitle_engine": subtitle_engine,
+        "motion_animated_clips": motion_animated_count,
+        "bgm_track": bgm_used,
+        "audio_ducking": bool(vo_file is not None and bgm_file is not None),
+        "sfx_used": list(dict.fromkeys(sfx_used)),
         "telegram_preview_sent": sent_now,
         "elapsed_sec": elapsed,
         "github_raw_url": raw_github_url(rel_path),

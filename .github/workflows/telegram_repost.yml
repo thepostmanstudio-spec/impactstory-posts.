@@ -78,9 +78,25 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends "${PKGS[@]}"
 
+      - name: Cache Playwright Chromium browser
+        if: steps.check.outputs.has_work == 'true'
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-v1-${{ hashFiles('.github/workflows/telegram_repost.yml') }}
+          restore-keys: |
+            playwright-chromium-${{ runner.os }}-v1-
+
       - name: Install AI Router & media dependencies
         if: steps.check.outputs.has_work == 'true'
-        run: pip install -q --upgrade requests google-genai yt-dlp Pillow numpy edge-tts gTTS
+        run: pip install -q --upgrade requests google-genai yt-dlp Pillow numpy edge-tts gTTS playwright faster-whisper
+
+      - name: Ensure Playwright Chromium runtime
+        if: steps.check.outputs.has_work == 'true'
+        run: |
+          python3 -m playwright install chromium
+          sudo python3 -m playwright install-deps chromium
 
       - name: Configure git bot identity
         if: steps.check.outputs.has_work == 'true'
@@ -97,10 +113,31 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
+          GEMINI_IMAGEN_MODEL: ${{ vars.GEMINI_IMAGEN_MODEL }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_MODEL_ID: ${{ vars.ELEVENLABS_MODEL_ID }}
+          ELEVENLABS_SFX_ENABLE: ${{ vars.ELEVENLABS_SFX_ENABLE }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          # Optional Canva Connect REST API (Primary jacket/cover designer)
+          CANVA_ACCESS_TOKEN: ${{ secrets.CANVA_ACCESS_TOKEN }}
+          CANVA_REFRESH_TOKEN: ${{ secrets.CANVA_REFRESH_TOKEN }}
+          CANVA_CLIENT_ID: ${{ secrets.CANVA_CLIENT_ID }}
+          CANVA_CLIENT_SECRET: ${{ secrets.CANVA_CLIENT_SECRET }}
+          CANVA_TEMPLATE_GATHA_JACKET: ${{ secrets.CANVA_TEMPLATE_GATHA_JACKET || vars.CANVA_TEMPLATE_GATHA_JACKET }}
+          # Optional Flux Image Generation (Fal.ai / Replicate)
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          FAL_FLUX_MODEL: ${{ vars.FAL_FLUX_MODEL }}
+          REPLICATE_API_TOKEN: ${{ secrets.REPLICATE_API_TOKEN }}
+          REPLICATE_FLUX_MODEL: ${{ vars.REPLICATE_FLUX_MODEL }}
+          # Optional AI Video Motion (Runway / Kling / Luma / Veo)
+          RUNWAY_API_KEY: ${{ secrets.RUNWAY_API_KEY }}
+          KLING_API_KEY: ${{ secrets.KLING_API_KEY }}
+          LUMA_API_KEY: ${{ secrets.LUMA_API_KEY }}
+          VEO_ENABLE: ${{ vars.VEO_ENABLE }}
+          # Optional Faster-Whisper subtitle model override (default: tiny)
+          FASTER_WHISPER_MODEL: ${{ vars.FASTER_WHISPER_MODEL }}
+          # Instagram Publishing via Composio
           COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
           COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA: ${{ secrets.COMPOSIO_IG_ACCOUNT_ID_CULTUREGATHA }}
           COMPOSIO_IG_ACCOUNT_ID_IMPACT: ${{ secrets.COMPOSIO_IG_ACCOUNT_ID_IMPACT }}
