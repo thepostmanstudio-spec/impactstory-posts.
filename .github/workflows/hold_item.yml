@@ -10,6 +10,8 @@ on:
         default: "p1"
         options:
           - p1
+          - p2
+          - story_mid
           - reel
           - story
           - all
@@ -21,12 +23,17 @@ on:
         options:
           - hold
           - planned
+      approve_consent:
+        description: "Approve manual consent check for identifiable children (when setting status=planned)"
+        type: boolean
+        required: false
+        default: false
       date:
         description: "Target date YYYY-MM-DD (blank = tomorrow IST after 17:00, else today IST)"
         required: false
         default: ""
       reason:
-        description: "Optional note (e.g. 'swapping photo')"
+        description: "Optional note (e.g. 'consent verified')"
         required: false
         default: ""
 
@@ -61,6 +68,9 @@ jobs:
           ARGS="--item ${{ inputs.item }} --status ${{ inputs.status }}"
           if [ -n "${{ inputs.date }}" ]; then
             ARGS="$ARGS --date ${{ inputs.date }}"
+          fi
+          if [ "${{ inputs.approve_consent }}" = "true" ]; then
+            ARGS="$ARGS --approve-consent"
           fi
           if [ -n "${{ inputs.reason }}" ]; then
             ARGS="$ARGS --reason \"${{ inputs.reason }}\""

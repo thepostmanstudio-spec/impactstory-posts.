@@ -16,6 +16,11 @@ def main() -> None:
     parser.add_argument("--item", required=True, help="Item ID (e.g. p1, reel, story) or 'all'")
     parser.add_argument("--status", choices=["hold", "planned"], required=True)
     parser.add_argument("--reason", default="", help="Optional note recorded on the item")
+    parser.add_argument(
+        "--approve-consent",
+        action="store_true",
+        help="Confirm manual consent check for identifiable children when setting status=planned",
+    )
     args = parser.parse_args()
 
     now = dt.datetime.now(IST)
@@ -36,6 +41,14 @@ def main() -> None:
             if item.get("status") == "published":
                 print(f"Skipping {item['id']}: already published.")
                 continue
+            if args.status == "planned" and item.get("consent_check_required") and not item.get("consent_approved"):
+                if not args.approve_consent:
+                    raise SystemExit(
+                        f"Refusing to resume '{item['id']}': flagged for identifiable children consent check. "
+                        "Re-run with --approve-consent after manually verifying consent."
+                    )
+                item["consent_approved"] = True
+                item.pop("hold_reason", None)
             item["status"] = args.status
             if args.reason:
                 item["hold_reason"] = args.reason

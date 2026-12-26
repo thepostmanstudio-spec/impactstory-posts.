@@ -62,7 +62,7 @@ class ReelSpec:
     end_card_start: float
     tag_pill: str
     representative_label: str  # "" to hide when using real source visuals
-    hook_lines: list[str]      # 2..4 short lines shown from 0.0 to hook_end
+    hook_lines: list[str]      # 1..2 short lines shown in first 2.0s (never repeated in subtitles)
     hook_end: float
     name_card_title: str
     name_card_subtitle: str
@@ -73,8 +73,10 @@ class ReelSpec:
     music_bed_id: str
     end_credit: str
     vo_path: str | None = None
-    vo_offset: float = 0.3
+    vo_offset: float = 0.25
     cover_at: float = 1.0
+    include_end_card: bool = False  # Owner rule: REMOVE the logo outro
+    preserve_real_sound: bool = True  # Keep real footage audio when VO is omitted
 
 
 def _run(cmd: list[str], *, timeout: int = 90) -> None:
@@ -159,10 +161,27 @@ def _shadow_text(layer: Image.Image, draws: list[tuple[float, float, str, ImageF
     return Image.alpha_composite(sh.filter(ImageFilter.GaussianBlur(blur)), layer)
 
 
-def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float) -> tuple[Path, Path]:
+def _has_audio_stream(path: str | Path) -> bool:
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "a:0",
+                "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path),
+            ],
+            stdin=subprocess.DEVNULL,
+            timeout=15,
+            text=True,
+        )
+        return "audio" in out.lower()
+    except Exception:
+        return False
+
+
+def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float, preserve_audio: bool = False) -> tuple[Path, Path, bool]:
     seg_dir = workdir / "seg"
     seg_dir.mkdir(parents=True, exist_ok=True)
     seg_files: list[Path] = []
+    any_real_audio = preserve_audio and any((not s.is_photo) and _has_audio_stream(s.path) for s in shots)
 
     for i, s in enumerate(shots):
         dur = max(0.4, s.reel_end - s.reel_start)
@@ -171,25 +190,51 @@ def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float) -> tup
             frames = max(1, int(round(dur * FPS)))
             vf = (
                 f"scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"
-                f"zoompan=z='1.05+0.08*on/{frames}':x='(iw-iw/zoom)*{s.focus_x:.2f}':y='(ih-ih/zoom)*0.12':"
-                f"d=1:s={W}x{H}:fps={FPS},eq=saturation=1.06:contrast=1.03,setsar=1,format=yuv420p"
+                f"zoompan=z='1.04+0.06*on/{frames}':x='(iw-iw/zoom)*{s.focus_x:.2f}':y='(ih-ih/zoom)*0.15':"
+                f"d=1:s={W}x{H}:fps={FPS},setsar=1,format=yuv420p"
             )
-            _run([
+            cmd = [
                 "ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS),
-                "-t", f"{dur:.3f}", "-i", s.path, "-vf", vf, *ENC, "-t", f"{dur:.3f}", str(out),
-            ])
+                "-t", f"{dur:.3f}", "-i", s.path,
+            ]
+            if any_real_audio:
+                cmd += [
+                    "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+                    "-map", "0:v:0", "-map", "1:a:0", "-vf", vf, *ENC, "-c:a", "aac", "-b:a", "128k",
+                    "-shortest", "-t", f"{dur:.3f}", str(out),
+                ]
+            else:
+                cmd += ["-vf", vf, *ENC, "-t", f"{dur:.3f}", str(out)]
+            _run(cmd)
         else:
             xexpr = f"max(0,min(iw-{W},(iw-{W})*{s.focus_x:.2f}+(iw*{s.pan_dx:.3f})*t/{dur:.3f}))"
             vf = (
                 f"fps={FPS},scale=1134:2016:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop={W}:{H}:'{xexpr}':(ih-{H})/2,"
-                f"eq=saturation=1.08:contrast=1.03,setsar=1,format=yuv420p"
+                f"crop={W}:{H}:'{xexpr}':(ih-{H})/2,setsar=1,format=yuv420p"
             )
-            _run([
-                "ffmpeg", "-nostdin", "-v", "error", "-y", "-stream_loop", "-1",
-                "-ss", f"{s.source_start:.3f}", "-t", f"{dur:.3f}",
-                "-i", s.path, "-an", "-vf", vf, *ENC, "-t", f"{dur:.3f}", str(out),
-            ])
+            has_a = any_real_audio and _has_audio_stream(s.path)
+            if has_a:
+                _run([
+                    "ffmpeg", "-nostdin", "-v", "error", "-y", "-stream_loop", "-1",
+                    "-ss", f"{s.source_start:.3f}", "-t", f"{dur:.3f}",
+                    "-i", s.path, "-vf", vf, *ENC, "-c:a", "aac", "-ar", "48000", "-ac", "2", "-b:a", "128k",
+                    "-t", f"{dur:.3f}", str(out),
+                ])
+            elif any_real_audio:
+                _run([
+                    "ffmpeg", "-nostdin", "-v", "error", "-y", "-stream_loop", "-1",
+                    "-ss", f"{s.source_start:.3f}", "-t", f"{dur:.3f}",
+                    "-i", s.path,
+                    "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+                    "-map", "0:v:0", "-map", "1:a:0", "-vf", vf, *ENC, "-c:a", "aac", "-b:a", "128k",
+                    "-shortest", "-t", f"{dur:.3f}", str(out),
+                ])
+            else:
+                _run([
+                    "ffmpeg", "-nostdin", "-v", "error", "-y", "-stream_loop", "-1",
+                    "-ss", f"{s.source_start:.3f}", "-t", f"{dur:.3f}",
+                    "-i", s.path, "-an", "-vf", vf, *ENC, "-t", f"{dur:.3f}", str(out),
+                ])
         seg_files.append(out)
 
     list_file = seg_dir / "list.txt"
@@ -202,41 +247,29 @@ def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float) -> tup
         "ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{max(0.0, end_start - 0.1):.3f}",
         "-i", str(picture), "-frames:v", "1", str(lastframe),
     ])
-    return picture, lastframe
+    return picture, lastframe, any_real_audio
 
 
 def _build_static_layer(spec: ReelSpec, pal: dict[str, Any], logo_white: Image.Image) -> Image.Image:
+    _ = logo_white  # keep Reel clean without cluttered logo overlay
     a = np.zeros((H, W, 4), dtype=np.uint8)
     ys = np.arange(H)
-    bot = np.clip((ys - 1020) / 900.0, 0, 1) ** 1.5 * 135
-    top = np.clip((310 - ys) / 310.0, 0, 1) ** 1.5 * 95
+    bot = np.clip((ys - 1060) / 860.0, 0, 1) ** 1.5 * 140
+    top = np.clip((290 - ys) / 290.0, 0, 1) ** 1.5 * 85
     a[..., 3] = np.maximum(bot, top)[:, None]
-    ov = pal["overlay_rgb"]
-    a[..., 0:3] = (ov[0] // 2, ov[1] // 2, ov[2] // 2)
+    a[..., 0:3] = (12, 12, 12)
     img = Image.fromarray(a, "RGBA")
     d = ImageDraw.Draw(img)
 
-    # Top-left tag pill (below 250px Instagram safe zone)
-    f = _font("Bold", 28)
-    tag = spec.tag_pill.strip().upper()
-    tw = d.textlength(tag, font=f)
-    d.rounded_rectangle((64, 268, 64 + tw + 48, 326), radius=29, fill=pal["accent_rgb"] + (255,))
-    tb = d.textbbox((0, 0), tag, font=f)
-    d.text((88, 268 + (58 - (tb[3] - tb[1])) / 2 - tb[1]), tag, font=f, fill=pal["pill_fg"] + (255,))
+    # Subtle top-left location/category pill below 250px Instagram safe zone
+    if spec.tag_pill.strip():
+        f = _font("Bold", 26)
+        tag = spec.tag_pill.strip().upper()
+        tw = d.textlength(tag, font=f)
+        d.rounded_rectangle((64, 268, 64 + tw + 44, 322), radius=27, fill=(17, 17, 17, 185))
+        tb = d.textbbox((0, 0), tag, font=f)
+        d.text((86, 268 + (54 - (tb[3] - tb[1])) / 2 - tb[1]), tag, font=f, fill=(255, 255, 255, 255))
 
-    if spec.representative_label:
-        fr = _font("Medium", 22)
-        lbl = spec.representative_label
-        rw = d.textlength(lbl, font=fr)
-        d.rounded_rectangle((60, 340, 60 + rw + 26, 376), radius=18, fill=(0, 0, 0, 125))
-        d.text((73, 344), lbl, font=fr, fill=(242, 246, 245, 255))
-
-    # Top-right logo pill
-    lw = 240
-    lh = int(round(logo_white.height * lw / logo_white.width))
-    lg = logo_white.resize((lw, lh), Image.Resampling.LANCZOS)
-    d.rounded_rectangle((W - lw - 84, 258, W - 44, 272 + lh + 14), radius=26, fill=(0, 0, 0, 115))
-    img.alpha_composite(lg, (W - lw - 64, 272))
     return img
 
 
@@ -440,7 +473,7 @@ def _end_frame(t: float, bg: Image.Image, spec: ReelSpec, pal: dict[str, Any], e
 
 def _render_overlay(spec: ReelSpec, pal: dict[str, Any], lastframe: Path, workdir: Path) -> Path:
     logo_white = Image.open(logo_path("white")).convert("RGBA")
-    end_logo = Image.open(logo_path(pal["end_logo"])).convert("RGBA")
+    end_logo = Image.open(logo_path(pal["end_logo"])).convert("RGBA") if spec.include_end_card else logo_white
     base = _build_static_layer(spec, pal, logo_white)
     bg = Image.open(lastframe).convert("RGBA")
 
@@ -457,7 +490,7 @@ def _render_overlay(spec: ReelSpec, pal: dict[str, Any], lastframe: Path, workdi
     try:
         for k in range(total_frames):
             t = k / FPS
-            if t >= spec.end_card_start:
+            if spec.include_end_card and t >= spec.end_card_start:
                 proc.stdin.write(_end_frame(t, bg, spec, pal, end_logo).tobytes())
                 continue
             img = base.copy()
@@ -468,9 +501,11 @@ def _render_overlay(spec: ReelSpec, pal: dict[str, Any], lastframe: Path, workdi
             for c in spec.counters:
                 if c.start <= t < c.end:
                     img = Image.alpha_composite(img, _counter_layer(t, c, pal))
-            for ph in spec.phrases:
-                if ph.start <= t < ph.end:
-                    img = Image.alpha_composite(img, _caption_layer(t, ph, pal))
+            # Never show subtitles during the opening hook (prevents repeating headline in subtitles)
+            if t >= spec.hook_end:
+                for ph in spec.phrases:
+                    if ph.start <= t < ph.end:
+                        img = Image.alpha_composite(img, _caption_layer(t, ph, pal))
             proc.stdin.write(img.tobytes())
     finally:
         proc.stdin.close()
@@ -480,7 +515,7 @@ def _render_overlay(spec: ReelSpec, pal: dict[str, Any], lastframe: Path, workdi
     return overlay_mov
 
 
-def _mix_audio(spec: ReelSpec, workdir: Path) -> Path:
+def _mix_audio(spec: ReelSpec, workdir: Path, picture_path: Path | None = None, has_real_audio: bool = False) -> Path:
     bed_wav = workdir / "bed.wav"
     render_music_bed(spec.music_bed_id, spec.total_duration + 1.5, bed_wav)
     audio_m4a = workdir / "audio.m4a"
@@ -498,6 +533,18 @@ def _mix_audio(spec: ReelSpec, workdir: Path) -> Path:
         )
         _run([
             "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(spec.vo_path), "-i", str(bed_wav),
+            "-filter_complex", fc, "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
+        ])
+    elif has_real_audio and picture_path and picture_path.exists():
+        # Optional VO omitted: blend authentic footage sound cleanly with subtle licensed/procedural music bed
+        fc = (
+            f"[0:a]aresample=48000,atrim=0:{spec.total_duration:.2f},volume=0.95[real];"
+            f"[1:a]aresample=48000,atrim=0:{spec.total_duration:.2f},volume=0.22[bed];"
+            f"[real][bed]amix=inputs=2:normalize=0,loudnorm=I=-15:TP=-1.5,aresample=48000,"
+            f"afade=t=out:st={fade_st:.2f}:d=1.5"
+        )
+        _run([
+            "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(picture_path), "-i", str(bed_wav),
             "-filter_complex", fc, "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
         ])
     else:
@@ -518,7 +565,7 @@ def render_reel(
     out_mp4: str | Path,
     out_cover_png: str | Path,
 ) -> tuple[Path, Path]:
-    """Render the complete Reel MP4 and extract reel_cover.png."""
+    """Render the complete Reel MP4 (no logo outro by default) and extract reel_cover.png."""
     out_video = Path(out_mp4)
     out_cover = Path(out_cover_png)
     out_video.parent.mkdir(parents=True, exist_ok=True)
@@ -527,9 +574,12 @@ def render_reel(
     pal = _palette_for_reel(style)
     with tempfile.TemporaryDirectory(prefix="impactstory_reel_") as td:
         workdir = Path(td)
-        picture, lastframe = _render_shots(spec.shots, workdir, spec.end_card_start)
+        keep_real_audio = (not spec.vo_path) and spec.preserve_real_sound
+        picture, lastframe, has_real_audio = _render_shots(
+            spec.shots, workdir, spec.end_card_start, preserve_audio=keep_real_audio
+        )
         overlay = _render_overlay(spec, pal, lastframe, workdir)
-        audio = _mix_audio(spec, workdir)
+        audio = _mix_audio(spec, workdir, picture_path=picture, has_real_audio=has_real_audio)
 
         _run([
             "ffmpeg", "-nostdin", "-v", "error", "-y",

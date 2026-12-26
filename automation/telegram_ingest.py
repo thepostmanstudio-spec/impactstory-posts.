@@ -1806,9 +1806,12 @@ def process_reel_request(
     git_push: bool = False,
     source_update_id: int | None = None,
 ) -> dict[str, Any]:
-    """Run the full download -> commit -> caption -> publish pipeline for one Reel request."""
-    target = resolve_page_target(req.page_key)
-    ts_name, out_dir = make_timestamp_folder()
+    """Disabled: reposting third-party Instagram Reels is prohibited under @theimpactstory Media Ethics rules."""
+    raise IngestError(
+        "media_ethics",
+        "Reposting third-party Instagram Reels is disabled for @theimpactstory. "
+        "Use only real photos/footage of the actual story that we own or have permission to use.",
+    )
     reel_path = out_dir / "reel.mp4"
     meta_path = out_dir / "meta.json"
     rel_reel = f"posts/manual/{ts_name}/reel.mp4"

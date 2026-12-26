@@ -6,17 +6,47 @@
   "composio_account_id": "instagram_furred-loined",
   "composio_account_alias": "theimpactstory",
   "composio_account_id_env": "COMPOSIO_IG_ACCOUNT_ID_IMPACT",
-  "language": "en",
-  "language_description": "Warm, grounded Indian-English prose (The Better India style)",
+  "language": "hinglish",
+  "language_description": "Simple, warm, everyday Hinglish (Roman Hindi + simple English)",
   "audience": "Socially conscious Indians, CSR leaders, students, and NGO supporters across India",
   "format": "feed_post_and_reel",
-  "canvas": "1080x1440",
+  "canvas": "1080x1350",
   "reel_canvas": "1080x1920",
   "title_safe_area": "1080x1350",
-  "target_duration_sec": [18, 28],
+  "target_duration_sec": [20, 30],
+  "long_reel_duration_sec": [60, 90],
   "cadence": "5 daily IST slots (09:00, 13:00, 16:30, 19:00, 20:30)",
   "tagline": "Real people. Real impact. Real India.",
+  "layout": {
+    "poster_and_carousel_canvas": "1080x1350",
+    "background_hex": "#FFFFFF",
+    "margins": "plain white margins",
+    "top": "Plain headline (max 2 lines, black, bold, left-aligned)",
+    "middle": "One real, unfiltered photo (~60% of the height)",
+    "bottom": "1-2 short lines of context, followed by photo credit and source"
+  },
+  "media_ethics": {
+    "real_story_media_only": true,
+    "allow_ai_images": false,
+    "allow_unrelated_stock": false,
+    "allow_reposted_reels": false,
+    "flag_identifiable_children_for_manual_consent": true
+  },
+  "reel_rules": {
+    "short_update_sec": [20, 30],
+    "human_story_sec": [60, 90],
+    "hook_window_sec": 2.0,
+    "structure": ["Hook", "Problem", "Turning Point", "Result", "One Question"],
+    "voiceover_optional": true,
+    "short_on_screen_text": true,
+    "repeat_headline_in_subtitles": false,
+    "include_logo_outro": false
+  },
   "colors": {
+    "background": "#FFFFFF",
+    "headline_black": "#111111",
+    "body_dark": "#222222",
+    "credit_muted": "#555555",
     "deep_teal": "#005B50",
     "warm_gold": "#E8B04B",
     "deep_navy": "#1E3A5F",
@@ -43,11 +73,14 @@
     "Top 5 CSR Wins Carousel"
   ],
   "style_rules": [
-    "Warm, human, uplifting, celebratory Indian-English tone (The Better India style)",
-    "Lead with the human story or beneficiary impact before naming any corporate sponsor",
-    "Zero politics, zero negativity, zero clickbait hype",
-    "Never invent fake statistics, names, or unverified claims",
-    "Never include 'Source:', 'Sources:', 'Photo:', 'Credit:', or 'Representative photo/footage' lines in captions",
+    "Use simple, warm Hinglish (Roman Hindi + simple English)",
+    "Focus exclusively on Indian CSR, NGO, and real community impact stories built around a real person/community (with the company/NGO as supporter)",
+    "Always include exact City and State, suggest an Instagram Location Tag, and suggest relevant accounts to tag",
+    "Verify every fact and number against a reliable source; never invent statistics, names, or unverified claims",
+    "Use ONLY real photos/footage of the actual story that we own or have permission to use; disable AI-generated images presented as real, unrelated stock clips, and reposted reels",
+    "Flag any identifiable children for manual owner consent check before publishing",
+    "Reels: 20-30s short updates (60-90s human stories only if enough real footage exists); open in first 2s with emotional/surprising line using a person, place, or number; Hook -> Problem -> Turning Point -> Result -> One Question; voiceover optional; short on-screen text; never repeat headline in subtitles; NO logo outro",
+    "Posters & Carousels (1080x1350): plain white background with white margins; top plain black bold left-aligned headline (max 2 lines); middle one real unfiltered photo (~60% height); bottom 1-2 short lines of context followed by photo credit and source",
     "Start hashtags with #TheImpactStory #CSRIndia"
   ]
 }

@@ -50,37 +50,38 @@ class SeriesStyle:
     post_format: str = "single"  # "single" | "carousel"
 
 
-# 4 human-curated caption voice & hook styles rotated across slots so no two slots sound templated
+# 4 human-curated caption voice & hook styles rotated across slots (simple Hinglish, person/community first)
 CAPTION_VOICE_STYLES: dict[str, dict[str, str]] = {
     "direct_storytelling": {
-        "label": "Direct Storytelling",
+        "label": "Direct Hinglish Storytelling",
         "guidance": (
-            "Open right inside a real human moment or beneficiary journey (like The Better India). "
-            "Warm, grounded, conversational Indian-English prose — 2 to 4 natural short paragraphs, "
-            "ending with a gentle reflection or human CTA."
+            "Write in simple, warm Hinglish (Roman Hindi + simple English). Open right inside a real person or "
+            "community's moment in their exact City & State, with the supporting company/NGO introduced as partner. "
+            "2 to 3 crisp short paragraphs, ending with one simple question."
         ),
     },
     "surprising_number": {
-        "label": "Surprising Number Hook",
+        "label": "Surprising Number Hook (Hinglish)",
         "guidance": (
-            "Lead line 1 with ONE striking, verified number or tangible scale figure that stops the scroll, "
-            "then immediately translate that number into what it means for real people on the ground. "
-            "Clean, crisp, informative sentences."
+            "Write in simple, natural Hinglish. Lead line 1 with ONE striking, verified number tied to a real person, "
+            "community, and City & State, then show how the NGO/CSR partner supported them on the ground. "
+            "End with one relatable question."
         ),
     },
     "relatable_question": {
-        "label": "Relatable Question Hook",
+        "label": "Relatable Question Hook (Hinglish)",
         "guidance": (
-            "Open with a genuine, everyday question any Indian reader instantly relates to, "
-            "then bridge smoothly into how this initiative answers it in real life. "
-            "Close by inviting readers to share their own view or tag someone it helps."
+            "Write in simple, everyday Hinglish. Open with a genuine question any Indian reader relates to, "
+            "then introduce the real person/community (with exact City & State) solving it alongside their CSR/NGO partner. "
+            "Close by inviting readers to reply or tag someone."
         ),
     },
     "short_punchy": {
-        "label": "Short Crisp Punchy",
+        "label": "Short Crisp Punchy (Hinglish)",
         "guidance": (
-            "Ultra-tight, high-rhythm 2 to 3 crisp lines — zero fluff, zero corporate jargon. "
-            "Every line earns its place; end with a quick, effortless Save/Share nudge."
+            "Ultra-tight, easy-to-read simple Hinglish — 2 to 3 short lines, zero fluff, zero corporate jargon. "
+            "Lead with the real person/community + City & State, mention the CSR/NGO supporter cleanly, "
+            "and end with one simple question."
         ),
     },
 }
@@ -346,11 +347,11 @@ DAILY_SLOT_MATRIX: dict[int, tuple[SlotBlueprint, ...]] = {
         SlotBlueprint(
             id="reel",
             slot="19:00",
-            title="Quick Feel-Good Reel",
+            title="Community Impact Reel",
             category="feel_good_quick",
             media_type="reel",
-            tag_default="GOOD NEWS INDIA",
-            pillar="Crisp, uplifting everyday Indian kindness, student win, or community joy Reel (18-24s) that makes viewers smile instantly",
+            tag_default="REAL IMPACT",
+            pillar="20-30s Indian NGO or CSR community impact story built around a real person/community in a specific City & State (company/NGO as supporter)",
             voice_style="relatable_question",
         ),
         SlotBlueprint(
@@ -536,11 +537,11 @@ DAILY_SLOT_MATRIX: dict[int, tuple[SlotBlueprint, ...]] = {
         SlotBlueprint(
             id="p2",
             slot="13:00",
-            title="Feel-Good Sunday Card",
+            title="Community Impact Card",
             category="feel_good_sunday",
             media_type="image",
-            tag_default="SUNDAY GOOD NEWS",
-            pillar="Warm, uplifting Sunday human-interest story — everyday generosity, animal care, senior joy, or neighbourhood warmth in India",
+            tag_default="COMMUNITY IMPACT",
+            pillar="Warm Sunday Indian CSR, NGO, or real community impact story built around a real person/community in a specific City & State (company/NGO as supporter)",
             voice_style="relatable_question",
         ),
         SlotBlueprint(
@@ -726,22 +727,17 @@ def load_brand_config(brand_name: str) -> dict[str, Any]:
 
 
 def clean_caption(caption: str) -> str:
-    """Strip Source/Sources/Representative photo/footage lines per owner rule (23 Dec 2026)."""
+    """Strip banned 'Representative photo/footage' lines while keeping genuine Photo/Source credits."""
     cleaned: list[str] = []
     for line in caption.splitlines():
         low = line.strip().lower()
         if (
-            low.startswith("source:")
-            or low.startswith("sources:")
-            or low.startswith("source & photo:")
-            or low.startswith("photo:")
-            or low.startswith("photo credit:")
-            or low.startswith("video credit:")
-            or low.startswith("credit:")
-            or low.startswith("representative photo")
+            low.startswith("representative photo")
             or low.startswith("representative footage")
             or low.startswith("representative visual")
             or low.startswith("representative image")
+            or "representative photo" in low
+            or "representative footage" in low
         ):
             continue
         cleaned.append(line)

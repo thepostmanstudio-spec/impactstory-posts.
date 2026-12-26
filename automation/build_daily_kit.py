@@ -21,6 +21,9 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
+import re
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -44,9 +47,7 @@ from automation.config import (
 )
 from automation.media_fetcher import (
     DownloadedMedia,
-    PexelsClient,
     VoiceoverResult,
-    WikimediaCommonsClient,
     generate_voiceover,
     try_download_primary_photo,
     try_fetch_original_article_photo,
@@ -65,55 +66,158 @@ from automation.research import DailyKitPlan, research_daily_kit
 
 _clean_caption = clean_caption
 
-# Safe short-keyword fallback queries for Wikimedia Commons if topic-specific search returns zero hits
-_SAFE_WIKIMEDIA_SHORT_KEYWORDS: tuple[str, ...] = (
-    "India solar",
-    "India village",
-    "India students",
-    "India women",
-    "India agriculture",
-    "India nature",
+_CHILD_CONSENT_KEYWORDS: tuple[str, ...] = (
+    "child", "children", "kid", "kids", "bachch", "bacch",
+    "schoolgirl", "schoolboy", "schoolchild", "primary school",
+    "anganwadi", "balika", "balak", "orphan", "minor",
+    "toddler", "infant", "nanhi kali",
 )
 
 
-def _fetch_photo_with_wikimedia_fallback(
+def _find_owned_local_media(date_str: str, slot_prefix: str) -> Path | None:
+    """Look for owner-supplied real photos inside media/<YYYY-MM-DD>/<slot_prefix>.*."""
+    day_dir = MEDIA_DIR / date_str
+    if not day_dir.exists():
+        return None
+    for ext in (".jpg", ".jpeg", ".png", ".webp"):
+        cand = day_dir / f"{slot_prefix}{ext}"
+        if cand.exists() and cand.is_file():
+            return cand
+    return None
+
+
+def _fetch_real_story_photo(
     *,
+    date_str: str,
+    slot_id: str,
     real_photo_url: str | None,
     real_photo_credit: str | None,
     source_urls: list[str],
-    queries: list[str],
-    pexels: PexelsClient,
-    wikimedia: WikimediaCommonsClient,
     dest_dir: Path,
-    filename: str = "photo.jpg",
-    fallback_media: DownloadedMedia | None = None,
-) -> DownloadedMedia:
-    """Fetch a real photo via original URL -> article og:image -> Pexels -> Wikimedia short-keyword fallback."""
+    local_override: str | None = None,
+) -> tuple[DownloadedMedia | None, str]:
+    """Fetch ONLY real photos of the actual story (owned local -> story URL -> verified article image).
+
+    Unrelated stock photos (Pexels/Wikimedia) and AI-generated images are strictly DISABLED.
+    Returns (DownloadedMedia | None, media_origin).
+    """
     dest_dir.mkdir(parents=True, exist_ok=True)
+    if local_override and Path(local_override).exists():
+        return (
+            DownloadedMedia(
+                path=Path(local_override),
+                is_photo=True,
+                source_id=f"owned_{slot_id}",
+                source_label=real_photo_credit or "The Impact Story / Owned",
+                source_url="",
+                is_representative=False,
+            ),
+            "owned_local",
+        )
+
+    owned_path = _find_owned_local_media(date_str, slot_id)
+    if owned_path is not None:
+        return (
+            DownloadedMedia(
+                path=owned_path,
+                is_photo=True,
+                source_id=f"owned_{slot_id}",
+                source_label=real_photo_credit or "The Impact Story / Owned",
+                source_url="",
+                is_representative=False,
+            ),
+            "owned_local",
+        )
+
     media = try_download_primary_photo(real_photo_url, dest_dir, real_photo_credit)
-    if media is None and source_urls:
+    if media is not None:
+        return media, "source_article"
+
+    if source_urls:
         media = try_fetch_original_article_photo(source_urls, dest_dir, real_photo_credit)
-    if media is None and pexels.api_key:
+        if media is not None:
+            return media, "source_article"
+
+    return None, "missing"
+
+
+def _detect_identifiable_children(
+    *,
+    plan_flagged: bool,
+    plan_note: str,
+    texts: list[str],
+    image_paths: list[Path] | None = None,
+) -> tuple[bool, str]:
+    """Flag any identifiable children for manual owner consent check before publishing.
+
+    Combines Gemini plan metadata, keyword heuristics, and (when GEMINI_API_KEY is set)
+    a quick visual check on the actual fetched photo(s).
+    """
+    reasons: list[str] = []
+    if plan_flagged:
+        reasons.append(plan_note.strip() or "Research plan flagged identifiable children/minors.")
+
+    joined = " ".join(t for t in texts if t).lower()
+    matched_kws = [kw for kw in _CHILD_CONSENT_KEYWORDS if kw in joined]
+    if matched_kws:
+        reasons.append(f"Story mentions children/minors ({', '.join(matched_kws[:3])}).")
+
+    # Optional visual verification on actual story photo(s) when GEMINI_API_KEY is available
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if api_key and image_paths and not reasons:
         try:
-            media = pexels.fetch_photo(queries, dest_dir, filename=filename)
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=api_key, http_options={"timeout": 30_000})
+            for img_p in image_paths[:2]:
+                if not img_p.exists():
+                    continue
+                img_bytes = img_p.read_bytes()
+                resp = client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=[
+                        types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"),
+                        (
+                            "Does this photograph show any identifiable human child or minor (under 18) "
+                            "whose face is visible? Reply ONLY with YES or NO."
+                        ),
+                    ],
+                )
+                ans = (getattr(resp, "text", "") or "").strip().upper()
+                if ans.startswith("YES"):
+                    reasons.append(f"Visual check detected identifiable child face in {img_p.name}.")
+                    break
         except Exception:
-            media = None
-    if media is None:
-        # Try topic queries first, then guaranteed short-keyword Wikimedia fallback queries
-        try:
-            media = wikimedia.fetch_photo(queries, dest_dir, filename=filename)
-        except Exception:
-            media = None
-    if media is None:
-        try:
-            media = wikimedia.fetch_photo(list(_SAFE_WIKIMEDIA_SHORT_KEYWORDS), dest_dir, filename=filename)
-        except Exception:
-            media = None
-    if media is None and fallback_media is not None:
-        return fallback_media
-    if media is None:
-        raise RuntimeError(f"Could not fetch a real photo even after Wikimedia short-keyword fallback for {queries}")
-    return media
+            pass
+
+    if reasons:
+        return True, " ".join(reasons)
+    return False, ""
+
+
+def _probe_clip_duration(path: Path) -> float:
+    try:
+        out = subprocess.check_output(
+            [
+                "ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "csv=p=0", str(path),
+            ],
+            stdin=subprocess.DEVNULL,
+            timeout=15,
+            text=True,
+        ).strip()
+        return max(0.0, float(out))
+    except Exception:
+        return 0.0
+
+
+def _overlap_ratio(a: str, b: str) -> float:
+    wa = set(re.findall(r"[a-z0-9]+", a.lower()))
+    wb = set(re.findall(r"[a-z0-9]+", b.lower()))
+    if not wa or not wb:
+        return 0.0
+    return len(wa & wb) / float(min(len(wa), len(wb)))
 
 
 def _align_phrases_and_shots(
@@ -122,36 +226,69 @@ def _align_phrases_and_shots(
     clips: list[DownloadedMedia],
     vo_offset: float = 0.25,
 ) -> tuple[float, float, list[ShotSpec], list[PhraseSpec], list[CounterSpec], tuple[float, float]]:
-    """Compute crisp timings for shots, captions, counters, and name card aligned to VO (18-28s total)."""
-    # Keep total Reel tightly paced at 18.0 .. 28.0 seconds (human-first hook in first 1.5s)
-    speech_dur = max(15.2, min(25.1, vo.duration_s))
-    end_card_start = round(vo_offset + speech_dur + 0.35, 2)
-    total_dur = round(min(28.0, max(18.0, end_card_start + 2.0)), 2)
-    end_card_start = round(total_dur - 2.0, 2)
+    """Compute crisp timings for Reel beats (20-30s short updates; 60-90s human stories only if enough real video exists).
 
-    # Phrase timings: distribute proportionally by word count across [vo_offset, end_card_start - 0.15]
-    raw_phrases = plan.reel.caption_phrases
+    Strictly enforces:
+    - First 2.0s opening hook (`hook_end = 2.0`)
+    - Subtitles start AFTER `hook_end` and never repeat `hook_lines`
+    - Ends cleanly on the One Question beat (NO logo outro: `end_card_start = total_dur`)
+    """
+    hook_end = 2.0
+    real_videos = [c for c in clips if not c.is_photo]
+    total_raw_video_s = sum(_probe_clip_duration(c.path) for c in real_videos)
+    # 60-90s human story mode ONLY when >= 4 real video clips totalling >= 55s of authentic footage exist
+    allow_long_story = len(real_videos) >= 4 and total_raw_video_s >= 55.0
+
+    if allow_long_story:
+        base_dur = vo.duration_s + vo_offset + 1.5 if vo.mp3_path else min(85.0, max(60.0, total_raw_video_s))
+        total_dur = round(min(90.0, max(60.0, base_dur)), 2)
+    else:
+        base_dur = (vo.duration_s + vo_offset + 1.0) if vo.mp3_path else 24.0
+        total_dur = round(min(30.0, max(20.0, base_dur)), 2)
+
+    # No logo outro: end_card_start sits at total_dur so Reel ends on real footage + One Question
+    end_card_start = total_dur
+
+    # Filter out any phrase that repeats hook_lines; append closing_question as the final on-screen beat
+    hook_blob = " ".join(plan.reel.hook_lines or [])
+    filtered_phrases: list[tuple[str, list[str]]] = []
+    for p in plan.reel.caption_phrases:
+        txt = p.text.strip()
+        if not txt:
+            continue
+        if hook_blob and _overlap_ratio(txt, hook_blob) >= 0.65:
+            continue
+        filtered_phrases.append((txt, list(p.highlight_words)))
+
+    closing_q = (plan.reel.closing_question or "").strip()
+    if closing_q:
+        if not filtered_phrases or _overlap_ratio(filtered_phrases[-1][0], closing_q) < 0.6:
+            filtered_phrases.append((closing_q, []))
+
+    # Start on-screen text strictly AFTER the 2.0s opening hook
+    phrase_start = hook_end + 0.15
     phrase_specs: list[PhraseSpec] = []
-    if raw_phrases:
-        counts = [max(1, len(p.text.split())) for p in raw_phrases]
+    if filtered_phrases:
+        counts = [max(2, len(txt.split())) for txt, _ in filtered_phrases]
         total_w = sum(counts)
-        usable_span = max(8.0, (end_card_start - 0.2) - vo_offset)
-        cur_t = vo_offset
-        for ph, wc in zip(raw_phrases, counts):
+        usable_span = max(8.0, (total_dur - 0.35) - phrase_start)
+        cur_t = phrase_start
+        for idx, ((txt, hi), wc) in enumerate(zip(filtered_phrases, counts)):
             seg = usable_span * (wc / total_w)
+            seg_end = (total_dur - 0.2) if idx == len(filtered_phrases) - 1 else min(total_dur - 0.25, cur_t + seg - 0.08)
             phrase_specs.append(
                 PhraseSpec(
-                    text=ph.text.strip(),
+                    text=txt,
                     start=round(cur_t, 2),
-                    end=round(min(end_card_start - 0.1, cur_t + seg - 0.08), 2),
-                    highlight_words=list(ph.highlight_words),
+                    end=round(max(cur_t + 0.8, seg_end), 2),
+                    highlight_words=hi,
                 )
             )
             cur_t += seg
 
-    # Shot timeline: cut briskly every ~2.2-3.5 seconds across total_dur
+    # Shot timeline using ONLY real story clips/photos
     shot_specs: list[ShotSpec] = []
-    num_shots = max(len(clips), 6)
+    num_shots = max(len(clips), 4 if not allow_long_story else len(clips))
     shot_len = total_dur / num_shots
     for i in range(num_shots):
         media = clips[i % len(clips)]
@@ -170,26 +307,39 @@ def _align_phrases_and_shots(
             )
         )
 
-    # Hook card: 0.0 .. 1.8s (human story in first 1.5s!); Name card: 2.0 .. 5.0s; Counters spread cleanly after
-    name_window = (2.0, min(5.0, end_card_start - 3.2))
+    # Lower-third name/place card after hook (2.15 .. 5.2s); verified counters during Result beat
+    name_window = (hook_end + 0.15, min(hook_end + 3.2, total_dur - 4.0))
     counters: list[CounterSpec] = []
     if plan.reel.counters:
-        c_start = name_window[1] + 0.35
-        c_end_limit = max(c_start + 2.8, end_card_start - 2.2)
+        c_start = name_window[1] + 0.4
+        c_end_limit = max(c_start + 2.5, total_dur - 3.5)
         c_span = (c_end_limit - c_start) / len(plan.reel.counters)
         for idx, c in enumerate(plan.reel.counters):
             a = round(c_start + idx * c_span, 2)
-            b = round(min(c_end_limit, a + max(2.2, c_span - 0.2)), 2)
+            b = round(min(c_end_limit, a + max(2.0, c_span - 0.2)), 2)
             counters.append(CounterSpec(start=a, end=b, value=c.value, label=c.label))
 
     return total_dur, end_card_start, shot_specs, phrase_specs, counters, name_window
+
+
+def _format_slot_flags(item: dict[str, Any]) -> str:
+    notes: list[str] = []
+    if item.get("consent_check_required") and not item.get("consent_approved"):
+        notes.append(
+            f"\n> 🚨 **CHILD CONSENT CHECK REQUIRED (AUTO-HELD):** {item.get('hold_reason') or 'Identifiable children detected — review and approve consent before publishing.'}\n"
+        )
+    elif item.get("status") == "hold":
+        notes.append(
+            f"\n> ⚠️ **AUTO-HELD:** {item.get('hold_reason') or 'Held for manual owner review.'}\n"
+        )
+    return "".join(notes)
 
 
 def _write_post_guide(
     target_date: dt.date,
     plan: DailyKitPlan,
     pub_doc: dict[str, Any],
-    vo: VoiceoverResult,
+    vo: VoiceoverResult | None,
     bed_label: str,
     qc_summary: dict[str, Any],
     out_path: Path,
@@ -204,89 +354,121 @@ def _write_post_guide(
 
     by_id = {it["id"]: it for it in pub_doc["items"]}
     p1_item = by_id["p1"]
-    p1_urls = p1_item.get("media", [raw_github_url(f"posts/{d_str}/p1.png")])
-    is_carousel = p1_item.get("type") == "carousel" and len(p1_urls) > 1
-    p1_type_label = f"Carousel ({len(p1_urls)} slides)" if is_carousel else "Post (1 image)"
-    p1_files_md = " · ".join(f"[{Path(u).name}]({u})" for u in p1_urls)
+    p2_item = by_id["p2"]
+    reel_item = by_id["reel"]
+    story_item = by_id["story"]
 
-    p2_url = raw_github_url(f"posts/{d_str}/p2.png")
+    p1_urls = p1_item.get("media") or []
+    is_carousel = p1_item.get("type") == "carousel" and len(p1_urls) > 1
+    p1_type_label = f"Carousel ({len(p1_urls)} slides)" if is_carousel else "Poster (1080x1350)"
+    p1_files_md = " · ".join(f"[{Path(u).name}]({u})" for u in p1_urls) if p1_urls else "_Held — awaiting real story photo_"
+
+    p2_urls = p2_item.get("media") or []
+    p2_files_md = f"[p2.png]({p2_urls[0]})" if p2_urls else "_Held — awaiting real story photo_"
     story_mid_url = raw_github_url(f"posts/{d_str}/story_mid.png")
-    reel_url = raw_github_url(f"posts/{d_str}/reel.mp4")
-    cover_url = raw_github_url(f"posts/{d_str}/reel_cover.png")
-    story_url = raw_github_url(f"posts/{d_str}/story.png")
+    reel_urls = reel_item.get("media") or []
+    reel_files_md = (
+        f"[reel.mp4]({reel_urls[0]}) · **Cover:** [reel_cover.png]({reel_item.get('cover', '')})"
+        if reel_urls
+        else "_Held — awaiting real story footage_"
+    )
+    story_urls = story_item.get("media") or []
+    story_files_md = f"[story.png]({story_urls[0]})" if story_urls else "_Held — awaiting Reel cover_"
 
     single_note = (
-        "\n**Warning:** Single source only — reply `/hold p1` on Telegram or run the `Hold Item` workflow if you want to skip 09:00.\n"
+        "\n> **Warning:** Single source only — verify numbers or keep on hold until confirmed.\n"
         if plan.feed_post.single_source_warning
         else ""
     )
     eng_list = " · ".join(f"{i}. {acc}" for i, acc in enumerate(plan.engagement_accounts[:10], start=1))
 
-    md = f"""# Posting kit — {nice_date} (5 dynamic IST slots · auto-publishes unless held)
+    p1_tags = ", ".join(p1_item.get("accounts_to_tag") or plan.feed_post.accounts_to_tag or plan.feed_post.organization_handles) or "—"
+    p2_tags = ", ".join(p2_item.get("accounts_to_tag") or plan.midday_card.accounts_to_tag or plan.midday_card.organization_handles) or "—"
+    reel_tags = ", ".join(reel_item.get("accounts_to_tag") or plan.reel.accounts_to_tag or plan.reel.organization_handles) or "—"
 
-Everything goes live automatically on Instagram **@theimpactstory** and Facebook Page **The Impact Story** via GitHub Actions (checking dynamically every 30 minutes against `publish.json` slot times). To stop any item before its slot, send `/hold` on Telegram or set `"status": "hold"` in `posts/{d_str}/publish.json`.
+    reel_dur = qc_summary["reel"].get("duration_s", 0)
+    vo_line = f"{vo.voice_name} (`{vo.voice_id}`) — {vo.picked_note}" if vo else "Optional VO omitted (large text + real sound / licensed music)"
 
-| Time (IST) | Slot Format | Category | Item |
-|---|---|---|---|
-| {p1_bp.slot} | {p1_bp.title} ({p1_type_label}) | `{p1_bp.category}` | {plan.feed_post.headline.replace('*', '')} |
-| {p2_bp.slot} | {p2_bp.title} | `{p2_bp.category}` | {plan.midday_card.headline.replace('*', '')} |
-| {mid_story_bp.slot} | {mid_story_bp.title} | `{mid_story_bp.category}` | {plan.afternoon_story.headline.replace('*', '')} |
-| {reel_bp.slot} | {reel_bp.title} ({qc_summary['reel']['duration_s']} s) | `{reel_bp.category}` | {plan.reel.topic} |
-| {reel_story_bp.slot} | {reel_story_bp.title} | `{reel_story_bp.category}` | NEW REEL card |
+    md = f"""# Posting kit — {nice_date} (5 dynamic IST slots · Hinglish · Real Story Media Only)
 
-## 1) {p1_bp.slot} · Instagram + Facebook · {p1_bp.title} ({p1_type_label}) — {plan.feed_post.tag}
-**Voice style:** `{p1_bp.voice_style}` · **Files:** {p1_files_md}
-{single_note}
-**Caption:**
+Everything runs on the 5-slot IST schedule (`09:00 / 13:00 / 16:30 / 19:00 / 20:30`). Items flagged for **identifiable children** or **missing real story media** are automatically set to `"status": "hold"` until you approve/upload.
+
+| Time (IST) | Slot Format | Status | Location (City, State) | Item |
+|---|---|---|---|---|
+| {p1_bp.slot} | {p1_bp.title} ({p1_type_label}) | `{p1_item['status']}` | {plan.feed_post.city}, {plan.feed_post.state} | {plan.feed_post.headline.replace('*', '')} |
+| {p2_bp.slot} | {p2_bp.title} | `{p2_item['status']}` | {plan.midday_card.city}, {plan.midday_card.state} | {plan.midday_card.headline.replace('*', '')} |
+| {mid_story_bp.slot} | {mid_story_bp.title} | `{by_id['story_mid']['status']}` | India | {plan.afternoon_story.headline.replace('*', '')} |
+| {reel_bp.slot} | {reel_bp.title} ({reel_dur} s) | `{reel_item['status']}` | {plan.reel.city}, {plan.reel.state} | {plan.reel.topic} |
+| {reel_story_bp.slot} | {reel_story_bp.title} | `{story_item['status']}` | {plan.reel.city}, {plan.reel.state} | NEW REEL card |
+
+## 1) {p1_bp.slot} · Instagram + Facebook · {p1_bp.title} ({p1_type_label})
+- **Status:** `{p1_item['status']}` · **Files:** {p1_files_md}
+- **Location:** {plan.feed_post.city}, {plan.feed_post.state} · **Suggested IG Location Tag:** `{plan.feed_post.instagram_location_tag}`
+- **Suggested Accounts to Tag:** {p1_tags}
+- **Photo Credit / Source:** {plan.feed_post.real_photo_credit or '—'} | {plan.feed_post.source_label}
+{_format_slot_flags(p1_item)}{single_note}
+**Caption (Hinglish):**
 ```text
 {plan.feed_post.caption}
 ```
 **Sources:** {', '.join(plan.feed_post.source_urls)}
-**Settings:** AI label **OFF** (real photo).
 
-## 2) {p2_bp.slot} · Instagram + Facebook · {p2_bp.title} — {plan.midday_card.tag}
-**Voice style:** `{p2_bp.voice_style}` · **File:** [p2.png]({p2_url})
-
-**Caption:**
+## 2) {p2_bp.slot} · Instagram + Facebook · {p2_bp.title}
+- **Status:** `{p2_item['status']}` · **File:** {p2_files_md}
+- **Location:** {plan.midday_card.city}, {plan.midday_card.state} · **Suggested IG Location Tag:** `{plan.midday_card.instagram_location_tag}`
+- **Suggested Accounts to Tag:** {p2_tags}
+- **Photo Credit / Source:** {plan.midday_card.real_photo_credit or '—'} | {plan.midday_card.source_label}
+{_format_slot_flags(p2_item)}
+**Caption (Hinglish):**
 ```text
 {plan.midday_card.caption}
 ```
 **Sources:** {', '.join(plan.midday_card.source_urls)}
-**Settings:** AI label **OFF** (real photo).
 
-## 3) {mid_story_bp.slot} · Instagram + Facebook · {mid_story_bp.title} — {plan.afternoon_story.tag}
-**File:** [story_mid.png]({story_mid_url})
-**Headline:** {plan.afternoon_story.headline.replace('*', '')}
-**Options:** {' · '.join(plan.afternoon_story.options) if plan.afternoon_story.options else plan.afternoon_story.cta_text}
+## 3) {mid_story_bp.slot} · Instagram + Facebook · {mid_story_bp.title}
+- **File:** [story_mid.png]({story_mid_url})
+- **Headline:** {plan.afternoon_story.headline.replace('*', '')}
+- **Options:** {' · '.join(plan.afternoon_story.options) if plan.afternoon_story.options else plan.afternoon_story.cta_text}
 
-## 4) {reel_bp.slot} · Instagram + Facebook · {reel_bp.title} ({qc_summary['reel']['duration_s']} s)
-**Voice style:** `{reel_bp.voice_style}` · **File:** [reel.mp4]({reel_url}) · **Cover:** [reel_cover.png]({cover_url})
-**Voiceover:** {vo.voice_name} (`{vo.voice_id}`) — {vo.picked_note}
-**Music:** {bed_label} (non-AI, sidechain-ducked). Add music in app: **NO**.
-
-**Caption:**
+## 4) {reel_bp.slot} · Instagram + Facebook · {reel_bp.title} ({reel_dur} s)
+- **Status:** `{reel_item['status']}` · **File:** {reel_files_md}
+- **Location:** {plan.reel.city}, {plan.reel.state} · **Suggested IG Location Tag:** `{plan.reel.instagram_location_tag}`
+- **Suggested Accounts to Tag:** {reel_tags}
+- **Structure:** Hook -> Problem -> Turning Point -> Result -> One Question (NO logo outro)
+- **Voiceover (optional):** {vo_line}
+- **Music:** {bed_label} (licensed/procedural).
+{_format_slot_flags(reel_item)}
+**Caption (Hinglish):**
 ```text
 {plan.reel.caption}
 ```
 **Sources:** {', '.join(plan.reel.source_urls)}
-**Settings:** AI label **OFF** (real footage). Share to feed: **ON**.
 
 ## 5) {reel_story_bp.slot} · Instagram + Facebook · {reel_story_bp.title}
-**File:** [story.png]({story_url}) — Reel cover framed on series colour with `NEW REEL` pill.
+- **Status:** `{story_item['status']}` · **File:** {story_files_md}
 
 ## Automated QC
-- **09:00 Post (`p1`):** {qc_summary['p1']['width']}x{qc_summary['p1']['height']} PNG ({qc_summary['p1'].get('slides', 1)} slide(s))
-- **13:00 Card (`p2`):** {qc_summary['p2']['width']}x{qc_summary['p2']['height']} PNG
+- **09:00 Post (`p1`):** {qc_summary['p1'].get('width', 0)}x{qc_summary['p1'].get('height', 0)} PNG ({qc_summary['p1'].get('slides', 0)} slide(s), status=`{p1_item['status']}`)
+- **13:00 Card (`p2`):** {qc_summary['p2'].get('width', 0)}x{qc_summary['p2'].get('height', 0)} PNG (status=`{p2_item['status']}`)
 - **16:30 Interactive Story (`story_mid`):** {qc_summary['story_mid']['width']}x{qc_summary['story_mid']['height']} PNG
-- **19:00 Reel (`reel`):** {qc_summary['reel']['width']}x{qc_summary['reel']['height']} @ {qc_summary['reel']['fps']} fps, {qc_summary['reel']['duration_s']} s, {qc_summary['reel']['size_mb']} MB, audio={qc_summary['reel']['has_audio']}
-- **20:30 Story (`story`):** {qc_summary['story']['width']}x{qc_summary['story']['height']} PNG
+- **19:00 Reel (`reel`):** {qc_summary['reel'].get('width', 0)}x{qc_summary['reel'].get('height', 0)} @ {qc_summary['reel'].get('fps', '—')} fps, {reel_dur} s, {qc_summary['reel'].get('size_mb', 0)} MB (status=`{reel_item['status']}`)
+- **20:30 Story (`story`):** {qc_summary['story'].get('width', 0)}x{qc_summary['story'].get('height', 0)} PNG (status=`{story_item['status']}`)
 
 ## Engagement list (top 3 first)
 {eng_list}
 
-**Photos/clips that would make this better:** {plan.photo_wishlist}
+**Owned/permitted photos or footage that would elevate tomorrow's kit:** {plan.photo_wishlist}
 """
     out_path.write_text(md, encoding="utf-8")
+
+
+def _merge_accounts(primary: list[str], fallback: list[str]) -> list[str]:
+    merged: list[str] = []
+    for raw in list(primary or []) + list(fallback or []):
+        h = str(raw or "").strip()
+        if h and h not in merged:
+            merged.append(h)
+    return merged
 
 
 def build_daily_kit(
@@ -314,14 +496,14 @@ def build_daily_kit(
         stage = "loading recent history"
         history = load_recent_history(target_date)
 
-        # 1. Research or load 5-slot plan
+        # 1. Research or load 5-slot plan (Simple Hinglish, Indian CSR/NGO/community person-first)
         stage = "researching daily 5-slot stories via Gemini"
         if plan_json_path:
             plan = DailyKitPlan.model_validate_json(Path(plan_json_path).read_text(encoding="utf-8"))
         else:
             plan = research_daily_kit(target_date, history["topics"])
 
-        # Sanitize all captions per owner rule (no Source/Representative lines)
+        # Strip any banned "Representative photo/footage" lines while preserving real Photo/Source credits
         plan.feed_post.caption = _clean_caption(plan.feed_post.caption)
         plan.midday_card.caption = _clean_caption(plan.midday_card.caption)
         plan.reel.caption = _clean_caption(plan.reel.caption)
@@ -330,159 +512,185 @@ def build_daily_kit(
         out_dir.mkdir(parents=True, exist_ok=True)
         vo_dir = MEDIA_DIR / d_str
 
+        # Track per-slot status, hold reasons, and child consent flags
+        p1_status, p1_hold_reason, p1_consent_req = "planned", "", False
+        p2_status, p2_hold_reason, p2_consent_req = "planned", "", False
+        reel_status, reel_hold_reason, reel_consent_req = "planned", "", False
+        story_status, story_hold_reason = "planned", ""
+
+        p1_paths: list[Path] = []
+        p1_type = "carousel" if (p1_bp.media_type == "carousel" and len(plan.feed_post.carousel_slides) >= 2) else "image"
+        p1_files: list[str] = []
+        p1_media_urls: list[str] = []
+        p1_path: Path | None = None
+        p2_path: Path | None = None
+        reel_mp4: Path | None = None
+        reel_cover: Path | None = None
+        story_path: Path | None = None
+        vo: VoiceoverResult | None = None
+        bed_id = ""
+        bed_label = ""
+        reel_clips: list[DownloadedMedia] = []
+
         with tempfile.TemporaryDirectory(prefix=f"impactstory_build_{d_str}_") as td:
             scratch = Path(td)
-            pexels = PexelsClient(excluded_ids=history["media_ids"])
-            wikimedia = WikimediaCommonsClient(excluded_ids=history["media_ids"])
 
-            # 2. Fetch 09:00 photo (original -> article og:image -> Pexels -> Wikimedia short-keyword fallback)
-            stage = "fetching 09:00 feed post photo"
-            if local_photo_override:
-                post_media = DownloadedMedia(
-                    path=Path(local_photo_override),
-                    is_photo=True,
-                    source_id="original_local",
-                    source_label="Original photo",
-                    source_url="",
-                    is_representative=False,
-                )
-            else:
-                post_media = _fetch_photo_with_wikimedia_fallback(
-                    real_photo_url=plan.feed_post.real_photo_url,
-                    real_photo_credit=plan.feed_post.real_photo_credit,
-                    source_urls=plan.feed_post.source_urls,
-                    queries=plan.feed_post.pexels_photo_queries,
-                    pexels=pexels,
-                    wikimedia=wikimedia,
-                    dest_dir=scratch / "p1",
-                    filename="p1_photo.jpg",
-                )
-
-            # Render 09:00 post or 5/6-slide carousel
-            stage = "rendering 09:00 feed post / carousel"
-            is_carousel = p1_bp.media_type == "carousel" and len(plan.feed_post.carousel_slides) >= 2
-            if is_carousel:
-                # 6-slide Sunday Top 5 = Cover + 5 wins (include_cta_slide=False)
-                # 5-slide Tue/Thu = Cover + 3 middle + CTA (include_cta_slide=True)
-                include_cta = p1_bp.target_slides != 6
-                max_middle = 5 if not include_cta else max(2, p1_bp.target_slides - 2)
-                chosen_slides = list(plan.feed_post.carousel_slides)[:max_middle]
-
-                extra_photos = try_fetch_original_article_photos(
-                    plan.feed_post.source_urls,
-                    scratch / "carousel_photos",
-                    credit=plan.feed_post.real_photo_credit or "",
-                    limit=len(chosen_slides),
-                )
-                slide_specs: list[dict[str, Any]] = []
-                for idx, sl in enumerate(chosen_slides):
-                    sl_photo: Path | None = None
-                    if idx + 1 < len(extra_photos):
-                        sl_photo = extra_photos[idx + 1].path
-                    elif sl.photo_query and not local_photo_override:
-                        try:
-                            wm_list = wikimedia.fetch_photos(
-                                [sl.photo_query],
-                                scratch / "carousel_wm",
-                                count=1,
-                                prefix=f"sl{idx}",
-                            )
-                            if wm_list:
-                                sl_photo = wm_list[0].path
-                        except Exception:
-                            sl_photo = None
-                    slide_specs.append(
-                        {
-                            "badge": sl.badge,
-                            "headline": sl.headline,
-                            "body": sl.body,
-                            "stat_pill": sl.stat_pill,
-                            "photo_path": sl_photo,
-                        }
-                    )
-                cta_hl = (
-                    "Know someone who *needs* this opportunity?"
-                    if "scholarship" in p1_bp.title.lower() or "benefit" in p1_bp.title.lower()
-                    else "Which CSR story *inspired* you most?"
-                )
-                p1_paths = render_carousel_deck(
-                    cover_photo_path=post_media.path,
-                    cover_headline=plan.feed_post.headline,
-                    cover_body=plan.feed_post.body,
-                    slides=slide_specs,
-                    style=style,
-                    out_dir=out_dir,
-                    tag=plan.feed_post.tag or p1_bp.tag_default,
-                    cta_headline=cta_hl,
-                    include_cta_slide=include_cta,
-                )
-                p1_type = "carousel"
-                p1_files = [p.name for p in p1_paths]
-                p1_media_urls = [raw_github_url(f"posts/{d_str}/{p.name}") for p in p1_paths]
-                p1_path = p1_paths[0]
-            else:
-                p1_path = render_photo_post(
-                    photo_path=post_media.path,
-                    headline=plan.feed_post.headline,
-                    body=plan.feed_post.body,
-                    source_line="",
-                    style=style,
-                    out_path=out_dir / "p1.png",
-                    tag=plan.feed_post.tag or p1_bp.tag_default,
-                )
-                p1_paths = [p1_path]
-                p1_type = "image"
-                p1_files = ["p1.png"]
-                p1_media_urls = [raw_github_url(f"posts/{d_str}/p1.png")]
-
-            # 3. Fetch & render 13:00 Midday Quick Card (p2.png, contrasting palette + Wikimedia fallback)
-            stage = "rendering 13:00 midday card"
-            if local_photo_override:
-                p2_media = post_media
-            else:
-                p2_media = _fetch_photo_with_wikimedia_fallback(
-                    real_photo_url=plan.midday_card.real_photo_url,
-                    real_photo_credit=plan.midday_card.real_photo_credit,
-                    source_urls=plan.midday_card.source_urls,
-                    queries=plan.midday_card.pexels_photo_queries,
-                    pexels=pexels,
-                    wikimedia=wikimedia,
-                    dest_dir=scratch / "p2",
-                    filename="p2_photo.jpg",
-                    fallback_media=post_media,
-                )
-            p2_path = render_photo_post(
-                photo_path=p2_media.path,
-                headline=plan.midday_card.headline,
-                body=plan.midday_card.body,
-                source_line="",
-                style=p2_style,
-                out_path=out_dir / "p2.png",
-                tag=plan.midday_card.tag or p2_bp.tag_default,
+            # 2. Fetch 09:00 REAL story photo ONLY (NO Pexels/Wikimedia stock, NO AI images)
+            stage = "fetching 09:00 real story photo"
+            post_media, p1_origin = _fetch_real_story_photo(
+                date_str=d_str,
+                slot_id="p1",
+                real_photo_url=plan.feed_post.real_photo_url,
+                real_photo_credit=plan.feed_post.real_photo_credit,
+                source_urls=plan.feed_post.source_urls,
+                dest_dir=scratch / "p1",
+                local_override=local_photo_override,
             )
 
-            # 4. Render 16:30 Afternoon Interactive Story (story_mid.png)
-            stage = "rendering 16:30 interactive story"
-            mid_story_photo: Path | None = None
-            if not local_photo_override and plan.afternoon_story.pexels_photo_queries:
-                try:
-                    ms_media = _fetch_photo_with_wikimedia_fallback(
-                        real_photo_url=None,
-                        real_photo_credit=None,
-                        source_urls=[],
-                        queries=plan.afternoon_story.pexels_photo_queries,
-                        pexels=pexels,
-                        wikimedia=wikimedia,
-                        dest_dir=scratch / "story_mid",
-                        filename="story_mid_photo.jpg",
-                        fallback_media=None,
-                    )
-                    mid_story_photo = ms_media.path
-                except Exception:
-                    mid_story_photo = None
-            elif local_photo_override:
-                mid_story_photo = Path(local_photo_override)
+            # Check identifiable children on 09:00 slot
+            p1_consent_req, p1_consent_reason = _detect_identifiable_children(
+                plan_flagged=plan.feed_post.contains_identifiable_children,
+                plan_note=plan.feed_post.children_consent_note,
+                texts=[
+                    plan.feed_post.headline,
+                    plan.feed_post.body,
+                    plan.feed_post.person,
+                    plan.feed_post.caption,
+                    *plan.feed_post.facts,
+                ],
+                image_paths=[post_media.path] if post_media else [],
+            )
 
+            # Render 09:00 post or carousel ONLY if real story photo exists
+            stage = "rendering 09:00 feed post / carousel (1080x1350 white)"
+            if post_media is None:
+                p1_status = "hold"
+                p1_hold_reason = (
+                    "No verified real photo of the actual story found (stock & AI disabled). "
+                    "Add an owned/permitted photo to media/<date>/p1.jpg and rebuild."
+                )
+            else:
+                p1_credit = (plan.feed_post.real_photo_credit or post_media.source_label or "").strip()
+                p1_source = (plan.feed_post.source_label or "").strip()
+                is_carousel = p1_bp.media_type == "carousel" and len(plan.feed_post.carousel_slides) >= 2
+                if is_carousel:
+                    include_cta = p1_bp.target_slides != 6
+                    max_middle = 5 if not include_cta else max(2, p1_bp.target_slides - 2)
+                    chosen_slides = list(plan.feed_post.carousel_slides)[:max_middle]
+
+                    extra_photos = try_fetch_original_article_photos(
+                        plan.feed_post.source_urls,
+                        scratch / "carousel_photos",
+                        credit=p1_credit,
+                        limit=len(chosen_slides) + 1,
+                    )
+                    slide_specs: list[dict[str, Any]] = []
+                    for idx, sl in enumerate(chosen_slides):
+                        owned_sl = _find_owned_local_media(d_str, f"p1_s{idx + 2}")
+                        sl_photo: Path | None = owned_sl
+                        if sl_photo is None and idx + 1 < len(extra_photos):
+                            sl_photo = extra_photos[idx + 1].path
+                        slide_specs.append(
+                            {
+                                "badge": sl.badge,
+                                "headline": sl.headline,
+                                "body": sl.body,
+                                "stat_pill": sl.stat_pill,
+                                "photo_path": sl_photo,
+                                "photo_credit": sl.photo_credit or p1_credit,
+                                "source_label": sl.source_label or p1_source,
+                            }
+                        )
+                    cta_hl = (
+                        "Kya aap kisi aise student ko jaante hain jise yeh help kar sake?"
+                        if "scholarship" in p1_bp.title.lower() or "benefit" in p1_bp.title.lower()
+                        else "Aapke sheher mein aisi kaunsi real impact story hai?"
+                    )
+                    p1_paths = render_carousel_deck(
+                        cover_photo_path=post_media.path,
+                        cover_headline=plan.feed_post.headline,
+                        cover_body=plan.feed_post.body,
+                        slides=slide_specs,
+                        style=style,
+                        out_dir=out_dir,
+                        tag=plan.feed_post.tag or p1_bp.tag_default,
+                        cta_headline=cta_hl,
+                        include_cta_slide=include_cta,
+                        cover_photo_credit=p1_credit,
+                        cover_source_line=p1_source,
+                    )
+                    p1_type = "carousel"
+                    p1_files = [p.name for p in p1_paths]
+                    p1_media_urls = [raw_github_url(f"posts/{d_str}/{p.name}") for p in p1_paths]
+                    p1_path = p1_paths[0]
+                else:
+                    p1_path = render_photo_post(
+                        photo_path=post_media.path,
+                        headline=plan.feed_post.headline,
+                        body=plan.feed_post.body,
+                        source_line=p1_source,
+                        photo_credit=p1_credit,
+                        style=style,
+                        out_path=out_dir / "p1.png",
+                        tag=plan.feed_post.tag or p1_bp.tag_default,
+                    )
+                    p1_paths = [p1_path]
+                    p1_type = "image"
+                    p1_files = ["p1.png"]
+                    p1_media_urls = [raw_github_url(f"posts/{d_str}/p1.png")]
+
+                if p1_consent_req:
+                    p1_status = "hold"
+                    p1_hold_reason = f"Identifiable children flagged — manual consent check required. {p1_consent_reason}"
+
+            # 3. Fetch & render 13:00 Midday Card (p2.png, 1080x1350 white, real story photo ONLY)
+            stage = "rendering 13:00 midday card (1080x1350 white)"
+            p2_media, p2_origin = _fetch_real_story_photo(
+                date_str=d_str,
+                slot_id="p2",
+                real_photo_url=plan.midday_card.real_photo_url,
+                real_photo_credit=plan.midday_card.real_photo_credit,
+                source_urls=plan.midday_card.source_urls,
+                dest_dir=scratch / "p2",
+                local_override=local_photo_override if local_photo_override else None,
+            )
+            p2_consent_req, p2_consent_reason = _detect_identifiable_children(
+                plan_flagged=plan.midday_card.contains_identifiable_children,
+                plan_note=plan.midday_card.children_consent_note,
+                texts=[
+                    plan.midday_card.headline,
+                    plan.midday_card.body,
+                    plan.midday_card.person,
+                    plan.midday_card.caption,
+                    *plan.midday_card.facts,
+                ],
+                image_paths=[p2_media.path] if p2_media else [],
+            )
+            if p2_media is None:
+                p2_status = "hold"
+                p2_hold_reason = (
+                    "No verified real photo of the actual story found (stock & AI disabled). "
+                    "Add an owned/permitted photo to media/<date>/p2.jpg and rebuild."
+                )
+            else:
+                p2_credit = (plan.midday_card.real_photo_credit or p2_media.source_label or "").strip()
+                p2_source = (plan.midday_card.source_label or "").strip()
+                p2_path = render_photo_post(
+                    photo_path=p2_media.path,
+                    headline=plan.midday_card.headline,
+                    body=plan.midday_card.body,
+                    source_line=p2_source,
+                    photo_credit=p2_credit,
+                    style=p2_style,
+                    out_path=out_dir / "p2.png",
+                    tag=plan.midday_card.tag or p2_bp.tag_default,
+                )
+                if p2_consent_req:
+                    p2_status = "hold"
+                    p2_hold_reason = f"Identifiable children flagged — manual consent check required. {p2_consent_reason}"
+
+            # 4. Render 16:30 Afternoon Interactive Story (story_mid.png, clean white typography — zero stock photos)
+            stage = "rendering 16:30 interactive story"
             story_mid_path = render_interactive_story(
                 tag=plan.afternoon_story.tag or mid_story_bp.tag_default,
                 headline=plan.afternoon_story.headline,
@@ -492,139 +700,153 @@ def build_daily_kit(
                 style=mid_story_style,
                 out_path=out_dir / "story_mid.png",
                 story_kind=mid_story_bp.story_kind or "poll",
-                photo_path=mid_story_photo,
+                photo_path=None,
             )
 
-            # 5. Fetch real original photos / clips for 19:00 Reel (with Wikimedia short-keyword fallback!)
-            stage = "fetching 19:00 Reel footage"
-            if local_reel_media_dir:
-                reel_clips: list[DownloadedMedia] = []
-                for p in sorted(Path(local_reel_media_dir).iterdir()):
-                    if p.suffix.lower() in (".mp4", ".mov", ".jpg", ".jpeg", ".png"):
+            # 5. Fetch REAL story footage/photos ONLY for 19:00 Reel (NO Pexels/Wikimedia stock clips!)
+            stage = "fetching 19:00 real story Reel footage"
+            reel_origin = "missing"
+            local_dir_cand = Path(local_reel_media_dir) if local_reel_media_dir else (MEDIA_DIR / d_str / "reel")
+            if local_dir_cand.exists() and local_dir_cand.is_dir():
+                for p in sorted(local_dir_cand.iterdir()):
+                    if p.suffix.lower() in (".mp4", ".mov", ".jpg", ".jpeg", ".png", ".webp"):
                         reel_clips.append(
                             DownloadedMedia(
                                 path=p,
-                                is_photo=p.suffix.lower() in (".jpg", ".jpeg", ".png"),
-                                source_id=p.stem,
-                                source_label=p.name,
+                                is_photo=p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp"),
+                                source_id=f"owned_{p.stem}",
+                                source_label=plan.reel.real_photo_credit or f"Owned media ({p.name})",
                                 source_url="",
                                 is_representative=False,
                             )
                         )
-                if not reel_clips:
-                    raise RuntimeError(f"No media found in {local_reel_media_dir}")
-            else:
+                if reel_clips:
+                    reel_origin = "owned_local"
+
+            if not reel_clips:
                 reel_dir = scratch / "reel"
-                reel_clips = try_fetch_original_article_photos(
-                    plan.reel.source_urls, reel_dir, credit=plan.reel.source_label, limit=4
-                )
-                remaining = max(0, 6 - len(reel_clips))
-                if remaining > 0 and pexels.api_key:
-                    try:
-                        reel_clips.extend(
-                            pexels.fetch_reel_clips(plan.reel.pexels_video_queries, reel_dir, count=remaining)
+                if plan.reel.real_photo_url:
+                    prim = try_download_primary_photo(plan.reel.real_photo_url, reel_dir, plan.reel.real_photo_credit)
+                    if prim is not None:
+                        reel_clips.append(prim)
+                if plan.reel.source_urls:
+                    reel_clips.extend(
+                        try_fetch_original_article_photos(
+                            plan.reel.source_urls, reel_dir, credit=plan.reel.real_photo_credit or plan.reel.source_label, limit=6
                         )
-                    except Exception:
-                        pass
-                remaining = max(0, 6 - len(reel_clips))
-                if remaining > 0:
-                    try:
-                        reel_clips.extend(
-                            wikimedia.fetch_photos(
-                                plan.reel.pexels_video_queries,
-                                reel_dir,
-                                count=remaining,
-                                prefix="wm_reel",
-                            )
-                        )
-                    except Exception:
-                        pass
-                remaining = max(0, 6 - len(reel_clips))
-                if remaining > 0:
-                    try:
-                        reel_clips.extend(
-                            wikimedia.fetch_photos(
-                                list(_SAFE_WIKIMEDIA_SHORT_KEYWORDS),
-                                reel_dir,
-                                count=remaining,
-                                prefix="wm_safe",
-                            )
-                        )
-                    except Exception:
-                        pass
-                if not reel_clips:
-                    # Last-resort safety net: reuse already-downloaded real kit photos so build never crashes
-                    reel_clips = [post_media, p2_media]
+                    )
+                if reel_clips:
+                    reel_origin = "source_article"
 
-            # 6. Generate VO (ElevenLabs eleven_v4, 2 takes) or fallback
-            stage = "generating ElevenLabs voiceover"
-            if skip_voiceover:
-                vo = VoiceoverResult(
-                    mp3_path=None,
-                    duration_s=21.0,
-                    word_timings=[],
-                    voice_name=plan.reel.voice_key,
-                    voice_id="",
-                    takes_generated=0,
-                    picked_note="Skipped VO by CLI flag (captions-only with music bed).",
+            reel_consent_req, reel_consent_reason = _detect_identifiable_children(
+                plan_flagged=plan.reel.contains_identifiable_children,
+                plan_note=plan.reel.children_consent_note,
+                texts=[
+                    plan.reel.topic,
+                    *plan.reel.hook_lines,
+                    plan.reel.beat_problem,
+                    plan.reel.beat_turning_point,
+                    plan.reel.beat_result,
+                    plan.reel.vo_script,
+                    plan.reel.caption,
+                    *plan.reel.facts,
+                ],
+                image_paths=[c.path for c in reel_clips if c.is_photo][:2],
+            )
+
+            if not reel_clips:
+                reel_status = "hold"
+                reel_hold_reason = (
+                    "No verified real story footage/photos found for 19:00 Reel (unrelated stock clips disabled). "
+                    "Add owned/permitted clips to media/<date>/reel/ and rebuild."
                 )
+                story_status = "hold"
+                story_hold_reason = "Held because 19:00 Reel is awaiting real story footage."
             else:
-                vo = generate_voiceover(plan.reel.vo_script, plan.reel.voice_key, vo_dir, takes=2)
+                # 6. Optional Voiceover (VO is optional; large readable text + real sound / licensed music is fine)
+                stage = "generating optional Reel voiceover"
+                vo_disabled_env = os.getenv("ENABLE_REEL_VOICEOVER", "1").strip().lower() in ("0", "false", "no")
+                if skip_voiceover or vo_disabled_env:
+                    vo = VoiceoverResult(
+                        mp3_path=None,
+                        duration_s=23.0,
+                        word_timings=[],
+                        voice_name="none (text + audio/music)",
+                        voice_id="",
+                        takes_generated=0,
+                        picked_note="VO omitted (optional) — rendered large readable Hinglish text with real sound / licensed music.",
+                    )
+                else:
+                    vo = generate_voiceover(plan.reel.vo_script, plan.reel.voice_key, vo_dir, takes=2)
 
-            # 7. Pick non-repeating music bed (7-day window) & render 19:00 Reel (18-28s)
-            stage = "rendering 19:00 Reel video"
-            bed = pick_music_bed(plan.reel.music_mood, history["music_beds"])
-            bed_id = str(bed["id"])
-            bed_label = str(bed["label"])
+                # 7. Pick non-repeating music bed & render 19:00 Reel (NO logo outro, 2.0s hook, no repeated headline)
+                stage = "rendering 19:00 Reel video (no logo outro)"
+                bed = pick_music_bed(plan.reel.music_mood, history["music_beds"])
+                bed_id = str(bed["id"])
+                bed_label = str(bed["label"])
 
-            total_dur, end_start, shots, phrases, counters, name_window = _align_phrases_and_shots(plan, vo, reel_clips)
-            reel_spec = ReelSpec(
-                total_duration=total_dur,
-                end_card_start=end_start,
-                tag_pill=plan.reel.tag_pill or reel_bp.tag_default,
-                representative_label="",
-                hook_lines=plan.reel.hook_lines,
-                hook_end=1.8,
-                name_card_title=plan.reel.name_card_title,
-                name_card_subtitle=plan.reel.name_card_subtitle,
-                name_card_window=name_window,
-                counters=counters,
-                phrases=phrases,
-                shots=shots,
-                music_bed_id=bed_id,
-                end_credit="",
-                vo_path=str(vo.mp3_path) if vo.mp3_path else None,
-                vo_offset=0.25,
-                cover_at=1.0,
-            )
-            reel_mp4, reel_cover = render_reel(reel_spec, style, out_dir / "reel.mp4", out_dir / "reel_cover.png")
+                total_dur, end_start, shots, phrases, counters, name_window = _align_phrases_and_shots(plan, vo, reel_clips)
+                location_pill = f"{plan.reel.city}, {plan.reel.state}" if (plan.reel.city and plan.reel.state) else (plan.reel.tag_pill or reel_bp.tag_default)
+                reel_spec = ReelSpec(
+                    total_duration=total_dur,
+                    end_card_start=end_start,
+                    tag_pill=location_pill,
+                    representative_label="",
+                    hook_lines=plan.reel.hook_lines[:2],
+                    hook_end=2.0,
+                    name_card_title=plan.reel.name_card_title,
+                    name_card_subtitle=plan.reel.name_card_subtitle,
+                    name_card_window=name_window,
+                    counters=counters,
+                    phrases=phrases,
+                    shots=shots,
+                    music_bed_id=bed_id,
+                    end_credit="",
+                    vo_path=str(vo.mp3_path) if vo.mp3_path else None,
+                    vo_offset=0.25,
+                    cover_at=1.0,
+                    include_end_card=False,
+                    preserve_real_sound=True,
+                )
+                reel_mp4, reel_cover = render_reel(reel_spec, style, out_dir / "reel.mp4", out_dir / "reel_cover.png")
 
-            # 8. Render 20:30 NEW REEL Story framing reel_cover.png
-            stage = "rendering 20:30 NEW REEL Story card"
-            story_path = render_story_card(
-                preview_image_path=reel_cover,
-                style=style,
-                out_path=out_dir / "story.png",
-                pill_label="NEW REEL",
-                cta_text="Tap our profile to watch",
-            )
+                if reel_consent_req:
+                    reel_status = "hold"
+                    reel_hold_reason = f"Identifiable children flagged — manual consent check required. {reel_consent_reason}"
+
+                # 8. Render 20:30 NEW REEL Story framing reel_cover.png
+                stage = "rendering 20:30 NEW REEL Story card"
+                story_path = render_story_card(
+                    preview_image_path=reel_cover,
+                    style=style,
+                    out_path=out_dir / "story.png",
+                    pill_label="NEW REEL",
+                    cta_text="Profile par tap karke poori story dekhein",
+                )
+                if reel_consent_req:
+                    story_status = "hold"
+                    story_hold_reason = "Held with 19:00 Reel pending identifiable children consent check."
 
         # 9. Automated QC verification
         stage = "running automated QC & writing manifests"
-        p1_im = Image.open(p1_path)
-        p2_im = Image.open(p2_path)
+        p1_im = Image.open(p1_path) if p1_path and p1_path.exists() else None
+        p2_im = Image.open(p2_path) if p2_path and p2_path.exists() else None
         sm_im = Image.open(story_mid_path)
-        st_im = Image.open(story_path)
-        reel_qc = probe_video_qc(reel_mp4)
+        st_im = Image.open(story_path) if story_path and story_path.exists() else None
+        reel_qc = probe_video_qc(reel_mp4) if reel_mp4 and reel_mp4.exists() else {"duration_s": 0.0, "size_mb": 0.0, "width": 0, "height": 0, "fps": "—", "has_audio": False}
         qc_summary = {
-            "p1": {"width": p1_im.width, "height": p1_im.height, "slides": len(p1_paths), "type": p1_type},
-            "p2": {"width": p2_im.width, "height": p2_im.height, "type": "image"},
+            "p1": {"width": p1_im.width if p1_im else 0, "height": p1_im.height if p1_im else 0, "slides": len(p1_paths), "type": p1_type},
+            "p2": {"width": p2_im.width if p2_im else 0, "height": p2_im.height if p2_im else 0, "type": "image"},
             "story_mid": {"width": sm_im.width, "height": sm_im.height, "kind": mid_story_bp.story_kind},
-            "story": {"width": st_im.width, "height": st_im.height},
+            "story": {"width": st_im.width if st_im else 0, "height": st_im.height if st_im else 0},
             "reel": reel_qc,
         }
 
-        # 10. Write batch.json (preserves 60d/30d/7d deduplication across both 09:00 and 13:00 posts + Reel)
+        p1_accounts = _merge_accounts(plan.feed_post.accounts_to_tag, plan.feed_post.organization_handles)
+        p2_accounts = _merge_accounts(plan.midday_card.accounts_to_tag, plan.midday_card.organization_handles)
+        reel_accounts = _merge_accounts(plan.reel.accounts_to_tag, plan.reel.organization_handles)
+
+        # 10. Write batch.json
         matrix_summary = [
             {"id": bp.id, "slot": bp.slot, "title": bp.title, "category": bp.category, "voice_style": bp.voice_style}
             for bp in get_daily_matrix_for_date(target_date)
@@ -632,7 +854,9 @@ def build_daily_kit(
         batch_doc: dict[str, Any] = {
             "date": d_str,
             "weekday": target_date.strftime("%A"),
-            "series": f"{style.name} ({style.panel_hex} / {style.pill_hex})",
+            "language": "hinglish",
+            "layout": "1080x1350 plain white editorial",
+            "series": style.name,
             "slot_matrix": matrix_summary,
             "posting": "auto-publish dynamically every 30m at 09:00 / 13:00 / 16:30 / 19:00 / 20:30 IST unless held (see publish.json)",
             "status": "kit ready",
@@ -640,7 +864,8 @@ def build_daily_kit(
                 {
                     "id": "p1",
                     "time": p1_bp.slot,
-                    "format": "carousel" if p1_type == "carousel" else "hero",
+                    "status": p1_status,
+                    "format": "carousel" if p1_type == "carousel" else "poster",
                     "category": p1_bp.category,
                     "voice_style": p1_bp.voice_style,
                     "pillar": p1_bp.pillar,
@@ -648,12 +873,21 @@ def build_daily_kit(
                     "headline": plan.feed_post.headline,
                     "body": plan.feed_post.body,
                     "person": plan.feed_post.person,
-                    "place": plan.feed_post.place,
+                    "supporter": plan.feed_post.supporter,
+                    "city": plan.feed_post.city,
+                    "state": plan.feed_post.state,
+                    "place": f"{plan.feed_post.city}, {plan.feed_post.state}",
+                    "instagram_location_tag": plan.feed_post.instagram_location_tag,
+                    "accounts_to_tag": p1_accounts,
                     "programme": plan.feed_post.programme,
                     "facts": plan.feed_post.facts,
                     "organization_handles": plan.feed_post.organization_handles,
+                    "photo_credit": plan.feed_post.real_photo_credit or (post_media.source_label if post_media else ""),
                     "source": plan.feed_post.source_label,
                     "source_urls": plan.feed_post.source_urls,
+                    "media_origin": p1_origin,
+                    "consent_check_required": p1_consent_req,
+                    "hold_reason": p1_hold_reason,
                     "single_source_warning": plan.feed_post.single_source_warning,
                     "caption": plan.feed_post.caption,
                     "files": p1_files,
@@ -664,14 +898,15 @@ def build_daily_kit(
                             "source": post_media.source_label,
                             "id": post_media.source_id,
                             "url": post_media.source_url,
-                            "representative": post_media.is_representative,
+                            "representative": False,
                         }
-                    ],
+                    ] if post_media else [],
                 },
                 {
                     "id": "p2",
                     "time": p2_bp.slot,
-                    "format": "card",
+                    "status": p2_status,
+                    "format": "poster",
                     "category": p2_bp.category,
                     "voice_style": p2_bp.voice_style,
                     "pillar": p2_bp.pillar,
@@ -679,24 +914,33 @@ def build_daily_kit(
                     "headline": plan.midday_card.headline,
                     "body": plan.midday_card.body,
                     "person": plan.midday_card.person,
-                    "place": plan.midday_card.place,
+                    "supporter": plan.midday_card.supporter,
+                    "city": plan.midday_card.city,
+                    "state": plan.midday_card.state,
+                    "place": f"{plan.midday_card.city}, {plan.midday_card.state}",
+                    "instagram_location_tag": plan.midday_card.instagram_location_tag,
+                    "accounts_to_tag": p2_accounts,
                     "programme": plan.midday_card.programme,
                     "facts": plan.midday_card.facts,
                     "organization_handles": plan.midday_card.organization_handles,
+                    "photo_credit": plan.midday_card.real_photo_credit or (p2_media.source_label if p2_media else ""),
                     "source": plan.midday_card.source_label,
                     "source_urls": plan.midday_card.source_urls,
+                    "media_origin": p2_origin,
+                    "consent_check_required": p2_consent_req,
+                    "hold_reason": p2_hold_reason,
                     "caption": plan.midday_card.caption,
-                    "files": ["p2.png"],
-                    "media": [raw_github_url(f"posts/{d_str}/p2.png")],
+                    "files": ["p2.png"] if p2_path else [],
+                    "media": [raw_github_url(f"posts/{d_str}/p2.png")] if p2_path else [],
                     "photos": [
                         {
                             "page": 1,
                             "source": p2_media.source_label,
                             "id": p2_media.source_id,
                             "url": p2_media.source_url,
-                            "representative": p2_media.is_representative,
+                            "representative": False,
                         }
-                    ],
+                    ] if p2_media else [],
                 },
             ],
             "afternoon_story": {
@@ -711,23 +955,41 @@ def build_daily_kit(
             },
             "reel_today": {
                 "time": reel_bp.slot,
+                "status": reel_status,
                 "category": reel_bp.category,
                 "voice_style": reel_bp.voice_style,
-                "file": "reel.mp4",
-                "media": raw_github_url(f"posts/{d_str}/reel.mp4"),
-                "cover": "reel_cover.png",
+                "file": "reel.mp4" if reel_mp4 else None,
+                "media": raw_github_url(f"posts/{d_str}/reel.mp4") if reel_mp4 else None,
+                "cover": "reel_cover.png" if reel_cover else None,
                 "duration_s": reel_qc["duration_s"],
                 "engine": "automation/reel_renderer.py",
+                "include_logo_outro": False,
                 "topic": plan.reel.topic,
+                "person": plan.reel.person,
+                "supporter": plan.reel.supporter,
+                "city": plan.reel.city,
+                "state": plan.reel.state,
+                "instagram_location_tag": plan.reel.instagram_location_tag,
+                "accounts_to_tag": reel_accounts,
                 "hook": " ".join(plan.reel.hook_lines[:2]),
+                "beats": {
+                    "problem": plan.reel.beat_problem,
+                    "turning_point": plan.reel.beat_turning_point,
+                    "result": plan.reel.beat_result,
+                    "question": plan.reel.closing_question,
+                },
                 "facts": plan.reel.facts,
                 "organization_handles": plan.reel.organization_handles,
+                "source": plan.reel.source_label,
                 "source_urls": plan.reel.source_urls,
+                "media_origin": reel_origin,
+                "consent_check_required": reel_consent_req,
+                "hold_reason": reel_hold_reason,
                 "voiceover": {
-                    "voice": f"{vo.voice_name} ({vo.voice_id})",
+                    "voice": f"{vo.voice_name} ({vo.voice_id})" if vo else "none",
                     "why": plan.reel.voice_reason,
-                    "picked": vo.picked_note,
-                    "file": str(vo.mp3_path.relative_to(MEDIA_DIR.parent)) if vo.mp3_path else None,
+                    "picked": vo.picked_note if vo else "Not rendered",
+                    "file": str(vo.mp3_path.relative_to(MEDIA_DIR.parent)) if (vo and vo.mp3_path) else None,
                     "script": plan.reel.vo_script,
                 },
                 "music_bed_id": bed_id,
@@ -737,52 +999,82 @@ def build_daily_kit(
             },
             "story": {
                 "time": reel_story_bp.slot,
+                "status": story_status,
                 "category": reel_story_bp.category,
-                "file": "story.png",
-                "media": raw_github_url(f"posts/{d_str}/story.png"),
-                "what": "Reel cover framed on series colour with NEW REEL pill",
+                "file": "story.png" if story_path else None,
+                "media": raw_github_url(f"posts/{d_str}/story.png") if story_path else None,
+                "what": "Reel cover framed cleanly on plain white Story card",
             },
             "qc": qc_summary,
         }
         (out_dir / "batch.json").write_text(json.dumps(batch_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-        # 11. Write publish.json with all 5 dynamic IST slots (consumed by automation/publish.py every 30m)
+        # 11. Write publish.json with all 5 dynamic IST slots, local signals, and consent gates
+        def _item_dict(base: dict[str, Any], consent_req: bool, hold_reason: str) -> dict[str, Any]:
+            if consent_req:
+                base["consent_check_required"] = True
+                base["consent_approved"] = False
+            if hold_reason:
+                base["hold_reason"] = hold_reason
+            return base
+
         pub_doc: dict[str, Any] = {
             "date": d_str,
             "timezone": "Asia/Kolkata",
             "rule": (
                 "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose "
-                "slot time is now or earlier today (IST) and whose status is 'planned'. 'hold' = do not post."
+                "slot time is now or earlier today (IST), status is 'planned', and any child consent check is approved. "
+                "'hold' = do not post."
             ),
             "page_lock": {
                 "instagram_user_id": LOCKED_IG_USER_ID,
                 "facebook_page_id": LOCKED_FB_PAGE_ID,
             },
             "items": [
-                {
-                    "id": "p1",
-                    "slot": p1_bp.slot,
-                    "publish_at": p1_bp.slot,
-                    "category": p1_bp.category,
-                    "type": p1_type,
-                    "networks": ["instagram", "facebook"],
-                    "media": p1_media_urls,
-                    "caption": plan.feed_post.caption,
-                    "ai_generated": False,
-                    "status": "planned",
-                },
-                {
-                    "id": "p2",
-                    "slot": p2_bp.slot,
-                    "publish_at": p2_bp.slot,
-                    "category": p2_bp.category,
-                    "type": "image",
-                    "networks": ["instagram", "facebook"],
-                    "media": [raw_github_url(f"posts/{d_str}/p2.png")],
-                    "caption": plan.midday_card.caption,
-                    "ai_generated": False,
-                    "status": "planned",
-                },
+                _item_dict(
+                    {
+                        "id": "p1",
+                        "slot": p1_bp.slot,
+                        "publish_at": p1_bp.slot,
+                        "category": p1_bp.category,
+                        "type": p1_type,
+                        "networks": ["instagram", "facebook"],
+                        "media": p1_media_urls,
+                        "caption": plan.feed_post.caption,
+                        "city": plan.feed_post.city,
+                        "state": plan.feed_post.state,
+                        "instagram_location_tag": plan.feed_post.instagram_location_tag,
+                        "accounts_to_tag": p1_accounts,
+                        "media_origin": p1_origin,
+                        "ai_generated": False,
+                        "is_repost": False,
+                        "status": p1_status,
+                    },
+                    p1_consent_req,
+                    p1_hold_reason,
+                ),
+                _item_dict(
+                    {
+                        "id": "p2",
+                        "slot": p2_bp.slot,
+                        "publish_at": p2_bp.slot,
+                        "category": p2_bp.category,
+                        "type": "image",
+                        "networks": ["instagram", "facebook"],
+                        "media": [raw_github_url(f"posts/{d_str}/p2.png")] if p2_path else [],
+                        "caption": plan.midday_card.caption,
+                        "city": plan.midday_card.city,
+                        "state": plan.midday_card.state,
+                        "instagram_location_tag": plan.midday_card.instagram_location_tag,
+                        "accounts_to_tag": p2_accounts,
+                        "media_origin": p2_origin,
+                        "ai_generated": False,
+                        "is_repost": False,
+                        "status": p2_status,
+                    },
+                    p2_consent_req,
+                    p2_hold_reason,
+                ),
                 {
                     "id": "story_mid",
                     "slot": mid_story_bp.slot,
@@ -793,35 +1085,51 @@ def build_daily_kit(
                     "media": [raw_github_url(f"posts/{d_str}/story_mid.png")],
                     "caption": "",
                     "ai_generated": False,
+                    "is_repost": False,
                     "status": "planned",
                 },
-                {
-                    "id": "reel",
-                    "slot": reel_bp.slot,
-                    "publish_at": reel_bp.slot,
-                    "category": reel_bp.category,
-                    "type": "reel",
-                    "networks": ["instagram", "facebook"],
-                    "media": [raw_github_url(f"posts/{d_str}/reel.mp4")],
-                    "cover": raw_github_url(f"posts/{d_str}/reel_cover.png"),
-                    "cover_offset_ms": 1000,
-                    "share_to_feed": True,
-                    "caption": plan.reel.caption,
-                    "ai_generated": False,
-                    "status": "planned",
-                },
-                {
-                    "id": "story",
-                    "slot": reel_story_bp.slot,
-                    "publish_at": reel_story_bp.slot,
-                    "category": reel_story_bp.category,
-                    "type": "story",
-                    "networks": ["instagram", "facebook"],
-                    "media": [raw_github_url(f"posts/{d_str}/story.png")],
-                    "caption": "",
-                    "ai_generated": False,
-                    "status": "planned",
-                },
+                _item_dict(
+                    {
+                        "id": "reel",
+                        "slot": reel_bp.slot,
+                        "publish_at": reel_bp.slot,
+                        "category": reel_bp.category,
+                        "type": "reel",
+                        "networks": ["instagram", "facebook"],
+                        "media": [raw_github_url(f"posts/{d_str}/reel.mp4")] if reel_mp4 else [],
+                        "cover": raw_github_url(f"posts/{d_str}/reel_cover.png") if reel_cover else "",
+                        "cover_offset_ms": 1000,
+                        "share_to_feed": True,
+                        "caption": plan.reel.caption,
+                        "city": plan.reel.city,
+                        "state": plan.reel.state,
+                        "instagram_location_tag": plan.reel.instagram_location_tag,
+                        "accounts_to_tag": reel_accounts,
+                        "media_origin": reel_origin,
+                        "ai_generated": False,
+                        "is_repost": False,
+                        "status": reel_status,
+                    },
+                    reel_consent_req,
+                    reel_hold_reason,
+                ),
+                _item_dict(
+                    {
+                        "id": "story",
+                        "slot": reel_story_bp.slot,
+                        "publish_at": reel_story_bp.slot,
+                        "category": reel_story_bp.category,
+                        "type": "story",
+                        "networks": ["instagram", "facebook"],
+                        "media": [raw_github_url(f"posts/{d_str}/story.png")] if story_path else [],
+                        "caption": "",
+                        "ai_generated": False,
+                        "is_repost": False,
+                        "status": story_status,
+                    },
+                    False,
+                    story_hold_reason,
+                ),
             ],
         }
         if plan.feed_post.single_source_warning:
@@ -832,26 +1140,30 @@ def build_daily_kit(
         # 12. Write POST_GUIDE.md
         _write_post_guide(target_date, plan, pub_doc, vo, bed_label, qc_summary, out_dir / "POST_GUIDE.md")
 
-        # 13. Notify owner for review before 08:30 IST
+        # 13. Notify owner for review before 08:30 IST (including any child consent / missing real media holds)
         if send_alerts:
             guide_url = blob_github_url(f"posts/{d_str}/POST_GUIDE.md")
-            p1_fmt = f"Carousel ({len(p1_paths)} slides)" if p1_type == "carousel" else "Post"
+            p1_fmt = f"Carousel ({len(p1_paths)} slides)" if p1_type == "carousel" else "Poster 1080x1350"
             lines = [
-                f"Day: {target_date.strftime('%A')} · 5 varied slots (zero category repeats)",
-                f"{p1_bp.slot} {p1_bp.title} ({p1_fmt}): {plan.feed_post.headline.replace('*', '')}",
-                f"{p2_bp.slot} {p2_bp.title}: {plan.midday_card.headline.replace('*', '')}",
-                f"{mid_story_bp.slot} {mid_story_bp.title}: {plan.afternoon_story.headline.replace('*', '')}",
-                f"{reel_bp.slot} {reel_bp.title} ({reel_qc['duration_s']} s, {vo.voice_name}): {plan.reel.topic}",
-                f"{reel_story_bp.slot} {reel_story_bp.title}: NEW REEL card",
+                f"Day: {target_date.strftime('%A')} · 5 slots (Hinglish · Real Story Media Only)",
+                f"{p1_bp.slot} {p1_bp.title} ({p1_fmt}) [{p1_status}] — {plan.feed_post.city}, {plan.feed_post.state}: {plan.feed_post.headline.replace('*', '')}",
+                f"{p2_bp.slot} {p2_bp.title} [{p2_status}] — {plan.midday_card.city}, {plan.midday_card.state}: {plan.midday_card.headline.replace('*', '')}",
+                f"{mid_story_bp.slot} {mid_story_bp.title} [planned]: {plan.afternoon_story.headline.replace('*', '')}",
+                f"{reel_bp.slot} {reel_bp.title} ({reel_qc['duration_s']} s) [{reel_status}] — {plan.reel.city}, {plan.reel.state}: {plan.reel.topic}",
+                f"{reel_story_bp.slot} {reel_story_bp.title} [{story_status}]: NEW REEL card",
             ]
+            for it in pub_doc["items"]:
+                if it.get("consent_check_required"):
+                    lines.append(f"🚨 CHILD CONSENT CHECK REQUIRED on `{it['id']}` ({it['slot']}) — auto-held until you approve consent!")
+                elif it.get("status") == "hold":
+                    lines.append(f"⚠️ `{it['id']}` ({it['slot']}) auto-held: {it.get('hold_reason', 'needs review')}")
             if plan.feed_post.single_source_warning:
                 lines.append("⚠️ Single-source warning on 09:00 post — review before 08:30 IST.")
-            lines.append(f"Review guide: {guide_url}")
-            lines.append("Auto-publishes on schedule unless held via Telegram /hold or GitHub Actions.")
+            lines.append(f"Review guide (Location Tags + Accounts to Tag): {guide_url}")
             send_notification(
                 f"Daily 5-slot kit ready for @theimpactstory ({d_str}) — review by 08:30 IST",
                 lines,
-                level="success",
+                level="warning" if any(it.get("status") == "hold" for it in pub_doc["items"]) else "success",
             )
         return out_dir
     except Exception as exc:

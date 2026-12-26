@@ -779,6 +779,37 @@ def run_publisher(
         if item.get("cover"):
             urls.append(item["cover"])
 
+        # 0. Strict Media Ethics & Child Consent Safety Gates
+        if item.get("consent_check_required") and not item.get("consent_approved"):
+            msg = (
+                f"🚨 BLOCKED {item_id} ({slot_str} IST {item_type} — {topic}): "
+                "identifiable children consent check not approved yet. "
+                "Run `python3 -m automation.hold --item " + item_id + " --status planned --approve-consent` after confirming consent."
+            )
+            print(msg)
+            summary_lines.append(msg)
+            item["status"] = "hold"
+            changed = True
+            continue
+
+        if item.get("ai_generated") is True:
+            msg = f"🚫 BLOCKED {item_id} ({slot_str} IST {item_type}): AI-generated images presented as real are disabled."
+            print(msg)
+            summary_lines.append(msg)
+            item["status"] = "hold"
+            item["hold_reason"] = "Blocked: AI-generated media disabled."
+            changed = True
+            continue
+
+        if item.get("is_repost") is True:
+            msg = f"🚫 BLOCKED {item_id} ({slot_str} IST {item_type}): reposted reels are disabled."
+            print(msg)
+            summary_lines.append(msg)
+            item["status"] = "hold"
+            item["hold_reason"] = "Blocked: reposted reels disabled."
+            changed = True
+            continue
+
         # 1. Verify local image/video assets exist in posts/ before calling external APIs
         missing_local = check_item_local_assets(item, date_dir=date_dir)
         if missing_local:
