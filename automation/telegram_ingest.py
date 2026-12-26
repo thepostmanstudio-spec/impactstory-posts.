@@ -400,10 +400,17 @@ def acknowledge_telegram_offset(token: str, next_offset: int) -> None:
         print(f"[telegram_ingest] Non-fatal offset ack failed: {exc}")
 
 
+def _tg_log(msg: str) -> None:
+    ts = dt.datetime.now(dt.timezone.utc).strftime("%H:%M:%S")
+    print(f"[telegram_ingest {ts}Z] {msg}", flush=True)
+
+
 def _probe_video_streams(path: Path) -> dict[str, Any]:
     """Return basic codec/duration metadata via ffprobe (empty dict if ffprobe unavailable)."""
     if not shutil.which("ffprobe"):
         return {}
+    t0 = time.monotonic()
+    _tg_log(f"SHELL START ffprobe {path.name} (timeout=30s)")
     try:
         proc = subprocess.run(
             [
@@ -416,15 +423,18 @@ def _probe_video_streams(path: Path) -> dict[str, Any]:
                 "-show_format",
                 str(path),
             ],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=30,
             check=False,
         )
+        _tg_log(f"SHELL END ffprobe {path.name} rc={proc.returncode} in {time.monotonic() - t0:.2f}s")
         if proc.returncode != 0:
             return {}
         return json.loads(proc.stdout)
-    except Exception:
+    except Exception as exc:
+        _tg_log(f"SHELL END ffprobe {path.name} error={type(exc).__name__} in {time.monotonic() - t0:.2f}s")
         return {}
 
 
@@ -451,6 +461,7 @@ def _ensure_instagram_mp4(src: Path, dst: Path) -> None:
         # Fast remux with moov atom at front for instant Instagram streaming
         cmd = [
             ffmpeg_bin,
+            "-nostdin",
             "-y",
             "-i",
             str(src),
@@ -460,7 +471,10 @@ def _ensure_instagram_mp4(src: Path, dst: Path) -> None:
             "+faststart",
             str(dst),
         ]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        t0 = time.monotonic()
+        _tg_log(f"SHELL START ffmpeg remux {src.name} (timeout=90s)")
+        res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+        _tg_log(f"SHELL END ffmpeg remux rc={res.returncode} in {time.monotonic() - t0:.2f}s")
         if res.returncode == 0 and dst.exists() and dst.stat().st_size > 10_000:
             return
 
@@ -468,6 +482,7 @@ def _ensure_instagram_mp4(src: Path, dst: Path) -> None:
     crf = "26" if size_mb > 48.0 else "22"
     cmd = [
         ffmpeg_bin,
+        "-nostdin",
         "-y",
         "-i",
         str(src),
@@ -487,7 +502,10 @@ def _ensure_instagram_mp4(src: Path, dst: Path) -> None:
         "+faststart",
         str(dst),
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    t0 = time.monotonic()
+    _tg_log(f"SHELL START ffmpeg transcode {src.name} crf={crf} (timeout=90s)")
+    res = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+    _tg_log(f"SHELL END ffmpeg transcode rc={res.returncode} in {time.monotonic() - t0:.2f}s")
     if res.returncode != 0 or not dst.exists():
         raise IngestError("video_transcode", f"ffmpeg failed preparing Reel MP4: {res.stderr[-300:]}")
 
@@ -524,7 +542,10 @@ def download_reel_video(url: str, output_mp4: Path) -> dict[str, Any]:
             out_tmpl,
             url,
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+        t0 = time.monotonic()
+        _tg_log(f"SHELL START yt-dlp download (timeout=180s)")
+        proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
+        _tg_log(f"SHELL END yt-dlp download rc={proc.returncode} in {time.monotonic() - t0:.2f}s")
         if proc.returncode != 0:
             err_lines = [ln.strip() for ln in (proc.stderr or proc.stdout).splitlines() if ln.strip()]
             reason = err_lines[-1] if err_lines else f"yt-dlp exited with code {proc.returncode}"
@@ -575,7 +596,10 @@ def fetch_instagram_metadata(url: str) -> dict[str, Any]:
         "--dump-single-json",
         url,
     ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+    t0 = time.monotonic()
+    _tg_log("SHELL START yt-dlp metadata (timeout=90s)")
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=90)
+    _tg_log(f"SHELL END yt-dlp metadata rc={proc.returncode} in {time.monotonic() - t0:.2f}s")
     if proc.returncode != 0:
         err_lines = [ln.strip() for ln in (proc.stderr or proc.stdout).splitlines() if ln.strip()]
         reason = err_lines[-1] if err_lines else f"yt-dlp exited with code {proc.returncode}"
@@ -617,19 +641,26 @@ def _call_gemini_text(system_instruction: str, user_prompt: str) -> tuple[str | 
     models_to_try = list(
         dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
     )
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options={"timeout": 60_000, "retry_options": {"attempts": 2, "max_delay": 3.0}},
+    )
     for chosen_model in models_to_try:
+        t0 = time.monotonic()
+        _tg_log(f"API START gemini_text model={chosen_model} (timeout=60s)")
         try:
             interaction = client.interactions.create(
                 model=chosen_model,
                 system_instruction=system_instruction,
                 input=user_prompt,
+                timeout=60.0,
             )
             raw_text = (interaction.output_text or "").strip()
+            _tg_log(f"API END gemini_text model={chosen_model} chars={len(raw_text)} in {time.monotonic() - t0:.2f}s")
             if raw_text:
                 return raw_text, chosen_model
         except Exception as exc:
-            print(f"[telegram_ingest] Gemini model {chosen_model} failed ({type(exc).__name__}: {exc})")
+            _tg_log(f"API END gemini_text model={chosen_model} failed in {time.monotonic() - t0:.2f}s ({type(exc).__name__}: {exc})")
     return None, "fallback"
 
 
@@ -810,9 +841,14 @@ def _call_gemini_json(
     models_to_try = list(
         dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
     )
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options={"timeout": 60_000, "retry_options": {"attempts": 2, "max_delay": 3.0}},
+    )
     last_err = ""
     for chosen_model in models_to_try:
+        t0 = time.monotonic()
+        _tg_log(f"API START gemini_json model={chosen_model} (timeout=60s)")
         try:
             interaction = client.interactions.create(
                 model=chosen_model,
@@ -823,8 +859,10 @@ def _call_gemini_json(
                     "mime_type": "application/json",
                     "schema": schema,
                 },
+                timeout=60.0,
             )
             raw_text = (interaction.output_text or "").strip()
+            _tg_log(f"API END gemini_json model={chosen_model} chars={len(raw_text)} in {time.monotonic() - t0:.2f}s")
             if not raw_text:
                 continue
             cleaned = _strip_code_fences(raw_text)
@@ -836,7 +874,7 @@ def _call_gemini_json(
                     return parsed, chosen_model
         except Exception as exc:
             last_err = f"{type(exc).__name__}: {exc}"
-            print(f"[telegram_ingest] Gemini JSON model {chosen_model} failed ({last_err})")
+            _tg_log(f"API END gemini_json model={chosen_model} failed in {time.monotonic() - t0:.2f}s ({last_err})")
     return None, last_err or "gemini_failed"
 
 
@@ -981,7 +1019,7 @@ def transcribe_and_classify_voice_audio(
         from google import genai
 
         ext = ".ogg" if "ogg" in mime_type else ".mp3"
-        client = genai.Client(api_key=api_key)
+        client = genai.Client(api_key=api_key, http_options={"timeout": 60_000})
         with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tf:
             tf.write(audio_bytes)
             tmp_audio = Path(tf.name)

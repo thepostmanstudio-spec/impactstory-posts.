@@ -77,8 +77,17 @@ class ReelSpec:
     cover_at: float = 1.0
 
 
-def _run(cmd: list[str]) -> None:
-    subprocess.run(cmd, check=True)
+def _run(cmd: list[str], *, timeout: int = 90) -> None:
+    import datetime as _dt
+    import time as _time
+
+    ts = _dt.datetime.now(_dt.timezone.utc).strftime("%H:%M:%S")
+    label = cmd[0] if cmd else "cmd"
+    t0 = _time.monotonic()
+    print(f"[reel_renderer {ts}Z] SHELL START {label} (timeout={timeout}s)", flush=True)
+    res = subprocess.run(cmd, stdin=subprocess.DEVNULL, timeout=timeout, check=True)
+    ts_end = _dt.datetime.now(_dt.timezone.utc).strftime("%H:%M:%S")
+    print(f"[reel_renderer {ts_end}Z] SHELL END {label} rc={res.returncode} in {_time.monotonic() - t0:.2f}s", flush=True)
 
 
 def _font(weight: str, size: int) -> ImageFont.FreeTypeFont:
@@ -166,7 +175,7 @@ def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float) -> tup
                 f"d=1:s={W}x{H}:fps={FPS},eq=saturation=1.06:contrast=1.03,setsar=1,format=yuv420p"
             )
             _run([
-                "ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS),
+                "ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS),
                 "-t", f"{dur:.3f}", "-i", s.path, "-vf", vf, *ENC, "-t", f"{dur:.3f}", str(out),
             ])
         else:
@@ -177,7 +186,7 @@ def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float) -> tup
                 f"eq=saturation=1.08:contrast=1.03,setsar=1,format=yuv420p"
             )
             _run([
-                "ffmpeg", "-v", "error", "-y", "-stream_loop", "-1",
+                "ffmpeg", "-nostdin", "-v", "error", "-y", "-stream_loop", "-1",
                 "-ss", f"{s.source_start:.3f}", "-t", f"{dur:.3f}",
                 "-i", s.path, "-an", "-vf", vf, *ENC, "-t", f"{dur:.3f}", str(out),
             ])
@@ -186,11 +195,11 @@ def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float) -> tup
     list_file = seg_dir / "list.txt"
     list_file.write_text("".join(f"file '{p}'\n" for p in seg_files), encoding="utf-8")
     picture = workdir / "picture.mp4"
-    _run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(list_file), "-c", "copy", str(picture)])
+    _run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(list_file), "-c", "copy", str(picture)])
 
     lastframe = workdir / "lastframe.png"
     _run([
-        "ffmpeg", "-v", "error", "-y", "-ss", f"{max(0.0, end_start - 0.1):.3f}",
+        "ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{max(0.0, end_start - 0.1):.3f}",
         "-i", str(picture), "-frames:v", "1", str(lastframe),
     ])
     return picture, lastframe
@@ -465,7 +474,7 @@ def _render_overlay(spec: ReelSpec, pal: dict[str, Any], lastframe: Path, workdi
             proc.stdin.write(img.tobytes())
     finally:
         proc.stdin.close()
-        rc = proc.wait()
+        rc = proc.wait(timeout=90)
         if rc != 0:
             raise RuntimeError(f"ffmpeg overlay encode failed with code {rc}")
     return overlay_mov
@@ -488,7 +497,7 @@ def _mix_audio(spec: ReelSpec, workdir: Path) -> Path:
             f"afade=t=out:st={fade_st:.2f}:d=1.5"
         )
         _run([
-            "ffmpeg", "-v", "error", "-y", "-i", str(spec.vo_path), "-i", str(bed_wav),
+            "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(spec.vo_path), "-i", str(bed_wav),
             "-filter_complex", fc, "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
         ])
     else:
@@ -497,7 +506,7 @@ def _mix_audio(spec: ReelSpec, workdir: Path) -> Path:
             f"loudnorm=I=-15:TP=-1.5,afade=t=out:st={fade_st:.2f}:d=1.5"
         )
         _run([
-            "ffmpeg", "-v", "error", "-y", "-i", str(bed_wav),
+            "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(bed_wav),
             "-filter_complex", fc, "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
         ])
     return audio_m4a
@@ -523,7 +532,7 @@ def render_reel(
         audio = _mix_audio(spec, workdir)
 
         _run([
-            "ffmpeg", "-v", "error", "-y",
+            "ffmpeg", "-nostdin", "-v", "error", "-y",
             "-i", str(picture), "-i", str(overlay), "-i", str(audio),
             "-filter_complex", "[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]",
             "-map", "[v]", "-map", "2:a",
@@ -533,7 +542,7 @@ def render_reel(
 
         cover_ts = min(max(0.2, spec.cover_at), max(0.3, spec.hook_end - 0.3))
         _run([
-            "ffmpeg", "-v", "error", "-y", "-ss", f"{cover_ts:.2f}",
+            "ffmpeg", "-nostdin", "-v", "error", "-y", "-ss", f"{cover_ts:.2f}",
             "-i", str(out_video), "-frames:v", "1", str(out_cover),
         ])
 
@@ -549,6 +558,8 @@ def probe_video_qc(mp4_path: str | Path) -> dict[str, Any]:
             "format=duration,size:stream=width,height,r_frame_rate,codec_type",
             "-of", "json", str(p),
         ],
+        stdin=subprocess.DEVNULL,
+        timeout=30,
         text=True,
     )
     info = json.loads(out)

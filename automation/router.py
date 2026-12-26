@@ -36,7 +36,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError, as_completed
 import datetime as dt
 import json
 import os
@@ -109,15 +109,21 @@ from automation.telegram_ingest import (
 # Explicit per-tool timeouts, caps, and encoding settings so a full Reel finishes in ~2-3 minutes
 # well under GitHub Actions' 15-minute job limit.
 ELEVENLABS_TIMEOUT_SEC = 60
-GEMINI_TTS_TIMEOUT_MS = 45_000
+GEMINI_TTS_TIMEOUT_SEC = 45
+GEMINI_TTS_TIMEOUT_MS = GEMINI_TTS_TIMEOUT_SEC * 1000
 EDGE_TTS_TIMEOUT_SEC = 35
 IMAGE_GEN_TIMEOUT_SEC = 90
-GEMINI_IMAGE_CALL_TIMEOUT_MS = 45_000
-GEMINI_ROUTER_TIMEOUT_MS = 90_000
+GEMINI_IMAGE_CALL_TIMEOUT_SEC = 40
+GEMINI_IMAGE_CALL_TIMEOUT_MS = GEMINI_IMAGE_CALL_TIMEOUT_SEC * 1000
+STOCK_FALLBACK_TIMEOUT_SEC = 15
+GEMINI_ROUTER_TIMEOUT_SEC = 90
+GEMINI_ROUTER_TIMEOUT_MS = GEMINI_ROUTER_TIMEOUT_SEC * 1000
 FFMPEG_SEGMENT_TIMEOUT_SEC = 60
-FFMPEG_FINAL_TIMEOUT_SEC = 120
+FFMPEG_FINAL_TIMEOUT_SEC = 90
+PARALLEL_BATCH_TIMEOUT_SEC = 105
 ROUTER_OVERALL_TIMEOUT_SEC = 600  # 10-minute soft ceiling to report cleanly before 15m Actions kill
 
+MAX_TURNS = 4
 MAX_VISUALS_PER_RUN = 3
 MAX_SUBTITLE_SEGMENTS = 14
 REEL_FPS = 24
@@ -335,6 +341,8 @@ def _probe_media_duration(path: Path) -> float:
     """Probe audio/video duration in seconds via ffprobe (returns 0.0 on failure)."""
     if not path.is_file() or not shutil.which("ffprobe"):
         return 0.0
+    t0 = time.monotonic()
+    _log(f"SHELL START ffprobe {path.name} (timeout=20s)")
     try:
         proc = subprocess.run(
             [
@@ -347,15 +355,20 @@ def _probe_media_duration(path: Path) -> float:
                 "default=noprint_wrappers=1:nokey=1",
                 str(path),
             ],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=20,
             check=False,
         )
+        elapsed = time.monotonic() - t0
         if proc.returncode == 0 and proc.stdout.strip():
-            return max(0.0, float(proc.stdout.strip()))
-    except Exception:
-        pass
+            dur = max(0.0, float(proc.stdout.strip()))
+            _log(f"SHELL END ffprobe {path.name} -> {dur:.2f}s in {elapsed:.2f}s")
+            return dur
+        _log(f"SHELL END ffprobe {path.name} -> rc={proc.returncode} in {elapsed:.2f}s")
+    except Exception as exc:
+        _log(f"SHELL END ffprobe {path.name} -> error ({type(exc).__name__}: {exc}) in {time.monotonic() - t0:.2f}s")
     return 0.0
 
 
@@ -511,6 +524,7 @@ def tool_generate_voiceover(
         }
         for model_id in models_to_try:
             call_t0 = time.monotonic()
+            _log(f"API START elevenlabs:{model_id} voice={resolved_vid} (timeout={ELEVENLABS_TIMEOUT_SEC}s)")
             try:
                 resp = requests.post(
                     url,
@@ -528,6 +542,7 @@ def tool_generate_voiceover(
                     },
                     timeout=ELEVENLABS_TIMEOUT_SEC,
                 )
+                _log(f"API END elevenlabs:{model_id} status={resp.status_code} bytes={len(resp.content)} in {time.monotonic() - call_t0:.2f}s")
                 if resp.ok and len(resp.content) > 1000:
                     out_mp3.write_bytes(resp.content)
                     dur = _probe_media_duration(out_mp3) or round(max(4.0, len(clean_text.split()) / 2.3), 2)
@@ -559,18 +574,23 @@ def tool_generate_voiceover(
                 provider_errors.append(msg)
                 _log(msg)
 
-    # 2. Fallback 1: Gemini 3.8 Flash TTS (GEMINI_API_KEY) — strict 45s timeout
+    # 2. Fallback 1: Gemini 3.8 Flash TTS (GEMINI_API_KEY) — strict 45s timeout, no hidden SDK retry amplification
     gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if gemini_key:
         call_t0 = time.monotonic()
+        gemini_voice = "Aoede" if is_devanagari else "Kore"
+        _log(f"API START gemini_tts:gemini-3.8-flash-tts voice={gemini_voice} (timeout={GEMINI_TTS_TIMEOUT_SEC}s)")
         try:
             from google import genai
 
             tts_client = genai.Client(
                 api_key=gemini_key,
-                http_options={"api_version": "v1beta", "timeout": GEMINI_TTS_TIMEOUT_MS},
+                http_options={
+                    "api_version": "v1beta",
+                    "timeout": GEMINI_TTS_TIMEOUT_MS,
+                    "retry_options": {"attempts": 1},
+                },
             )
-            gemini_voice = "Aoede" if is_devanagari else "Kore"
             style_hint = (
                 "warm, respectful, expressive Marathi heritage storyteller"
                 if is_devanagari
@@ -594,20 +614,29 @@ def tool_generate_voiceover(
                 ],
                 response_format={"type": "audio"},
                 generation_config={"speech_config": [{"voice": gemini_voice}]},
+                timeout=float(GEMINI_TTS_TIMEOUT_SEC),
             )
-            if getattr(interaction, "output_audio", None) and interaction.output_audio.data:
+            has_audio = bool(getattr(interaction, "output_audio", None) and interaction.output_audio.data)
+            _log(f"API END gemini_tts:gemini-3.8-flash-tts has_audio={has_audio} in {time.monotonic() - call_t0:.2f}s")
+            if has_audio:
                 raw_audio = base64.b64decode(interaction.output_audio.data)
                 tmp_wav = out_mp3.with_suffix(".wav")
                 tmp_wav.write_bytes(raw_audio)
                 if shutil.which("ffmpeg"):
+                    ff_t0 = time.monotonic()
+                    _log(f"SHELL START ffmpeg wav->mp3 {tmp_wav.name} -> {out_mp3.name} (timeout=30s)")
                     try:
-                        subprocess.run(
-                            ["ffmpeg", "-v", "error", "-y", "-i", str(tmp_wav), "-c:a", "libmp3lame", "-b:a", "128k", str(out_mp3)],
+                        ff_res = subprocess.run(
+                            ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(tmp_wav), "-c:a", "libmp3lame", "-b:a", "128k", str(out_mp3)],
+                            stdin=subprocess.DEVNULL,
+                            capture_output=True,
+                            text=True,
                             check=False,
                             timeout=30,
                         )
+                        _log(f"SHELL END ffmpeg wav->mp3 rc={ff_res.returncode} in {time.monotonic() - ff_t0:.2f}s")
                     except subprocess.TimeoutExpired:
-                        _log("Gemini TTS wav->mp3 transcode timed out after 30s; keeping wav")
+                        _log("SHELL END ffmpeg wav->mp3 timed out after 30s; keeping wav")
                     if out_mp3.exists() and out_mp3.stat().st_size > 1000:
                         tmp_wav.unlink(missing_ok=True)
                         final_path = out_mp3
@@ -638,16 +667,17 @@ def tool_generate_voiceover(
 
     # 3. Fallback 2: Free edge-tts (neural Marathi mr-IN-AarohiNeural / Indian English en-IN-NeerjaNeural)
     call_t0 = time.monotonic()
+    edge_voice = "mr-IN-AarohiNeural" if is_devanagari else "en-IN-NeerjaNeural"
+    _log(f"API START edge_tts voice={edge_voice} (timeout={EDGE_TTS_TIMEOUT_SEC}s)")
     try:
         import edge_tts
-
-        edge_voice = "mr-IN-AarohiNeural" if is_devanagari else "en-IN-NeerjaNeural"
 
         async def _run_edge() -> None:
             comm = edge_tts.Communicate(clean_text, voice=edge_voice)
             await comm.save(str(out_mp3))
 
         asyncio.run(asyncio.wait_for(_run_edge(), timeout=EDGE_TTS_TIMEOUT_SEC))
+        _log(f"API END edge_tts exists={out_mp3.exists()} in {time.monotonic() - call_t0:.2f}s")
         if out_mp3.exists() and out_mp3.stat().st_size > 1000:
             dur = _probe_media_duration(out_mp3) or round(max(4.0, len(clean_text.split()) / 2.3), 2)
             ctx.add_generated_file(out_mp3)
@@ -674,12 +704,14 @@ def tool_generate_voiceover(
 
     # 4. Fallback 3: Free gTTS (bounded to 30s)
     call_t0 = time.monotonic()
+    lang_code = "mr" if is_devanagari else "en"
+    _log(f"API START gtts lang={lang_code} (timeout=30s)")
     try:
         from gtts import gTTS
 
-        lang_code = "mr" if is_devanagari else "en"
         tts = gTTS(text=clean_text, lang=lang_code, slow=False, timeout=30)
         tts.save(str(out_mp3))
+        _log(f"API END gtts exists={out_mp3.exists()} in {time.monotonic() - call_t0:.2f}s")
         if out_mp3.exists() and out_mp3.stat().st_size > 1000:
             dur = _probe_media_duration(out_mp3) or round(max(4.0, len(clean_text.split()) / 2.3), 2)
             ctx.add_generated_file(out_mp3)
@@ -797,30 +829,42 @@ def tool_generate_visual(
             primary_img_model = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-nano-banana-2.1").strip()
             img_models = list(dict.fromkeys([primary_img_model, "gemini-3.1-flash-lite-image"]))[:2]
             for model_name in img_models:
-                rem_ms = int((deadline - time.monotonic()) * 1000)
-                if rem_ms < 5_000:
+                rem_sec = deadline - time.monotonic()
+                if rem_sec < 5.0:
                     any_timeout = True
-                    provider_errors.append(f"Image generation budget ({IMAGE_GEN_TIMEOUT_SEC}s) exhausted before {model_name}")
+                    msg = f"Image generation budget ({IMAGE_GEN_TIMEOUT_SEC}s) exhausted before {model_name}"
+                    provider_errors.append(msg)
+                    _log(f"{out_png.name}: {msg}")
                     break
-                call_timeout_ms = min(GEMINI_IMAGE_CALL_TIMEOUT_MS, rem_ms)
+                call_timeout_sec = min(float(GEMINI_IMAGE_CALL_TIMEOUT_SEC), rem_sec)
+                call_timeout_ms = int(call_timeout_sec * 1000)
                 call_t0 = time.monotonic()
+                _log(f"API START gemini_image:{model_name} -> {out_png.name} (timeout={call_timeout_sec:.0f}s)")
                 try:
                     img_client = genai.Client(
                         api_key=gemini_key,
-                        http_options={"api_version": "v1beta", "timeout": call_timeout_ms},
+                        http_options={
+                            "api_version": "v1beta",
+                            "timeout": call_timeout_ms,
+                            "retry_options": {"attempts": 1},
+                        },
                     )
                     resp = img_client.interactions.create(
                         model=model_name,
                         input=full_prompt,
-                        response_modalities=["image"],
                         response_format={
                             "type": "image",
-                            "mime_type": "image/png",
                             "aspect_ratio": norm_ratio,
                             "image_size": "1K",
                         },
+                        timeout=call_timeout_sec,
                     )
-                    if getattr(resp, "output_image", None) and resp.output_image.data:
+                    has_image = bool(getattr(resp, "output_image", None) and resp.output_image.data)
+                    _log(
+                        f"API END gemini_image:{model_name} -> {out_png.name} "
+                        f"has_image={has_image} in {time.monotonic() - call_t0:.2f}s"
+                    )
+                    if has_image:
                         out_png.write_bytes(base64.b64decode(resp.output_image.data))
                         with Image.open(out_png) as im:
                             w, h = im.size
@@ -841,11 +885,13 @@ def tool_generate_visual(
                             "elapsed_sec": elapsed,
                             "rights_note": "AI-generated visual (label as AI visual per Culture Gatha rules if realistic).",
                         }
-                    provider_errors.append(f"Gemini {model_name} returned no image")
+                    msg = f"Gemini {model_name} returned no image ({out_png.name})"
+                    provider_errors.append(msg)
+                    _log(msg)
                 except Exception as exc:
                     if "timeout" in str(exc).lower() or isinstance(exc, TimeoutError):
                         any_timeout = True
-                    msg = f"Gemini image {model_name} failed in {time.monotonic() - call_t0:.1f}s: {exc}"
+                    msg = f"API END gemini_image:{model_name} -> {out_png.name} failed in {time.monotonic() - call_t0:.2f}s: {type(exc).__name__}: {exc}"
                     provider_errors.append(msg)
                     _log(msg)
         except Exception as exc:
@@ -858,6 +904,8 @@ def tool_generate_visual(
     rem_sec = deadline - time.monotonic()
     if openai_key and rem_sec >= 10:
         call_t0 = time.monotonic()
+        openai_timeout = min(45, max(10, int(rem_sec)))
+        _log(f"API START openai_image -> {out_png.name} (timeout={openai_timeout}s)")
         try:
             size_map = {
                 "9:16": "1024x1536",
@@ -874,8 +922,9 @@ def tool_generate_visual(
                     "prompt": full_prompt[:3800],
                     "size": size_map.get(norm_ratio, "1024x1536"),
                 },
-                timeout=min(45, max(10, int(rem_sec))),
+                timeout=openai_timeout,
             )
+            _log(f"API END openai_image -> {out_png.name} status={resp.status_code} in {time.monotonic() - call_t0:.2f}s")
             if resp.ok:
                 item = (resp.json().get("data") or [{}])[0]
                 if item.get("b64_json"):
@@ -901,33 +950,52 @@ def tool_generate_visual(
             provider_errors.append(f"OpenAI HTTP {resp.status_code}: {resp.text[:120]}")
         except requests.Timeout:
             any_timeout = True
-            msg = f"OpenAI image fallback timed out after {time.monotonic() - call_t0:.1f}s"
+            msg = f"API END openai_image -> {out_png.name} timed out after {time.monotonic() - call_t0:.1f}s"
             provider_errors.append(msg)
             _log(msg)
         except Exception as exc:
-            msg = f"OpenAI image fallback failed: {exc}"
+            msg = f"API END openai_image -> {out_png.name} failed in {time.monotonic() - call_t0:.1f}s: {exc}"
             provider_errors.append(msg)
             _log(msg)
 
-    # 3. Fallback 2: Real documentary photo via Pexels / Wikimedia Commons if budget remains
+    # 3. Fallback 2: Real documentary photo via Pexels / Wikimedia Commons (strictly capped at STOCK_FALLBACK_TIMEOUT_SEC)
     rem_sec = deadline - time.monotonic()
-    if rem_sec >= 8:
+    if rem_sec >= 5:
+        stock_deadline = min(deadline, time.monotonic() + STOCK_FALLBACK_TIMEOUT_SEC)
         try:
             from automation.media_fetcher import PexelsClient, WikimediaCommonsClient
 
             queries = [clean_prompt[:90], "Maharashtra temple heritage India" if brand["brand_key"] == "culturegatha" else "India community sunrise"]
             media = None
             pexels = PexelsClient()
-            if pexels.api_key:
+            if pexels.api_key and time.monotonic() < stock_deadline:
+                px_t0 = time.monotonic()
+                _log(f"API START pexels_photo -> {out_png.name} (budget={max(1.0, stock_deadline - px_t0):.0f}s)")
                 try:
-                    media = pexels.fetch_photo(queries, ctx.workspace_dir, filename=out_png.stem + ".jpg")
-                except Exception:
+                    media = pexels.fetch_photo(
+                        queries,
+                        ctx.workspace_dir,
+                        filename=out_png.stem + ".jpg",
+                        deadline=stock_deadline,
+                    )
+                    _log(f"API END pexels_photo -> {out_png.name} found={media is not None} in {time.monotonic() - px_t0:.2f}s")
+                except Exception as exc:
+                    _log(f"API END pexels_photo -> {out_png.name} failed in {time.monotonic() - px_t0:.2f}s: {exc}")
                     media = None
-            if media is None and (deadline - time.monotonic()) >= 5:
+            if media is None and (stock_deadline - time.monotonic()) >= 3.0:
+                wm_t0 = time.monotonic()
+                _log(f"API START wikimedia_photo -> {out_png.name} (budget={max(1.0, stock_deadline - wm_t0):.0f}s)")
                 wiki = WikimediaCommonsClient()
                 try:
-                    media = wiki.fetch_photo(queries, ctx.workspace_dir, filename=out_png.stem + ".jpg")
-                except Exception:
+                    media = wiki.fetch_photo(
+                        queries,
+                        ctx.workspace_dir,
+                        filename=out_png.stem + ".jpg",
+                        deadline=stock_deadline,
+                    )
+                    _log(f"API END wikimedia_photo -> {out_png.name} found={media is not None} in {time.monotonic() - wm_t0:.2f}s")
+                except Exception as exc:
+                    _log(f"API END wikimedia_photo -> {out_png.name} failed in {time.monotonic() - wm_t0:.2f}s: {exc}")
                     media = None
             if media is not None and media.path.is_file():
                 with Image.open(media.path) as im:
@@ -1725,7 +1793,7 @@ def tool_render_reel_video(
                     f"crop={w}:{h},setsar=1,format=yuv420p"
                 )
                 cmd = [
-                    ffmpeg_bin, "-v", "error", "-y", "-stream_loop", "-1",
+                    ffmpeg_bin, "-nostdin", "-v", "error", "-y", "-stream_loop", "-1",
                     "-t", f"{dur:.3f}", "-i", str(vf_path), "-an", "-vf", vf,
                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-threads", "0",
                     "-pix_fmt", "yuv420p", "-r", str(fps),
@@ -1743,49 +1811,59 @@ def tool_render_reel_video(
                     f"d={frames}:s={w}x{h}:fps={fps},setsar=1,format=yuv420p"
                 )
                 cmd = [
-                    ffmpeg_bin, "-v", "error", "-y",
+                    ffmpeg_bin, "-nostdin", "-v", "error", "-y",
                     "-i", str(pre_jpg),
                     "-vf", vf,
                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-threads", "0",
                     "-pix_fmt", "yuv420p", "-r", str(fps), "-t", f"{dur:.3f}",
                     str(seg_out),
                 ]
+            _log(f"SHELL START ffmpeg segment {idx + 1}/{n_vis} ({dur:.1f}s clip, timeout={FFMPEG_SEGMENT_TIMEOUT_SEC}s)")
             try:
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=FFMPEG_SEGMENT_TIMEOUT_SEC)
+                res = subprocess.run(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=FFMPEG_SEGMENT_TIMEOUT_SEC,
+                )
             except subprocess.TimeoutExpired:
                 elapsed = round(time.monotonic() - t0, 2)
-                msg = f"ffmpeg segment {idx + 1}/{n_vis} timed out after {FFMPEG_SEGMENT_TIMEOUT_SEC}s"
+                msg = f"SHELL END ffmpeg segment {idx + 1}/{n_vis} timed out after {FFMPEG_SEGMENT_TIMEOUT_SEC}s"
                 _log(msg)
                 return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
+            _log(f"SHELL END ffmpeg segment {idx + 1}/{n_vis} rc={res.returncode} in {time.monotonic() - s_t0:.2f}s")
             if res.returncode != 0:
                 elapsed = round(time.monotonic() - t0, 2)
                 return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg segment {idx + 1} failed: {res.stderr[-300:]}"}
-            _log(f"render_reel_video segment {idx + 1}/{n_vis} ({dur:.1f}s clip) rendered in {time.monotonic() - s_t0:.1f}s")
             seg_paths.append(seg_out)
 
         # End card segment
         end_t0 = time.monotonic()
         end_png = _render_end_card_png(brand_cfg, tagline, work / "end_card.png", w=w, h=h)
         end_mp4 = work / "seg_end.mp4"
+        _log(f"SHELL START ffmpeg end_card ({end_card_dur:.1f}s, timeout=30s)")
         try:
             res_end = subprocess.run(
                 [
-                    ffmpeg_bin, "-v", "error", "-y", "-loop", "1", "-framerate", str(fps),
+                    ffmpeg_bin, "-nostdin", "-v", "error", "-y", "-loop", "1", "-framerate", str(fps),
                     "-t", f"{end_card_dur:.3f}", "-i", str(end_png),
                     "-vf", f"scale={w}:{h},setsar=1,format=yuv420p",
                     "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-tune", "stillimage", "-threads", "0",
                     "-pix_fmt", "yuv420p", "-r", str(fps),
                     str(end_mp4),
                 ],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=30,
             )
         except subprocess.TimeoutExpired:
             elapsed = round(time.monotonic() - t0, 2)
-            msg = "ffmpeg end-card render timed out after 30s"
+            msg = "SHELL END ffmpeg end_card timed out after 30s"
             _log(msg)
             return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
+        _log(f"SHELL END ffmpeg end_card rc={res_end.returncode} in {time.monotonic() - end_t0:.2f}s")
         if res_end.returncode != 0:
             elapsed = round(time.monotonic() - t0, 2)
             return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg end-card render failed: {res_end.stderr[-300:]}"}
@@ -1795,18 +1873,22 @@ def tool_render_reel_video(
         concat_list = work / "concat.txt"
         concat_list.write_text("".join(f"file '{p}'\n" for p in seg_paths), encoding="utf-8")
         base_video = work / "base_video.mp4"
+        cat_t0 = time.monotonic()
+        _log(f"SHELL START ffmpeg concat ({len(seg_paths)} segments, timeout=30s)")
         try:
             res_cat = subprocess.run(
-                [ffmpeg_bin, "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(base_video)],
+                [ffmpeg_bin, "-nostdin", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_list), "-c", "copy", str(base_video)],
+                stdin=subprocess.DEVNULL,
                 capture_output=True,
                 text=True,
                 timeout=30,
             )
         except subprocess.TimeoutExpired:
             elapsed = round(time.monotonic() - t0, 2)
-            msg = "ffmpeg concat timed out after 30s"
+            msg = "SHELL END ffmpeg concat timed out after 30s"
             _log(msg)
             return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
+        _log(f"SHELL END ffmpeg concat rc={res_cat.returncode} in {time.monotonic() - cat_t0:.2f}s")
         if res_cat.returncode != 0:
             elapsed = round(time.monotonic() - t0, 2)
             return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg concat failed: {res_cat.stderr[-300:]}"}
@@ -1847,6 +1929,7 @@ def tool_render_reel_video(
 
         cmd_final = [
             ffmpeg_bin,
+            "-nostdin",
             "-v",
             "error",
             "-y",
@@ -1881,17 +1964,24 @@ def tool_render_reel_video(
             f"{total_dur:.2f}",
             str(out_mp4),
         ]
+        _log(f"SHELL START ffmpeg final_composite ({len(sub_pngs)} subs, {total_dur:.1f}s, timeout={FFMPEG_FINAL_TIMEOUT_SEC}s)")
         try:
-            res_fin = subprocess.run(cmd_final, capture_output=True, text=True, timeout=FFMPEG_FINAL_TIMEOUT_SEC)
+            res_fin = subprocess.run(
+                cmd_final,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=FFMPEG_FINAL_TIMEOUT_SEC,
+            )
         except subprocess.TimeoutExpired:
             elapsed = round(time.monotonic() - t0, 2)
-            msg = f"ffmpeg final composite timed out after {FFMPEG_FINAL_TIMEOUT_SEC}s"
+            msg = f"SHELL END ffmpeg final_composite timed out after {FFMPEG_FINAL_TIMEOUT_SEC}s"
             _log(msg)
             return {"ok": False, "timed_out": True, "elapsed_sec": elapsed, "error": msg}
+        _log(f"SHELL END ffmpeg final_composite rc={res_fin.returncode} in {time.monotonic() - comp_t0:.2f}s")
         if res_fin.returncode != 0 or not out_mp4.is_file():
             elapsed = round(time.monotonic() - t0, 2)
             return {"ok": False, "elapsed_sec": elapsed, "error": f"ffmpeg final composite failed: {res_fin.stderr[-400:]}"}
-        _log(f"render_reel_video final composite done in {time.monotonic() - comp_t0:.1f}s")
 
     size_mb = round(out_mp4.stat().st_size / (1024 * 1024), 2)
     actual_dur = round(_probe_media_duration(out_mp4) or total_dur, 2)
@@ -1944,13 +2034,18 @@ def tool_send_telegram_preview(
 
     # Commit preview asset to GitHub when git_push=True so raw_url is ready if user approves publish later!
     if ctx.git_push and not ctx.dry_run and target_path.is_file():
+        git_t0 = time.monotonic()
+        _log(f"SHELL START git_commit_and_push preview {target_path.name}")
         try:
             git_commit_and_push([target_path], f"Add AI Router preview {ctx.workspace_name}/{target_path.name}")
+            _log(f"SHELL END git_commit_and_push preview {target_path.name} in {time.monotonic() - git_t0:.2f}s")
         except Exception as exc:
-            _log(f"Non-fatal git push before preview failed: {exc}")
+            _log(f"SHELL END git_commit_and_push preview failed in {time.monotonic() - git_t0:.2f}s: {exc}")
 
     sent = False
     if ctx.token and ctx.chat_id:
+        tg_t0 = time.monotonic()
+        _log(f"API START telegram send_{mtype} {target_path.name} ({target_path.stat().st_size} bytes)")
         if mtype == "video":
             if target_path.stat().st_size < TELEGRAM_MAX_VIDEO_BYTES:
                 sent = send_telegram_video(
@@ -1991,6 +2086,7 @@ def tool_send_telegram_preview(
                 token=ctx.token,
                 reply_to_message_id=ctx.reply_to_message_id,
             )
+        _log(f"API END telegram send_{mtype} sent={sent} in {time.monotonic() - tg_t0:.2f}s")
     else:
         # Local/dry-run without Telegram credentials still succeeds cleanly
         sent = True
@@ -2059,8 +2155,14 @@ def tool_publish_to_instagram(
         rel = ctx.to_rel_path(local_file)
         resolved_url = raw_github_url(rel)
         if ctx.git_push and not ctx.dry_run:
+            git_t0 = time.monotonic()
+            _log(f"SHELL START git_commit_and_push approved media {rel}")
             git_commit_and_push([local_file], f"Publish approved media {rel} ({target.key})")
+            _log(f"SHELL END git_commit_and_push approved media in {time.monotonic() - git_t0:.2f}s")
+            wait_t0 = time.monotonic()
+            _log(f"API START wait_for_public_url {resolved_url} (timeout=60s)")
             wait_for_public_url(resolved_url, timeout_s=60)
+            _log(f"API END wait_for_public_url in {time.monotonic() - wait_t0:.2f}s")
 
     if not resolved_url:
         return {"ok": False, "error": "media_url is required to publish to Instagram."}
@@ -2088,7 +2190,10 @@ def tool_publish_to_instagram(
     if not consumer_key:
         return {"ok": False, "error": "Missing COMPOSIO_CONSUMER_KEY secret — cannot publish to Instagram."}
 
+    chk_t0 = time.monotonic()
+    _log(f"API START check_media_urls {resolved_url}")
     missing = check_media_urls([resolved_url])
+    _log(f"API END check_media_urls missing={len(missing)} in {time.monotonic() - chk_t0:.2f}s")
     if missing:
         return {"ok": False, "error": f"Media URL is not publicly reachable yet: {', '.join(missing)}"}
 
@@ -2116,6 +2221,8 @@ def tool_publish_to_instagram(
             "ig_account": LOCKED_IG_COMPOSIO_ACCOUNT,
         }
 
+    pub_t0 = time.monotonic()
+    _log(f"API START composio publish_instagram {target.handle} type={inferred_type}")
     try:
         publisher = ComposioPublisher(consumer_key, **publisher_kwargs)
         publisher.verify_ig_page_lock()
@@ -2127,7 +2234,9 @@ def tool_publish_to_instagram(
                 "share_to_feed": True,
             }
         )
+        _log(f"API END composio publish_instagram {target.handle} media_id={media_id} in {time.monotonic() - pub_t0:.2f}s")
     except Exception as exc:
+        _log(f"API END composio publish_instagram {target.handle} failed in {time.monotonic() - pub_t0:.2f}s: {exc}")
         return {"ok": False, "error": f"Composio publish failed for {target.handle}: {exc}"}
 
     res = {
@@ -2450,11 +2559,39 @@ def _execute_router_tool(ctx: RouterContext, name: str, arguments: dict[str, Any
     return result
 
 
+def _build_timeout_visual_fallback(ctx: RouterContext, args: dict[str, Any], elapsed_sec: float) -> dict[str, Any]:
+    """Synthesize a quick procedural brand backdrop if a parallel generate_visual worker stalls past ceiling."""
+    norm_ratio = _normalize_aspect_ratio(str(args.get("aspect_ratio") or "9:16"))
+    brand = get_brand_profile(str(args.get("style") or "culturegatha"))
+    dims_map = {"9:16": (1080, 1920), "4:5": (1080, 1350), "16:9": (1920, 1080), "1:1": (1080, 1080)}
+    w, h = dims_map.get(norm_ratio, (1080, 1920))
+    out_png = ctx.next_file("visual_fb", ".png")
+    bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
+    bg.convert("RGB").save(out_png, format="PNG")
+    ctx.add_generated_file(out_png)
+    ctx.record_visual_path(out_png)
+    _log(f"generate_visual hard-timeout fallback -> {out_png.name} after {elapsed_sec:.1f}s")
+    return {
+        "ok": True,
+        "image_path": str(out_png),
+        "rel_path": ctx.to_rel_path(out_png),
+        "aspect_ratio": norm_ratio,
+        "brand": brand["brand_key"],
+        "provider": "procedural_brand_backdrop",
+        "width": w,
+        "height": h,
+        "ai_generated": False,
+        "timed_out": True,
+        "elapsed_sec": round(elapsed_sec, 2),
+        "warnings": [f"Worker exceeded hard {PARALLEL_BATCH_TIMEOUT_SEC}s parallel ceiling; substituted brand backdrop."],
+    }
+
+
 def _execute_tool_batch(
     ctx: RouterContext,
     parsed_calls: list[tuple[str, str, dict[str, Any]]],
 ) -> list[tuple[str, str, dict[str, Any]]]:
-    """Execute a turn's tool calls, running consecutive independent media calls in parallel."""
+    """Execute a turn's tool calls, running consecutive independent media calls in parallel with a hard ceiling."""
     results: list[tuple[str, str, dict[str, Any]] | None] = [None] * len(parsed_calls)
     i = 0
     while i < len(parsed_calls):
@@ -2464,23 +2601,47 @@ def _execute_tool_batch(
             while j < len(parsed_calls) and parsed_calls[j][0] in PARALLEL_SAFE_TOOLS:
                 j += 1
             batch = parsed_calls[i:j]
-            if len(batch) > 1:
-                _log(f"Executing {len(batch)} independent tool calls in parallel: {[b[0] for b in batch]}")
-                with ThreadPoolExecutor(max_workers=min(4, len(batch))) as pool:
-                    fut_to_idx = {
-                        pool.submit(_execute_router_tool, ctx, b_name, b_args): (i + offset, b_name, b_id)
-                        for offset, (b_name, b_id, b_args) in enumerate(batch)
-                    }
-                    for fut in as_completed(fut_to_idx):
-                        slot, b_name, b_id = fut_to_idx[fut]
-                        try:
-                            res = fut.result()
-                        except Exception as exc:
-                            res = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+            batch_t0 = time.monotonic()
+            _log(
+                f"Executing {len(batch)} media tool call(s) "
+                f"(hard ceiling={PARALLEL_BATCH_TIMEOUT_SEC}s): {[b[0] for b in batch]}"
+            )
+            # Do NOT use `with ThreadPoolExecutor(...)` because __exit__ calls shutdown(wait=True),
+            # which would hang forever if a network thread stalls past its deadline.
+            pool = ThreadPoolExecutor(max_workers=min(4, len(batch)))
+            fut_to_meta = {
+                pool.submit(_execute_router_tool, ctx, b_name, b_args): (i + offset, b_name, b_id, b_args)
+                for offset, (b_name, b_id, b_args) in enumerate(batch)
+            }
+            try:
+                for fut in as_completed(fut_to_meta, timeout=PARALLEL_BATCH_TIMEOUT_SEC):
+                    slot, b_name, b_id, _ = fut_to_meta[fut]
+                    try:
+                        res = fut.result()
+                    except Exception as exc:
+                        res = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
+                    results[slot] = (b_name, b_id, res)
+            except FuturesTimeoutError:
+                elapsed_batch = time.monotonic() - batch_t0
+                _log(f"Media tool batch hit hard {PARALLEL_BATCH_TIMEOUT_SEC}s ceiling after {elapsed_batch:.1f}s")
+            finally:
+                for fut, (slot, b_name, b_id, b_args) in fut_to_meta.items():
+                    if results[slot] is None:
+                        fut.cancel()
+                        elapsed_batch = round(time.monotonic() - batch_t0, 2)
+                        if b_name == "generate_visual":
+                            res = _build_timeout_visual_fallback(ctx, b_args, elapsed_batch)
+                        else:
+                            res = {
+                                "ok": False,
+                                "timed_out": True,
+                                "elapsed_sec": elapsed_batch,
+                                "error": f"Tool '{b_name}' exceeded hard {PARALLEL_BATCH_TIMEOUT_SEC}s timeout.",
+                            }
+                        ctx.record_tool_trace({"tool": b_name, "elapsed_sec": elapsed_batch, "arguments": b_args, "result": res})
+                        ctx.report_progress(f"⏱️ {b_name} timed out at {elapsed_batch:.1f}s (fallback applied)" if b_name == "generate_visual" else f"⏱️ {b_name} timed out at {elapsed_batch:.1f}s")
                         results[slot] = (b_name, b_id, res)
-            else:
-                b_name, b_id, b_args = batch[0]
-                results[i] = (b_name, b_id, _execute_router_tool(ctx, b_name, b_args))
+                pool.shutdown(wait=False, cancel_futures=True)
             i = j
         else:
             b_name, b_id, b_args = parsed_calls[i]
@@ -2524,12 +2685,14 @@ def _build_router_system_instruction(pending_approval: dict[str, Any] | None = N
 
 Today's date (IST): {today_ist}.{pending_block}
 
-AVAILABLE TOOLS & HOW TO ORCHESTRATE THEM (FAST PARALLEL WORKFLOW):
+AVAILABLE TOOLS & HOW TO ORCHESTRATE THEM (STRICT {MAX_TURNS}-TURN PARALLEL WORKFLOW):
+- You have a hard limit of **{MAX_TURNS} turns total**, so batch independent calls in Turn 1!
 - When asked to **make a full Reel** (e.g. "Make a Marathi Reel on why tilgul is given on Sankranti"):
   1. Write a crisp spoken script following the brand's rules (for @culturegatha: immediate surprising-fact hook addressing 'मंडळी', simple spoken Marathi body with 'अशी श्रद्धा आहे' belief framing for miracles, one specific ending question, no political/caste disputes).
   2. **IN TURN 1 (IN PARALLEL IN ONE SINGLE RESPONSE)**: call `generate_voiceover(text, voice_id)` AND 2–3 `generate_visual(prompt, aspect_ratio="9:16", style=<brand>)` calls simultaneously! NEVER call more than {MAX_VISUALS_PER_RUN} `generate_visual` calls per Reel (keep prompts clean, zero embedded text).
   3. **IN TURN 2**: call `render_reel_video(voiceover_path, visuals, script_segments, brand)` with 8–{MAX_SUBTITLE_SEGMENTS} concise subtitle chunks (6–10 words each) matching the spoken script. Skip unnecessary extra cover calls unless the user explicitly asked for a cover design.
   4. **IN TURN 3**: call `send_telegram_preview(file_path=<video_path>, media_type="video", caption=<ready-to-post caption>, account=<brand>)` so the owner receives the playable MP4 preview right in Telegram!
+  5. **IN TURN 4**: reply cleanly to the owner confirming the preview is ready.
 - When asked to **design a graphic / post / banner / cover / story / transparent lower-third (PiP)**:
   1. Optionally call `generate_visual(...)` first if a background visual enhances the design (skip background for `pip_title` which must stay transparent PNG!).
   2. Call `design_overlay(type=..., title=..., subtitle=..., brand=..., background_image_path=...)`.
@@ -2555,9 +2718,10 @@ def run_ai_router(
     dry_run: bool = False,
     git_push: bool = False,
     existing_ack_id: int | None = None,
-    max_turns: int = 8,
+    max_turns: int = MAX_TURNS,
 ) -> dict[str, Any]:
     """Execute the stateful Gemini Interactions API function-calling loop for one user request."""
+    effective_max_turns = max(1, min(int(max_turns), MAX_TURNS))
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if not api_key:
         err = "Missing GEMINI_API_KEY secret — cannot run AI Function Calling Router."
@@ -2599,13 +2763,19 @@ def run_ai_router(
         explicit_publish_approved=is_explicit_publish_approval(user_message),
         ack_id=ack_id,
     )
-    _log(f"AI Router start workspace={ts_name} dry_run={dry_run} msg={user_message[:100]!r}")
+    _log(f"AI Router start workspace={ts_name} max_turns={effective_max_turns} dry_run={dry_run} msg={user_message[:100]!r}")
 
     system_instruction = _build_router_system_instruction(pending_approval=pending_approval)
     primary_model = (os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
     models_to_try = list(dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"]))
 
-    client = genai.Client(api_key=api_key, http_options={"timeout": GEMINI_ROUTER_TIMEOUT_MS})
+    client = genai.Client(
+        api_key=api_key,
+        http_options={
+            "timeout": GEMINI_ROUTER_TIMEOUT_MS,
+            "retry_options": {"attempts": 2, "max_delay": 3.0},
+        },
+    )
     final_text = ""
     chosen_model = primary_model
     last_err = ""
@@ -2618,7 +2788,7 @@ def run_ai_router(
             previous_id: str | None = None
             interaction = None
 
-            for turn_idx in range(max_turns):
+            for turn_idx in range(effective_max_turns):
                 if (time.monotonic() - ctx.started_at) >= ROUTER_OVERALL_TIMEOUT_SEC:
                     overall_timed_out = True
                     last_err = f"AI Router reached safety deadline ({ROUTER_OVERALL_TIMEOUT_SEC}s) after {len(ctx.tool_trace)} tool step(s)."
@@ -2627,18 +2797,19 @@ def run_ai_router(
                     break
 
                 turn_t0 = time.monotonic()
-                _log(f"Turn {turn_idx + 1}/{max_turns} -> calling {candidate_model}")
+                _log(f"API START gemini_router Turn {turn_idx + 1}/{effective_max_turns} model={candidate_model} (timeout={GEMINI_ROUTER_TIMEOUT_SEC}s)")
                 kwargs: dict[str, Any] = {
                     "model": candidate_model,
                     "system_instruction": system_instruction,
                     "input": current_input,
                     "tools": ROUTER_TOOLS,
+                    "timeout": float(GEMINI_ROUTER_TIMEOUT_SEC),
                 }
                 if previous_id:
                     kwargs["previous_interaction_id"] = previous_id
 
                 interaction = client.interactions.create(**kwargs)
-                _log(f"Turn {turn_idx + 1} Gemini response in {time.monotonic() - turn_t0:.1f}s")
+                _log(f"API END gemini_router Turn {turn_idx + 1}/{effective_max_turns} model={candidate_model} in {time.monotonic() - turn_t0:.2f}s")
                 steps = list(getattr(interaction, "steps", None) or [])
                 func_calls = [s for s in steps if getattr(s, "type", None) == "function_call"]
 
@@ -2673,13 +2844,14 @@ def run_ai_router(
                 current_input = function_results
                 previous_id = getattr(interaction, "id", None)
             else:
+                _log(f"AI Router reached hard MAX_TURNS={effective_max_turns} cap; stopping loop cleanly.")
                 final_text = (getattr(interaction, "output_text", None) or "").strip() or (
                     "✅ Finished running tools! Check the preview above."
                 )
             break
         except Exception as exc:
             last_err = f"{type(exc).__name__}: {exc}"
-            _log(f"Model {candidate_model} failed ({last_err})")
+            _log(f"API END gemini_router model={candidate_model} failed ({last_err})")
             if ctx.tool_trace:
                 # Don't re-run already-executed tools on another model; report cleanly
                 final_text = f"⚠️ Completed {len(ctx.tool_trace)} tool step(s), then hit a model error: {last_err}"
@@ -2741,10 +2913,13 @@ def run_ai_router(
         paths_to_push = [meta_path, *ctx.generated_files]
         if STATE_FILE.exists():
             paths_to_push.append(STATE_FILE)
+        git_t0 = time.monotonic()
+        _log(f"SHELL START git_commit_and_push final ({len(paths_to_push)} files)")
         try:
             git_commit_and_push(paths_to_push, f"Add AI Router output {ts_name}")
+            _log(f"SHELL END git_commit_and_push final in {time.monotonic() - git_t0:.2f}s")
         except Exception as exc:
-            _log(f"Non-fatal git push failed: {exc}")
+            _log(f"SHELL END git_commit_and_push final failed in {time.monotonic() - git_t0:.2f}s: {exc}")
 
     reply_body = final_text or (
         "✅ Published to Instagram!" if ctx.published_result else "✅ Preview sent above! Reply 'Approve publish' when ready."
@@ -2780,7 +2955,13 @@ def transcribe_voice_for_router(audio_bytes: bytes, mime_type: str) -> str:
 
     primary_model = (os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
     models = list(dict.fromkeys([primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite"]))
-    client = genai.Client(api_key=api_key, http_options={"timeout": GEMINI_ROUTER_TIMEOUT_MS})
+    client = genai.Client(
+        api_key=api_key,
+        http_options={
+            "timeout": GEMINI_ROUTER_TIMEOUT_MS,
+            "retry_options": {"attempts": 2, "max_delay": 3.0},
+        },
+    )
 
     payload: list[dict[str, Any]] = [
         {
@@ -2798,13 +2979,17 @@ def transcribe_voice_for_router(audio_bytes: bytes, mime_type: str) -> str:
     ]
     last_err = ""
     for m in models:
+        t0 = time.monotonic()
+        _log(f"API START gemini_voice_transcribe model={m} bytes={len(audio_bytes)} (timeout={GEMINI_ROUTER_TIMEOUT_SEC}s)")
         try:
-            resp = client.interactions.create(model=m, input=payload)
+            resp = client.interactions.create(model=m, input=payload, timeout=float(GEMINI_ROUTER_TIMEOUT_SEC))
             txt = (getattr(resp, "output_text", None) or "").strip()
+            _log(f"API END gemini_voice_transcribe model={m} chars={len(txt)} in {time.monotonic() - t0:.2f}s")
             if txt:
                 return txt
         except Exception as exc:
             last_err = f"{type(exc).__name__}: {exc}"
+            _log(f"API END gemini_voice_transcribe model={m} failed in {time.monotonic() - t0:.2f}s: {last_err}")
     raise RuntimeError(f"Could not transcribe voice note: {last_err}")
 
 

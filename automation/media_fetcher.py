@@ -59,18 +59,29 @@ class PexelsClient:
         if not self.api_key:
             raise RuntimeError("Missing PEXELS_API_KEY environment variable.")
 
-    def fetch_photo(self, queries: list[str], dest_dir: Path, filename: str = "post_photo.jpg") -> DownloadedMedia:
+    def fetch_photo(
+        self,
+        queries: list[str],
+        dest_dir: Path,
+        filename: str = "post_photo.jpg",
+        deadline: float | None = None,
+    ) -> DownloadedMedia:
         self._ensure_key()
         dest_dir.mkdir(parents=True, exist_ok=True)
         for q in queries + ["india community smiling", "india nature sunrise"]:
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            req_timeout = 25 if deadline is None else max(3.0, min(25.0, deadline - time.monotonic()))
             resp = self.session.get(
                 f"{self.BASE}/v1/search",
                 params={"query": q, "per_page": 12, "orientation": "portrait"},
-                timeout=25,
+                timeout=req_timeout,
             )
             if not resp.ok:
                 continue
             for photo in resp.json().get("photos", []):
+                if deadline is not None and time.monotonic() >= deadline:
+                    break
                 pid = str(photo.get("id", ""))
                 if not pid or pid in self.excluded_ids:
                     continue
@@ -80,7 +91,8 @@ class PexelsClient:
                 if not img_url:
                     continue
                 out = dest_dir / filename
-                r = self.session.get(img_url, timeout=30)
+                dl_timeout = 30 if deadline is None else max(3.0, min(30.0, deadline - time.monotonic()))
+                r = self.session.get(img_url, timeout=dl_timeout)
                 if r.ok and len(r.content) > 20_000:
                     out.write_bytes(r.content)
                     self.excluded_ids.add(pid)
@@ -414,20 +426,34 @@ class WikimediaCommonsClient:
                 cats.append(c)
         return cats
 
-    def _api_get_json(self, api_url: str, params: dict[str, Any], max_retries: int = 3) -> tuple[dict[str, Any] | None, str]:
+    def _api_get_json(
+        self,
+        api_url: str,
+        params: dict[str, Any],
+        max_retries: int = 3,
+        deadline: float | None = None,
+    ) -> tuple[dict[str, Any] | None, str]:
         """Call MediaWiki API with backoff on cirrussearch-too-busy-error / 429 / 5xx."""
         last_err = ""
         for attempt in range(max_retries):
+            if deadline is not None and time.monotonic() >= deadline:
+                return None, "deadline_exceeded"
+            req_timeout = 20.0 if deadline is None else max(2.0, min(20.0, deadline - time.monotonic()))
             try:
-                resp = self.session.get(api_url, params=params, timeout=20)
+                resp = self.session.get(api_url, params=params, timeout=req_timeout)
             except Exception as exc:
                 last_err = str(exc)
+                if deadline is not None and time.monotonic() + 1.0 >= deadline:
+                    return None, "deadline_exceeded"
                 time.sleep(1.0 * (attempt + 1))
                 continue
 
             if resp.status_code in (429, 500, 502, 503, 504):
                 last_err = f"http_{resp.status_code}"
-                time.sleep(1.2 * (attempt + 1))
+                wait_s = 1.2 * (attempt + 1)
+                if deadline is not None and time.monotonic() + wait_s >= deadline:
+                    return None, last_err
+                time.sleep(wait_s)
                 continue
             if not resp.ok:
                 return None, f"http_{resp.status_code}"
@@ -440,7 +466,10 @@ class WikimediaCommonsClient:
             err_code = str((body.get("error") or {}).get("code") or "")
             if err_code in ("cirrussearch-too-busy-error", "maxlag", "ratelimited"):
                 last_err = err_code
-                time.sleep(1.5 * (attempt + 1))
+                wait_s = 1.5 * (attempt + 1)
+                if deadline is not None and time.monotonic() + wait_s >= deadline:
+                    return None, last_err
+                time.sleep(wait_s)
                 continue
             if err_code:
                 return None, err_code
@@ -455,14 +484,18 @@ class WikimediaCommonsClient:
         source_id: str,
         source_label: str,
         source_url: str,
+        deadline: float | None = None,
     ) -> DownloadedMedia | None:
         from io import BytesIO
 
         for img_url in img_urls:
             if not img_url:
                 continue
+            if deadline is not None and time.monotonic() >= deadline:
+                return None
+            dl_timeout = 25.0 if deadline is None else max(2.0, min(25.0, deadline - time.monotonic()))
             try:
-                ir = self.session.get(img_url, timeout=25)
+                ir = self.session.get(img_url, timeout=dl_timeout)
                 if not ir.ok or len(ir.content) < 25_000:
                     continue
                 with Image.open(BytesIO(ir.content)) as im:
@@ -491,9 +524,12 @@ class WikimediaCommonsClient:
         results: list[DownloadedMedia],
         count: int,
         prefix: str,
+        deadline: float | None = None,
     ) -> None:
         for page_id, page in pages.items():
             if len(results) >= count:
+                break
+            if deadline is not None and time.monotonic() >= deadline:
                 break
             wm_id = f"wm_{page_id}"
             if wm_id in self.excluded_ids:
@@ -520,6 +556,7 @@ class WikimediaCommonsClient:
                 source_id=wm_id,
                 source_label=f"Wikimedia Commons ({title or wm_id})",
                 source_url=info.get("descriptionurl") or urls[0],
+                deadline=deadline,
             )
             if item is not None:
                 results.append(item)
@@ -531,10 +568,13 @@ class WikimediaCommonsClient:
         results: list[DownloadedMedia],
         count: int,
         prefix: str,
+        deadline: float | None = None,
     ) -> None:
         """Fallback: English Wikipedia search + curated lead pageimages (separate search cluster)."""
         for q in queries:
             if len(results) >= count:
+                break
+            if deadline is not None and time.monotonic() >= deadline:
                 break
             body, _ = self._api_get_json(
                 self.WIKIPEDIA_API,
@@ -549,12 +589,15 @@ class WikimediaCommonsClient:
                     "pithumbsize": 1280,
                 },
                 max_retries=2,
+                deadline=deadline,
             )
             if not body:
                 continue
             pages = (body.get("query") or {}).get("pages") or {}
             for page_id, page in pages.items():
                 if len(results) >= count:
+                    break
+                if deadline is not None and time.monotonic() >= deadline:
                     break
                 wp_id = f"wp_{page_id}"
                 if wp_id in self.excluded_ids:
@@ -579,9 +622,12 @@ class WikimediaCommonsClient:
                     source_id=wp_id,
                     source_label=f"Wikipedia Commons ({title or wp_id})",
                     source_url=f"https://en.wikipedia.org/?curid={page_id}",
+                    deadline=deadline,
                 )
                 if item is not None:
                     results.append(item)
+            if deadline is not None and time.monotonic() >= deadline:
+                break
             time.sleep(0.3)
 
     def _fetch_category_photos(
@@ -591,10 +637,13 @@ class WikimediaCommonsClient:
         results: list[DownloadedMedia],
         count: int,
         prefix: str,
+        deadline: float | None = None,
     ) -> None:
         """Guaranteed SQL-backed Commons category fallback (zero CirrusSearch load)."""
         for cat in self._select_fallback_categories(queries):
             if len(results) >= count:
+                break
+            if deadline is not None and time.monotonic() >= deadline:
                 break
             body, _ = self._api_get_json(
                 self.API,
@@ -610,11 +659,14 @@ class WikimediaCommonsClient:
                     "iiurlwidth": 1280,
                 },
                 max_retries=2,
+                deadline=deadline,
             )
             if not body:
                 continue
             pages = (body.get("query") or {}).get("pages") or {}
-            self._consume_commons_pages(pages, dest_dir, results, count, prefix)
+            self._consume_commons_pages(pages, dest_dir, results, count, prefix, deadline=deadline)
+            if deadline is not None and time.monotonic() >= deadline:
+                break
             time.sleep(0.3)
 
     def fetch_photos(
@@ -623,6 +675,7 @@ class WikimediaCommonsClient:
         dest_dir: Path,
         count: int = 1,
         prefix: str = "wm",
+        deadline: float | None = None,
     ) -> list[DownloadedMedia]:
         dest_dir.mkdir(parents=True, exist_ok=True)
         results: list[DownloadedMedia] = []
@@ -632,6 +685,8 @@ class WikimediaCommonsClient:
         # Stage 1: Wikimedia Commons CirrusSearch with shortened queries + retry/backoff
         for q in search_pool:
             if len(results) >= count:
+                break
+            if deadline is not None and time.monotonic() >= deadline:
                 break
             if consecutive_busy >= 3:
                 break
@@ -648,7 +703,8 @@ class WikimediaCommonsClient:
                     "iiprop": "url|size|mime",
                     "iiurlwidth": 1280,
                 },
-                max_retries=3,
+                max_retries=3 if deadline is None else 1,
+                deadline=deadline,
             )
             if err == "cirrussearch-too-busy-error":
                 consecutive_busy += 1
@@ -656,22 +712,30 @@ class WikimediaCommonsClient:
             consecutive_busy = 0
             if body:
                 pages = (body.get("query") or {}).get("pages") or {}
-                self._consume_commons_pages(pages, dest_dir, results, count, prefix)
+                self._consume_commons_pages(pages, dest_dir, results, count, prefix, deadline=deadline)
+            if deadline is not None and time.monotonic() >= deadline:
+                break
             time.sleep(0.4)
 
         # Stage 2: English Wikipedia pageimages search (separate search index)
-        if len(results) < count:
+        if len(results) < count and (deadline is None or time.monotonic() < deadline):
             wp_queries = list(queries) + search_pool[:4]
-            self._fetch_wikipedia_pageimages(wp_queries, dest_dir, results, count, prefix)
+            self._fetch_wikipedia_pageimages(wp_queries, dest_dir, results, count, prefix, deadline=deadline)
 
         # Stage 3: Wikimedia Commons SQL categorymembers (immune to CirrusSearch overload)
-        if len(results) < count:
-            self._fetch_category_photos(queries, dest_dir, results, count, prefix)
+        if len(results) < count and (deadline is None or time.monotonic() < deadline):
+            self._fetch_category_photos(queries, dest_dir, results, count, prefix, deadline=deadline)
 
         return results
 
-    def fetch_photo(self, queries: list[str], dest_dir: Path, filename: str = "post_photo.jpg") -> DownloadedMedia:
-        items = self.fetch_photos(queries, dest_dir, count=1, prefix="wm_post")
+    def fetch_photo(
+        self,
+        queries: list[str],
+        dest_dir: Path,
+        filename: str = "post_photo.jpg",
+        deadline: float | None = None,
+    ) -> DownloadedMedia:
+        items = self.fetch_photos(queries, dest_dir, count=1, prefix="wm_post", deadline=deadline)
         if not items:
             raise RuntimeError(f"Could not find a suitable Wikimedia Commons photo for queries: {queries}")
         chosen = items[0]
@@ -753,12 +817,12 @@ def generate_voiceover(
 
     for take_idx in range(1, max(1, takes) + 1):
         try:
-            resp = requests.post(url, headers=headers, json=payload, timeout=90)
+            resp = requests.post(url, headers=headers, json=payload, timeout=60)
             if not resp.ok:
                 # Fallback to eleven_multilingual_v2 if eleven_v4 returns 400/422 on account
                 if take_idx == 1 and payload["model_id"] == "eleven_v4" and resp.status_code in (400, 422):
                     payload["model_id"] = "eleven_multilingual_v2"
-                    resp = requests.post(url, headers=headers, json=payload, timeout=90)
+                    resp = requests.post(url, headers=headers, json=payload, timeout=60)
                 if not resp.ok:
                     continue
             body = resp.json()

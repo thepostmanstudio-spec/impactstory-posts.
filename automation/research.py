@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import time
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -468,7 +469,10 @@ def research_daily_kit(
 
     use_search_tool = os.getenv("GEMINI_USE_SEARCH_TOOL", "").strip().lower() in ("1", "true", "yes")
     live_briefs = _fetch_live_csr_briefs(target_date, style)
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options={"timeout": 90_000, "retry_options": {"attempts": 2, "max_delay": 3.0}},
+    )
 
     if p1_bp.media_type == "carousel" and p1_bp.target_slides == 6:
         p1_format_note = "with EXACTLY 5 `carousel_slides` (Cover + 5 brand wins = 6 slides total; tag 5 distinct brands!)"
@@ -497,6 +501,8 @@ def research_daily_kit(
 
     last_err: Exception | None = None
     for chosen_model in models_to_try:
+        call_t0 = time.monotonic()
+        print(f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] API START gemini model={chosen_model} (timeout=90s)", flush=True)
         try:
             kwargs: dict = {
                 "model": chosen_model,
@@ -507,17 +513,19 @@ def research_daily_kit(
                     "mime_type": "application/json",
                     "schema": DailyKitPlan.model_json_schema(),
                 },
+                "timeout": 90.0,
             }
             if use_search_tool:
                 kwargs["tools"] = [{"type": "google_search"}, {"type": "url_context"}]
             interaction = client.interactions.create(**kwargs)
             raw_json = interaction.output_text
+            print(f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] API END gemini model={chosen_model} in {time.monotonic() - call_t0:.2f}s", flush=True)
             if not raw_json:
                 raise RuntimeError(f"Gemini ({chosen_model}) returned empty output.")
-            print(f"Researched daily kit successfully using model={chosen_model}")
+            print(f"Researched daily kit successfully using model={chosen_model}", flush=True)
             return DailyKitPlan.model_validate_json(raw_json)
         except Exception as exc:
-            print(f"Model {chosen_model} failed ({type(exc).__name__}: {exc}); trying next fallback...")
+            print(f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] Model {chosen_model} failed in {time.monotonic() - call_t0:.2f}s ({type(exc).__name__}: {exc}); trying next fallback...", flush=True)
             last_err = exc
 
     raise RuntimeError(f"All Gemini models failed while researching daily kit: {last_err}") from last_err
