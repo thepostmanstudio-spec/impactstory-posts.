@@ -642,9 +642,16 @@ def render_html_overlay_playwright(
     except Exception:
         return None
 
+    bg_path = Path(background_image_path) if background_image_path else None
+    if brand_key == "culturegatha" and overlay_type != "pip_title" and (bg_path is None or not bg_path.is_file()):
+        _plog(
+            f"render_html_overlay_playwright REFUSED for @culturegatha {overlay_type}: "
+            "no real background image available (cartoon/silhouette backdrop fallback disabled)"
+        )
+        return None
+
     t0 = time.monotonic()
     _plog(f"SHELL START playwright render {overlay_type} ({w}x{h}) -> {out_png.name} (timeout=30s)")
-    bg_path = Path(background_image_path) if background_image_path else None
     html_str = _build_overlay_html(
         overlay_type=overlay_type,
         title=title,

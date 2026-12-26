@@ -140,7 +140,7 @@ MAX_TURNS = 4
 MAX_VISUALS_PER_RUN = 3
 MAX_SUBTITLE_SEGMENTS = 14
 REEL_FPS = 24
-PARALLEL_SAFE_TOOLS = frozenset({"generate_voiceover", "generate_visual", "design_overlay"})
+PARALLEL_SAFE_TOOLS = frozenset({"generate_voiceover", "generate_visual"})
 
 _LOG_LOCK = threading.Lock()
 
@@ -407,6 +407,9 @@ class RouterContext:
     preview_sent: bool = False
     published_result: dict[str, Any] | None = None
     pending_approval_update: dict[str, Any] | None = None
+    last_visual_error: str = ""
+    last_visual_quota_error: bool = False
+    visual_error_notified: bool = False
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _reserved_paths: set[Path] = field(default_factory=set, repr=False)
     _visual_paths: list[Path] = field(default_factory=list, repr=False)
@@ -1310,9 +1313,21 @@ def tool_generate_visual(
             f"Exact error:\n{exact_error_text[:2800]}"
         )
 
+    with ctx._lock:
+        ctx.last_visual_error = exact_error_text[:1200]
+        ctx.last_visual_quota_error = is_quota_billing
+
     if ctx.token and ctx.chat_id:
         try:
-            send_telegram_message(ctx.token, ctx.chat_id, tg_error_msg)
+            sent_err = send_telegram_message(
+                tg_error_msg,
+                chat_id=ctx.chat_id,
+                token=ctx.token,
+                reply_to_message_id=ctx.reply_to_message_id,
+            )
+            if sent_err:
+                with ctx._lock:
+                    ctx.visual_error_notified = True
         except Exception as exc:
             _log(f"Telegram error notice send failed: {exc}")
 
@@ -1382,148 +1397,6 @@ def _make_gradient_backdrop(
         rgb = tuple(int(round(top_rgb[c] * (1.0 - t) + bot_rgb[c] * t)) for c in range(3))
         draw.line((0, y, w, y), fill=rgb + (255,))
     return img
-
-
-def _make_culturegatha_cinematic_backdrop(w: int, h: int, pal: dict[str, tuple[int, int, int]]) -> Image.Image:
-    """Render an atmospheric royal Sahyadri golden-hour fort silhouette with warm cinema grain (never a flat box)."""
-    if np is not None:
-        ys = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
-        xs = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :]
-
-        # Multi-stop golden-hour twilight sky: deep dusk maroon -> warm burnished saffron -> deep #1A0E08 base
-        stops_y = np.array([0.0, 0.16, 0.34, 0.46, 0.62, 1.0], dtype=np.float32)
-        stops_rgb = np.array(
-            [
-                [38, 13, 8],      # rich twilight umber-maroon
-                [108, 34, 16],    # royal Maratha maroon
-                [214, 92, 32],    # warm saffron horizon
-                [244, 178, 66],   # golden-hour horizon bloom
-                [52, 22, 12],     # shadowed valley mist
-                [20, 10, 6],      # deep #140A06 foreground
-            ],
-            dtype=np.float32,
-        )
-        arr = np.zeros((h, w, 3), dtype=np.float32)
-        for c in range(3):
-            arr[:, :, c] = np.interp(ys[:, 0], stops_y, stops_rgb[:, c])[:, None]
-
-        # Warm radial golden-hour sun halo + subtle volumetric shafts above the fort ridge
-        dx = (xs - 0.50) * (w / max(1.0, float(h))) * 1.45
-        dy = ys - 0.39
-        dist = np.sqrt(dx * dx + dy * dy)
-        sun_core = np.exp(-((dist / 0.16) ** 2)) * 0.58
-        sun_halo = np.exp(-((dist / 0.42) ** 2)) * 0.28
-        ang = np.arctan2(dy, dx + 1e-6)
-        rays = (0.5 + 0.5 * np.cos(ang * 10.0 + 0.4)) * np.exp(-((dist / 0.52) ** 2)) * 0.10
-        warm_gold = np.array([255, 218, 120], dtype=np.float32)
-        warm_saffron = np.array([236, 110, 42], dtype=np.float32)
-        for c in range(3):
-            arr[:, :, c] = np.clip(
-                arr[:, :, c] * (1.0 - sun_core) + warm_gold[c] * sun_core + warm_saffron[c] * (sun_halo + rays),
-                0,
-                255,
-            )
-
-        # Subtle 35mm cinematic film grain
-        rng = np.random.default_rng(1674)
-        grain = rng.normal(0.0, 3.8, size=(h, w, 1)).astype(np.float32)
-        arr = np.clip(arr + grain, 0, 255)
-        canvas = Image.fromarray(arr.astype(np.uint8), mode="RGB").convert("RGBA")
-    else:
-        canvas = _make_gradient_backdrop(w, h, (118, 38, 18), (24, 12, 7), (249, 209, 66))
-
-    # Layered Sahyadri Western Ghats ridges & historic Maratha fort ramparts in the upper-middle horizon
-    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-
-    # Distant misty Sahyadri mountain ridge
-    far_ridge = [
-        (0, int(h * 0.52)),
-        (int(w * 0.08), int(h * 0.45)),
-        (int(w * 0.20), int(h * 0.48)),
-        (int(w * 0.34), int(h * 0.41)),
-        (int(w * 0.48), int(h * 0.44)),
-        (int(w * 0.64), int(h * 0.39)),
-        (int(w * 0.79), int(h * 0.43)),
-        (int(w * 0.92), int(h * 0.40)),
-        (w, int(h * 0.46)),
-        (w, h),
-        (0, h),
-    ]
-    d.polygon(far_ridge, fill=(78, 28, 16, 165))
-
-    # Mid Sahyadri plateau & Maratha hill-fort silhouette (bastions, walls, central citadel arch, bhagwa flag)
-    ridge_y = int(h * 0.475)
-    mid_ridge = [
-        (0, int(h * 0.56)),
-        (int(w * 0.14), int(h * 0.50)),
-        (int(w * 0.26), ridge_y + 12),
-        (int(w * 0.32), ridge_y),
-        (int(w * 0.68), ridge_y),
-        (int(w * 0.75), ridge_y + 14),
-        (int(w * 0.88), int(h * 0.51)),
-        (w, int(h * 0.55)),
-        (w, h),
-        (0, h),
-    ]
-    fort_col = (40, 17, 10, 232)
-    d.polygon(mid_ridge, fill=fort_col)
-
-    # Fort bastion towers & merlon battlements along the plateau
-    wall_top = ridge_y - int(h * 0.022)
-    d.rectangle((int(w * 0.33), wall_top, int(w * 0.67), ridge_y + 16), fill=fort_col)
-    # Left & right corner round bastions (Buruj)
-    d.rectangle((int(w * 0.30), wall_top - int(h * 0.018), int(w * 0.37), ridge_y + 20), fill=fort_col)
-    d.rectangle((int(w * 0.63), wall_top - int(h * 0.018), int(w * 0.70), ridge_y + 20), fill=fort_col)
-    # Central royal darbar / Lal Mahal gateway silhouette with gentle dome crest
-    d.rectangle((int(w * 0.44), wall_top - int(h * 0.032), int(w * 0.56), ridge_y + 16), fill=fort_col)
-    d.pieslice(
-        (int(w * 0.455), wall_top - int(h * 0.062), int(w * 0.545), wall_top - int(h * 0.002)),
-        180,
-        360,
-        fill=fort_col,
-    )
-    # Crenellations / battlements
-    for bx in range(int(w * 0.31), int(w * 0.69), max(14, w // 42)):
-        d.rectangle((bx, wall_top - 10, bx + max(6, w // 90), wall_top + 2), fill=fort_col)
-    # Royal flagpole + fluttering saffron Bhagwa silhouette on citadel crest
-    pole_x = int(w * 0.50)
-    pole_top = wall_top - int(h * 0.095)
-    pole_bot = wall_top - int(h * 0.052)
-    d.line((pole_x, pole_bot, pole_x, pole_top), fill=(48, 20, 12, 240), width=4)
-    flag_pts = [
-        (pole_x + 2, pole_top + 2),
-        (pole_x + int(w * 0.055), pole_top + 14),
-        (pole_x + int(w * 0.030), pole_top + 24),
-        (pole_x + int(w * 0.062), pole_top + 36),
-        (pole_x + 2, pole_top + 42),
-    ]
-    d.polygon(flag_pts, fill=(214, 72, 30, 220))
-
-    # Soft golden palace lamp glow through central gateway arch
-    arch_w, arch_h = int(w * 0.032), int(h * 0.022)
-    d.pieslice(
-        (pole_x - arch_w // 2, ridge_y - arch_h, pole_x + arch_w // 2, ridge_y + arch_h // 2),
-        180,
-        360,
-        fill=(249, 196, 86, 155),
-    )
-
-    # Foreground shadowed cliff silhouette for rich dark text zone
-    near_ridge = [
-        (0, int(h * 0.58)),
-        (int(w * 0.22), int(h * 0.53)),
-        (int(w * 0.45), int(h * 0.57)),
-        (int(w * 0.72), int(h * 0.525)),
-        (w, int(h * 0.57)),
-        (w, h),
-        (0, h),
-    ]
-    d.polygon(near_ridge, fill=(26, 14, 8, 248))
-
-    layer = layer.filter(ImageFilter.GaussianBlur(radius=1.2))
-    canvas = Image.alpha_composite(canvas, layer)
-    return canvas
 
 
 def _apply_cinematic_jacket_scrim(canvas: Image.Image, *, dark_rgb: tuple[int, int, int] = (26, 14, 8)) -> Image.Image:
@@ -1942,6 +1815,45 @@ def tool_design_overlay(
         if latest_vis is not None and latest_vis.is_file():
             resolved_bg = str(latest_vis)
 
+    # STRICT NO-FAKE-SILHOUETTE GUARDRAIL:
+    # Never render a fake silhouette or flat fallback jacket/cover for @culturegatha when image generation failed.
+    if brand_cfg["brand_key"] == "culturegatha" and overlay_type != "pip_title" and not resolved_bg:
+        with ctx._lock:
+            prev_err = ctx.last_visual_error
+            prev_quota = ctx.last_visual_quota_error
+            already_notified = ctx.visual_error_notified
+        reason = prev_err or "No AI-generated background image was produced (check GEMINI_API_KEY image quota/billing)."
+        _log(
+            f"design_overlay ABORTED for @culturegatha {overlay_type}: no real background image "
+            f"(fake silhouette fallback removed). Reason: {reason[:300]}"
+        )
+        if ctx.token and ctx.chat_id and not already_notified:
+            try:
+                send_telegram_message(
+                    (
+                        f"⚠️ Stopped {overlay_type} for {handle} — no fake/silhouette cover was rendered.\n\n"
+                        f"Reason:\n{reason[:2500]}"
+                    ),
+                    chat_id=ctx.chat_id,
+                    token=ctx.token,
+                    reply_to_message_id=ctx.reply_to_message_id,
+                )
+                with ctx._lock:
+                    ctx.visual_error_notified = True
+            except Exception as exc:
+                _log(f"Telegram design_overlay error notice failed: {exc}")
+        return {
+            "ok": False,
+            "type": overlay_type,
+            "brand": brand_cfg["brand_key"],
+            "quota_billing_error": prev_quota,
+            "error": (
+                f"Cannot render @culturegatha {overlay_type} without a real generated visual "
+                f"(fake silhouette fallback removed). {reason[:400]}"
+            ),
+            "elapsed_sec": round(time.monotonic() - t0, 2),
+        }
+
     series_tag = (tag or "").strip()
     if not series_tag and brand_cfg["brand_key"] == "culturegatha" and overlay_type == "jacket_design":
         series_tag = "विसरलेला सुवर्णकाळ"
@@ -2000,63 +1912,47 @@ def tool_design_overlay(
             }
 
     # TIER 2 (Primary Fallback — Free & Instant): HTML/CSS + Playwright (Headless Chromium)
-    tmp_sahyadri: Path | None = None
-    try:
-        pw_bg_path = resolved_bg
-        if not pw_bg_path and overlay_type != "pip_title" and brand_cfg["brand_key"] == "culturegatha":
-            fd, tmp_name = tempfile.mkstemp(prefix="sahyadri_bg_", suffix=".png")
-            os.close(fd)
-            tmp_sahyadri = Path(tmp_name)
-            _make_culturegatha_cinematic_backdrop(w, h, pal).convert("RGB").save(tmp_sahyadri, format="PNG")
-            pw_bg_path = str(tmp_sahyadri)
-
-        pw_png = render_html_overlay_playwright(
-            overlay_type=overlay_type,
-            title=clean_title,
-            subtitle=clean_subtitle,
-            series_tag=series_tag,
-            brand_key=brand_cfg["brand_key"],
-            handle=handle,
-            tagline=tagline,
-            w=w,
-            h=h,
-            background_image_path=pw_bg_path or None,
-            out_png=out_png,
-            logo_image_path=_resolve_brand_logo_file(brand_cfg),
+    pw_png = render_html_overlay_playwright(
+        overlay_type=overlay_type,
+        title=clean_title,
+        subtitle=clean_subtitle,
+        series_tag=series_tag,
+        brand_key=brand_cfg["brand_key"],
+        handle=handle,
+        tagline=tagline,
+        w=w,
+        h=h,
+        background_image_path=resolved_bg or None,
+        out_png=out_png,
+        logo_image_path=_resolve_brand_logo_file(brand_cfg),
+    )
+    if pw_png is not None and pw_png.is_file():
+        ctx.add_generated_file(pw_png)
+        elapsed = round(time.monotonic() - t0, 2)
+        _log(f"design_overlay OK -> {pw_png.name} via playwright_html ({w}x{h}) in {elapsed}s")
+        sent_now = _send_immediate_tool_preview(
+            ctx,
+            pw_png,
+            media_type=rec_media_type,
+            caption=f"{caption_prefix} ({w}x{h}) for {handle}\n{clean_title}",
+            brand=brand_cfg["brand_key"],
         )
-        if pw_png is not None and pw_png.is_file():
-            ctx.add_generated_file(pw_png)
-            elapsed = round(time.monotonic() - t0, 2)
-            _log(f"design_overlay OK -> {pw_png.name} via playwright_html ({w}x{h}) in {elapsed}s")
-            sent_now = _send_immediate_tool_preview(
-                ctx,
-                pw_png,
-                media_type=rec_media_type,
-                caption=f"{caption_prefix} ({w}x{h}) for {handle}\n{clean_title}",
-                brand=brand_cfg["brand_key"],
-            )
-            return {
-                "ok": True,
-                "file_path": str(pw_png),
-                "rel_path": ctx.to_rel_path(pw_png),
-                "type": overlay_type,
-                "brand": brand_cfg["brand_key"],
-                "provider": "playwright_html",
-                "width": w,
-                "height": h,
-                "background_used": ctx.to_rel_path(Path(resolved_bg)) if resolved_bg else "cinematic_sahyadri_backdrop",
-                "safe_zone": "1080x1350 (y=285..1635)" if overlay_type == "jacket_design" else f"{w}x{h}",
-                "transparent": is_transparent,
-                "recommended_media_type": rec_media_type,
-                "telegram_preview_sent": sent_now,
-                "elapsed_sec": elapsed,
-            }
-    finally:
-        if tmp_sahyadri is not None:
-            try:
-                tmp_sahyadri.unlink(missing_ok=True)
-            except OSError:
-                pass
+        return {
+            "ok": True,
+            "file_path": str(pw_png),
+            "rel_path": ctx.to_rel_path(pw_png),
+            "type": overlay_type,
+            "brand": brand_cfg["brand_key"],
+            "provider": "playwright_html",
+            "width": w,
+            "height": h,
+            "background_used": ctx.to_rel_path(Path(resolved_bg)) if resolved_bg else "brand_gradient",
+            "safe_zone": "1080x1350 (y=285..1635)" if overlay_type == "jacket_design" else f"{w}x{h}",
+            "transparent": is_transparent,
+            "recommended_media_type": rec_media_type,
+            "telegram_preview_sent": sent_now,
+            "elapsed_sec": elapsed,
+        }
 
     # TIER 3 (Zero-Crash Tertiary Fallback): Upgraded Cinematic Pillow Renderer
     _log(f"design_overlay falling back to cinematic Pillow renderer for {overlay_type}")
@@ -2172,12 +2068,10 @@ def tool_design_overlay(
             if latest_vis is not None and latest_vis.is_file():
                 resolved_bg = str(latest_vis)
 
-        # Full-bleed 9:16 hero visual (never a flat brown box!)
+        # Full-bleed 9:16 hero visual
         if resolved_bg:
             with Image.open(resolved_bg) as raw_bg:
                 canvas = _cover_crop(raw_bg, w, h, top_ratio=0.22).convert("RGBA")
-        elif brand_cfg["brand_key"] == "culturegatha":
-            canvas = _make_culturegatha_cinematic_backdrop(w, h, pal)
         else:
             canvas = _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"])
 
@@ -2366,7 +2260,7 @@ def tool_design_overlay(
             "brand": brand_cfg["brand_key"],
             "width": w,
             "height": h,
-            "background_used": ctx.to_rel_path(Path(resolved_bg)) if resolved_bg else "cinematic_sahyadri_backdrop",
+            "background_used": ctx.to_rel_path(Path(resolved_bg)) if resolved_bg else "brand_gradient",
             "safe_zone": "1080x1350 (y=285..1635)",
             "transparent": False,
             "recommended_media_type": "photo",
@@ -2748,12 +2642,22 @@ def tool_render_reel_video(
     with tempfile.TemporaryDirectory(prefix="router_reel_") as td:
         work = Path(td)
         if not visual_files:
+            if brand_cfg["brand_key"] == "culturegatha":
+                reason = ctx.last_visual_error or "No generated visuals were provided."
+                _log(f"render_reel_video ABORTED for @culturegatha: no real visuals available ({reason[:200]})")
+                return {
+                    "ok": False,
+                    "brand": brand_cfg["brand_key"],
+                    "quota_billing_error": ctx.last_visual_quota_error,
+                    "elapsed_sec": round(time.monotonic() - t0, 2),
+                    "error": (
+                        "Cannot render @culturegatha Reel without real generated visuals "
+                        f"(fake silhouette fallback removed): {reason[:400]}"
+                    ),
+                }
             fallback_bg = work / "backdrop.png"
             pal = brand_cfg["_palette"]
-            if brand_cfg["brand_key"] == "culturegatha":
-                _make_culturegatha_cinematic_backdrop(w, h, pal).convert("RGB").save(fallback_bg, format="PNG")
-            else:
-                _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"]).convert("RGB").save(fallback_bg, format="PNG")
+            _make_gradient_backdrop(w, h, pal["bg_primary"], pal["bg_dark"], pal["highlight"]).convert("RGB").save(fallback_bg, format="PNG")
             visual_files = [fallback_bg]
 
         # 1. Build video segments across speech_end + end card (optional AI motion -> smooth ffmpeg Ken Burns)
@@ -3715,43 +3619,36 @@ def _execute_router_tool(ctx: RouterContext, name: str, arguments: dict[str, Any
 
 
 def _build_timeout_visual_fallback(ctx: RouterContext, args: dict[str, Any], elapsed_sec: float) -> dict[str, Any]:
-    """Synthesize a quick procedural brand backdrop if a parallel generate_visual worker stalls past ceiling."""
+    """Report a clear timeout error on Telegram if a parallel generate_visual worker stalls past ceiling (no fake backdrop)."""
     norm_ratio = _normalize_aspect_ratio(str(args.get("aspect_ratio") or "9:16"))
     brand = get_brand_profile(str(args.get("style") or "culturegatha"))
-    dims_map = {"9:16": (1080, 1920), "4:5": (1080, 1350), "16:9": (1920, 1080), "1:1": (1080, 1080)}
-    w, h = dims_map.get(norm_ratio, (1080, 1920))
-    out_png = ctx.next_file("visual_fb", ".png")
-    if brand["brand_key"] == "culturegatha":
-        bg = _make_culturegatha_cinematic_backdrop(w, h, brand["_palette"])
-        provider_label = "cinematic_sahyadri_backdrop"
-    else:
-        bg = _make_gradient_backdrop(w, h, brand["_palette"]["bg_primary"], brand["_palette"]["bg_dark"], brand["_palette"]["highlight"])
-        provider_label = "procedural_brand_backdrop"
-    bg.convert("RGB").save(out_png, format="PNG")
-    ctx.add_generated_file(out_png)
-    ctx.record_visual_path(out_png)
-    _log(f"generate_visual hard-timeout fallback -> {out_png.name} after {elapsed_sec:.1f}s")
-    sent_now = _send_immediate_tool_preview(
-        ctx,
-        out_png,
-        media_type="photo",
-        caption=f"🎨 Cinematic heritage backdrop ({out_png.name}, {w}x{h}) for {brand['handle']}",
-        brand=brand["brand_key"],
+    err_msg = (
+        f"Visual generation for {brand['handle']} timed out after {elapsed_sec:.1f}s "
+        f"(exceeded hard {PARALLEL_BATCH_TIMEOUT_SEC}s ceiling; no fake silhouette/backdrop sent)."
     )
+    _log(f"generate_visual hard-timeout ABORT: {err_msg}")
+    with ctx._lock:
+        ctx.last_visual_error = err_msg
+        already_notified = ctx.visual_error_notified
+    if ctx.token and ctx.chat_id and not already_notified:
+        try:
+            send_telegram_message(
+                f"⏱️ {err_msg}",
+                chat_id=ctx.chat_id,
+                token=ctx.token,
+                reply_to_message_id=ctx.reply_to_message_id,
+            )
+            with ctx._lock:
+                ctx.visual_error_notified = True
+        except Exception as exc:
+            _log(f"Telegram timeout notice failed: {exc}")
     return {
-        "ok": True,
-        "image_path": str(out_png),
-        "rel_path": ctx.to_rel_path(out_png),
+        "ok": False,
         "aspect_ratio": norm_ratio,
         "brand": brand["brand_key"],
-        "provider": provider_label,
-        "width": w,
-        "height": h,
-        "ai_generated": False,
-        "telegram_preview_sent": sent_now,
         "timed_out": True,
         "elapsed_sec": round(elapsed_sec, 2),
-        "warnings": [f"Worker exceeded hard {PARALLEL_BATCH_TIMEOUT_SEC}s parallel ceiling; substituted brand backdrop."],
+        "error": err_msg,
     }
 
 
