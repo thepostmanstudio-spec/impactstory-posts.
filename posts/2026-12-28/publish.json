@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-28",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST), status is 'planned', and any child consent check is approved. 'hold' = do not post.",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "csr_spotlight",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "caption": "Kohima, Nagaland ke Lok Bhavan mein ekkhaas pal dekhne ko mila jab Amazing Namaste Foundation ki Women on Wheels team ne visit kiya! Yeh initiative rural women ko mobility aur confidence de raha hai taaki woh apne paun par khadi ho sakein. Aapke area mein women empowerment ke liye kya naye steps liye ja rahe hain? \n\n#TheImpactStory #CSRIndia #WomenOnWheels #Nagaland #WomenEmpowerment #GrassrootsChange #CommunityFirst",
+      "city": "Kohima",
+      "state": "Nagaland",
+      "instagram_location_tag": "Kohima, Nagaland",
+      "accounts_to_tag": [
+        "@diprnagaland",
+        "@amazingnamaste"
+      ],
+      "media_origin": "missing",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p1.jpg and rebuild."
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "eco_fact",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "caption": "India ne November mein record-breaking renewable energy capacity touch ki hai, jisme solar energy sabse aage hai! Yeh clean energy revolution humare future ko green bana raha hai. Kya aapke ghar par solar rooftop laga hai?\n\n#TheImpactStory #CSRIndia #CleanEnergy #SolarIndia #GreenTransition #SustainableFuture",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "instagram_location_tag": "New Delhi, Delhi",
+      "accounts_to_tag": [
+        "@mnreindia"
+      ],
+      "media_origin": "missing",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p2.jpg and rebuild."
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "interactive_poll",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-28/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "human_transformation",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "cover": "",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "Tiruppur, Tamil Nadu ke weaver Karappan ne sabit kar diya ki agar hausla ho, toh koi bhi rukawat aage badhne se nahi rok sakti. Chikungunya ke baad jab haathon ne kaam karna band kiya, toh unhone ek pair se chalne wala unique loom taiyar kiya! Karappan ki yeh kahani aapko kaisi lagi? \n\n#TheImpactStory #CSRIndia #Tiruppur #Handloom #ArtisanInnovation #TamilNadu #RealImpact",
+      "city": "Tiruppur",
+      "state": "Tamil Nadu",
+      "instagram_location_tag": "Tiruppur, Tamil Nadu",
+      "accounts_to_tag": [
+        "@thebetterindia"
+      ],
+      "media_origin": "missing",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "hold_reason": "No verified real story footage/photos found for 19:00 Reel (unrelated stock clips disabled). Add owned/permitted clips to media/<date>/reel/ and rebuild."
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "hold_reason": "Held because 19:00 Reel is awaiting real story footage."
+    }
+  ]
+}

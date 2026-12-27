@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-28",
+  "weekday": "Monday",
+  "language": "hinglish",
+  "layout": "1080x1350 plain white editorial",
+  "series": "CSR Spotlight",
+  "slot_matrix": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "title": "CSR Spotlight",
+      "category": "csr_spotlight",
+      "voice_style": "direct_storytelling"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "title": "Quick Eco Fact",
+      "category": "eco_fact",
+      "voice_style": "short_punchy"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "title": "Poll Story",
+      "category": "interactive_poll",
+      "voice_style": ""
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "title": "Human Transformation Reel",
+      "category": "human_transformation",
+      "voice_style": "surprising_number"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "title": "NEW REEL Story",
+      "category": "reel_promo",
+      "voice_style": ""
+    }
+  ],
+  "posting": "auto-publish dynamically every 30m at 09:00 / 13:00 / 16:30 / 19:00 / 20:30 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "status": "hold",
+      "format": "poster",
+      "category": "csr_spotlight",
+      "voice_style": "direct_storytelling",
+      "pillar": "Indian corporate CSR flagship programme told through real human/beneficiary impact",
+      "tag": "CSR SPOTLIGHT",
+      "headline": "Nagaland youth step up as Women on Wheels drive rural empowerment",
+      "body": "Amazing Namaste Foundation and Women on Wheels toured Lok Bhavan in Kohima, Nagaland, inspiring grassroots change.",
+      "person": "Women on Wheels participants",
+      "supporter": "Amazing Namaste Foundation",
+      "city": "Kohima",
+      "state": "Nagaland",
+      "place": "Kohima, Nagaland",
+      "instagram_location_tag": "Kohima, Nagaland",
+      "accounts_to_tag": [
+        "@diprnagaland",
+        "@amazingnamaste"
+      ],
+      "programme": "Women on Wheels Initiative",
+      "facts": [
+        "Amazing Namaste Foundation and Women on Wheels visited Lok Bhavan in Kohima, Nagaland, on December 21, 2026.",
+        "The visit highlights grassroots women empowerment and mobility programs across Nagaland.",
+        "DIPR Nagaland reported active community engagement supporting women's independence on the road."
+      ],
+      "organization_handles": [
+        "@amazingnamaste"
+      ],
+      "photo_credit": "Courtesy: DIPR Nagaland",
+      "source": "DIPR Nagaland",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMikgFBVV95cUxQclhrcDNhVWsyWE1jWFgteVAzalhTRHRUemFlUi05UVh4ZTFGYkI4RV9fbm90bFNicUZTcUNVUFVobzd2aGJNZkVkNEttNllfcTZla0lJUDl3eG1MMFV2MVJEMGZJelhtTTdncm9pdnBHSGM1SjJpNm1oSzNPQ2JwXzFSVGRPeEQ2OS01LXRNV1N3Zw?oc=5"
+      ],
+      "media_origin": "missing",
+      "consent_check_required": false,
+      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p1.jpg and rebuild.",
+      "single_source_warning": false,
+      "caption": "Kohima, Nagaland ke Lok Bhavan mein ekkhaas pal dekhne ko mila jab Amazing Namaste Foundation ki Women on Wheels team ne visit kiya! Yeh initiative rural women ko mobility aur confidence de raha hai taaki woh apne paun par khadi ho sakein. Aapke area mein women empowerment ke liye kya naye steps liye ja rahe hain? \n\n#TheImpactStory #CSRIndia #WomenOnWheels #Nagaland #WomenEmpowerment #GrassrootsChange #CommunityFirst",
+      "files": [],
+      "media": [],
+      "photos": []
+    },
+    {
+      "id": "p2",
+      "time": "13:00",
+      "status": "hold",
+      "format": "poster",
+      "category": "eco_fact",
+      "voice_style": "short_punchy",
+      "pillar": "One crisp, verified Indian green energy, water conservation, biodiversity, or climate-action fact people love sharing",
+      "tag": "QUICK ECO FACT",
+      "headline": "India crosses highest ever renewable energy capacity in November",
+      "body": "India achieved record renewable energy growth led by massive solar expansion across all states.",
+      "person": "Indian Green Energy Sector",
+      "supporter": "Ministry of New and Renewable Energy (MNRE)",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "place": "New Delhi, Delhi",
+      "instagram_location_tag": "New Delhi, Delhi",
+      "accounts_to_tag": [
+        "@mnreindia"
+      ],
+      "programme": "National Renewable Energy Expansion",
+      "facts": [
+        "India recorded its highest-ever renewable energy capacity in November 2026.",
+        "Solar power led the growth, contributing significantly to the national non-fossil milestone.",
+        "Total renewable capacity additions reflect India's steady march towards its 2030 climate goals."
+      ],
+      "organization_handles": [],
+      "photo_credit": "Courtesy: Ministry of New and Renewable Energy",
+      "source": "BusinessLine",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMi3gFBVV95cUxQMzJuUE5jaXlkM0xZZTlpMUEydFpHaVJBWlJPaGRYTXJOeUFuUWFNU1RTQWlqSmhRX3lLaG94cmRZSTlpWl94ZjU5V0JHaWRVSTJvMjRhcUxibWJzNllpQTJQcGdwNlFqcmVYSWtXXzF1TzFqdWJOWmpRXzI5VU0yYlBNMHZsQm0wS3hKR0hGUnc3OVVHcjBZRVVPNi1hSmM0dldoWmk2UlZhVmRkX0NyUGtYUFo3NGg0a1ZfT1hRc3djcm10bG5mUVltckgyYjJjb3NqREVENkpKZmNVdWfSAeQBQVVfeXFMTnUzZW1tNnZoVHVudTdzaU15VFJibEtwWEo5LXZNU3d6TUVtQ0dMa0VKUzY0UmhhNUJNTEk3R2hPZEU4SGNrQ3E4aDBVNXJMNlRqMDlvM2JpNnVkNm1lTk5CMFh5dVdtb2ViMVkzbDhrSk52ZDhacS1qRG5kVWRhWG1sNDFVaGN3cjF5Q3hfNWhHdk9aaWtPQ0dUc3FlWWk3VHdDMGtZcjJJbDhoYmd4WG96WmhuSVZJRmVkTFJkUTBoa2tPRUEyWlJfb2NBZmhKV09YRlhnTzIwaml4a25kN2dCaTVP?oc=5"
+      ],
+      "media_origin": "missing",
+      "consent_check_required": false,
+      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p2.jpg and rebuild.",
+      "caption": "India ne November mein record-breaking renewable energy capacity touch ki hai, jisme solar energy sabse aage hai! Yeh clean energy revolution humare future ko green bana raha hai. Kya aapke ghar par solar rooftop laga hai?\n\n#TheImpactStory #CSRIndia #CleanEnergy #SolarIndia #GreenTransition #SustainableFuture",
+      "files": [],
+      "media": [],
+      "photos": []
+    }
+  ],
+  "afternoon_story": {
+    "id": "story_mid",
+    "time": "16:30",
+    "category": "interactive_poll",
+    "story_kind": "poll",
+    "file": "story_mid.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-28/story_mid.png",
+    "headline": "Kya aapne apne ghar mein paani ya bijli bachane ke liye koi naya habit shuru kiya hai?",
+    "options": [
+      "Haan, bilkul!",
+      "Soch rahe hain"
+    ]
+  },
+  "reel_today": {
+    "time": "19:00",
+    "status": "hold",
+    "category": "human_transformation",
+    "voice_style": "surprising_number",
+    "file": null,
+    "media": null,
+    "cover": null,
+    "duration_s": 0.0,
+    "engine": "automation/reel_renderer.py",
+    "include_logo_outro": false,
+    "topic": "Tiruppur weaver Karappan builds a one-leg handloom after chikungunya",
+    "person": "Karappan",
+    "supporter": "Local Community & Artisan Supporters",
+    "city": "Tiruppur",
+    "state": "Tamil Nadu",
+    "instagram_location_tag": "Tiruppur, Tamil Nadu",
+    "accounts_to_tag": [
+      "@thebetterindia"
+    ],
+    "hook": "Chikungunya ne haath ki taakat cheen li, toh is weaver ne ek pair se chalne wala loom hi bana diya!",
+    "beats": {
+      "problem": "Tiruppur, Tamil Nadu ke ek gaon mein weaver Karappan ko chikungunya ke baad jodon mein dard aur kamzori ka samna karna pada, jisse loom chalana namumkin ho gaya.",
+      "turning_point": "Himmat na haar kar, unhone aisi machine design ki jise sirf ek pair se aasani se operate kiya ja sake.",
+      "result": "Aaj woh aur unke jaise kayi weavers bina kisi rukawat ke apne parivaar ke liye rozi-roti kama rahe hain.",
+      "question": "Kya aapne kabhi kisi local artisan ki aisi inspiring lagan dekhi hai?"
+    },
+    "facts": [
+      "Weaver Karappan from a village near Tiruppur, Tamil Nadu, faced severe joint pain after contracting chikungunya.",
+      "Unable to operate traditional handlooms that require hand-foot coordination, he designed a custom loom operated with just one leg.",
+      "This grassroots innovation restored self-reliance and earnings for local weavers."
+    ],
+    "organization_handles": [],
+    "source": "The Better India",
+    "source_urls": [
+      "https://thebetterindia.com/culture/tiruppur-weaver-karappan-one-leg-handloom-12940046"
+    ],
+    "media_origin": "missing",
+    "consent_check_required": false,
+    "hold_reason": "No verified real story footage/photos found for 19:00 Reel (unrelated stock clips disabled). Add owned/permitted clips to media/<date>/reel/ and rebuild.",
+    "voiceover": {
+      "voice": "none",
+      "why": "Warm and inspiring voice perfectly matches an artisan's struggle and triumph.",
+      "picked": "Not rendered",
+      "file": null,
+      "script": "Tiruppur, Tamil Nadu ke weaver Karappan ko jab chikungunya ke baad jodon mein takleef hui, toh unhone haar nahi maani. Unhone ek aisa innovative loom banaya jise sirf ek pair se chalaya ja sake. Aaj is choti si koshish se woh aur baaki weavers apna kaam fir se shuru kar paaye hain. Kya aapne kabhi kisi local artisan ki aisi lagan dekhi hai?"
+    },
+    "music_bed_id": "",
+    "music": "",
+    "footage": [],
+    "caption": "Tiruppur, Tamil Nadu ke weaver Karappan ne sabit kar diya ki agar hausla ho, toh koi bhi rukawat aage badhne se nahi rok sakti. Chikungunya ke baad jab haathon ne kaam karna band kiya, toh unhone ek pair se chalne wala unique loom taiyar kiya! Karappan ki yeh kahani aapko kaisi lagi? \n\n#TheImpactStory #CSRIndia #Tiruppur #Handloom #ArtisanInnovation #TamilNadu #RealImpact"
+  },
+  "story": {
+    "time": "20:30",
+    "status": "hold",
+    "category": "reel_promo",
+    "file": null,
+    "media": null,
+    "what": "Reel cover framed cleanly on plain white Story card"
+  },
+  "qc": {
+    "p1": {
+      "width": 0,
+      "height": 0,
+      "slides": 0,
+      "type": "image"
+    },
+    "p2": {
+      "width": 0,
+      "height": 0,
+      "type": "image"
+    },
+    "story_mid": {
+      "width": 1080,
+      "height": 1920,
+      "kind": "poll"
+    },
+    "story": {
+      "width": 0,
+      "height": 0
+    },
+    "reel": {
+      "duration_s": 0.0,
+      "size_mb": 0.0,
+      "width": 0,
+      "height": 0,
+      "fps": "—",
+      "has_audio": false
+    }
+  }
+}
