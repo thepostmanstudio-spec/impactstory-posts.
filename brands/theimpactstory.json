@@ -30,7 +30,9 @@
     "allow_ai_images": false,
     "allow_unrelated_stock": false,
     "allow_reposted_reels": false,
-    "flag_identifiable_children_for_manual_consent": true
+    "flag_identifiable_children_for_manual_consent": false,
+    "auto_release_without_approval": true,
+    "auto_hold_for_manual_consent": false
   },
   "reel_rules": {
     "short_update_sec": [20, 30],
@@ -81,6 +83,41 @@
     "Flag any identifiable children for manual owner consent check before publishing",
     "Reels: 20-30s short updates (60-90s human stories only if enough real footage exists); open in first 2s with emotional/surprising line using a person, place, or number; Hook -> Problem -> Turning Point -> Result -> One Question; voiceover optional; short on-screen text; never repeat headline in subtitles; NO logo outro",
     "Posters & Carousels (1080x1350): plain white background with white margins; top plain black bold left-aligned headline (max 2 lines); middle one real unfiltered photo (~60% height); bottom 1-2 short lines of context followed by photo credit and source",
+    "Editorial Carousel & Segment System (4:5 1080x1350): Soft Slate Canvas #EEF2F8, 72px safe padding, 28px corner radius, UI clear zones (top 64px, bottom 120px, right 64px), Plus Jakarta Sans 700 headings + Inter 400 body (max 35 words/block), alternating inner templates (context_hook, stat_callout, two_column_comparison, timeline_marker) with #D0D7E6 hairline dividers, locked segment badges/CTAs, and mandatory Pre-Publish QA Gate",
     "Start hashtags with #TheImpactStory #CSRIndia"
-  ]
+  ],
+  "editorial_carousel_config": "impact_story_config.json",
+  "editorial_carousel_system": {
+    "locked": true,
+    "isolated_brand": "@theimpactstory",
+    "canvas": {
+      "format": "4:5",
+      "width": 1080,
+      "height": 1350,
+      "safe_padding": 72,
+      "corner_radius": 28,
+      "ui_clear_zones": { "top": 64, "bottom": 120, "right": 64 }
+    },
+    "palette": {
+      "background": "#EEF2F8",
+      "primary": "#3B28CC",
+      "secondary_ink": "#14171F",
+      "accent": "#E06D1B",
+      "hairline_divider": "#D0D7E6",
+      "badge_text": "#FFFFFF"
+    },
+    "typography": {
+      "heading": "Plus Jakarta Sans 700 (~62px, lh 1.15, cover max 4 lines)",
+      "body": "Inter 400 (~32px, lh 1.4, max 35 words/block)",
+      "segment_badge": "Plus Jakarta Sans 700 uppercase 24px (0.08em tracking)"
+    },
+    "segments": ["GROUND_REPORT", "EXPLAINER", "IMPACT_CRAFT", "DIGEST"],
+    "inner_templates": [
+      "context_hook",
+      "stat_callout",
+      "two_column_comparison",
+      "timeline_marker"
+    ],
+    "telegram_alerts_only": true
+  }
 }

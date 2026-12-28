@@ -744,6 +744,16 @@ class WikimediaCommonsClient:
         chosen.path = final
         return chosen
 
+    def fetch_reel_clips(
+        self,
+        queries: list[str],
+        dest_dir: Path,
+        count: int = 5,
+        deadline: float | None = None,
+    ) -> list[DownloadedMedia]:
+        """Fetch real high-resolution Wikimedia Commons photos for Ken Burns Reel shots."""
+        return self.fetch_photos(queries, dest_dir, count=count, prefix="wm_reel", deadline=deadline)
+
 
 def _alignment_to_words(alignment: dict[str, Any]) -> list[tuple[str, float, float]]:
     """Convert ElevenLabs character-level alignment arrays into (word, start_s, end_s) tuples."""

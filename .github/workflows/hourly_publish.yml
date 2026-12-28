@@ -43,8 +43,13 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
+      - name: Install tesseract-ocr
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr
+
       - name: Install Python dependencies
-        run: pip install requests
+        run: pip install requests Pillow
 
       - name: Run publisher (Composio or Meta Graph API)
         env:

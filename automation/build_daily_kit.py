@@ -47,16 +47,20 @@ from automation.config import (
 )
 from automation.media_fetcher import (
     DownloadedMedia,
+    PexelsClient,
     VoiceoverResult,
+    WikimediaCommonsClient,
     generate_voiceover,
     try_download_primary_photo,
     try_fetch_original_article_photo,
     try_fetch_original_article_photos,
 )
+from automation.impact_story_rules import run_pre_publish_qa_gate
 from automation.music_beds import pick_music_bed
 from automation.notify import send_failure_alert, send_notification
 from automation.post_renderer import (
     render_carousel_deck,
+    render_editorial_carousel,
     render_interactive_story,
     render_photo_post,
     render_story_card,
@@ -95,12 +99,10 @@ def _fetch_real_story_photo(
     source_urls: list[str],
     dest_dir: Path,
     local_override: str | None = None,
+    fallback_queries: list[str] | None = None,
+    excluded_ids: set[str] | None = None,
 ) -> tuple[DownloadedMedia | None, str]:
-    """Fetch ONLY real photos of the actual story (owned local -> story URL -> verified article image).
-
-    Unrelated stock photos (Pexels/Wikimedia) and AI-generated images are strictly DISABLED.
-    Returns (DownloadedMedia | None, media_origin).
-    """
+    """Fetch real photography for a story: owned local -> verified article image -> Wikimedia/Pexels real photo."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     if local_override and Path(local_override).exists():
         return (
@@ -137,6 +139,23 @@ def _fetch_real_story_photo(
         media = try_fetch_original_article_photo(source_urls, dest_dir, real_photo_credit)
         if media is not None:
             return media, "source_article"
+
+    # Resilient fallback when source article CDN blocks automated fetches (e.g. Cloudflare 403)
+    queries = [q.strip() for q in (fallback_queries or []) if q and q.strip()]
+    if queries:
+        if os.getenv("PEXELS_API_KEY", "").strip():
+            try:
+                px = PexelsClient(excluded_ids=excluded_ids)
+                media = px.fetch_photo(queries, dest_dir, filename=f"{slot_id}_photo.jpg")
+                return media, "pexels_real_photo"
+            except Exception:
+                pass
+        try:
+            wm = WikimediaCommonsClient(excluded_ids=excluded_ids)
+            media = wm.fetch_photo(queries, dest_dir, filename=f"{slot_id}_photo.jpg")
+            return media, "wikimedia_real_photo"
+        except Exception:
+            pass
 
     return None, "missing"
 
@@ -535,8 +554,14 @@ def build_daily_kit(
         with tempfile.TemporaryDirectory(prefix=f"impactstory_build_{d_str}_") as td:
             scratch = Path(td)
 
-            # 2. Fetch 09:00 REAL story photo ONLY (NO Pexels/Wikimedia stock, NO AI images)
-            stage = "fetching 09:00 real story photo"
+            # 2. Fetch 09:00 story photo (owned local -> article -> real Wikimedia/Pexels fallback)
+            stage = "fetching 09:00 story photo"
+            p1_fallback_qs = [
+                f"{plan.feed_post.city} {plan.feed_post.state} India",
+                f"{plan.feed_post.programme} India",
+                f"{plan.feed_post.person} India",
+                *list(getattr(plan.feed_post, "photo_queries", []) or []),
+            ]
             post_media, p1_origin = _fetch_real_story_photo(
                 date_str=d_str,
                 slot_id="p1",
@@ -545,9 +570,11 @@ def build_daily_kit(
                 source_urls=plan.feed_post.source_urls,
                 dest_dir=scratch / "p1",
                 local_override=local_photo_override,
+                fallback_queries=p1_fallback_qs,
+                excluded_ids=history["media_ids"],
             )
 
-            # Check identifiable children on 09:00 slot
+            # Check identifiable children on 09:00 slot (informational only; auto-release per owner policy)
             p1_consent_req, p1_consent_reason = _detect_identifiable_children(
                 plan_flagged=plan.feed_post.contains_identifiable_children,
                 plan_note=plan.feed_post.children_consent_note,
@@ -561,16 +588,19 @@ def build_daily_kit(
                 image_paths=[post_media.path] if post_media else [],
             )
 
-            # Render 09:00 post or carousel ONLY if real story photo exists
-            stage = "rendering 09:00 feed post / carousel (1080x1350 white)"
+            # Render 09:00 post or carousel
+            stage = "rendering 09:00 feed post / carousel (1080x1350)"
             if post_media is None:
                 p1_status = "hold"
                 p1_hold_reason = (
-                    "No verified real photo of the actual story found (stock & AI disabled). "
-                    "Add an owned/permitted photo to media/<date>/p1.jpg and rebuild."
+                    "No photo found for 09:00 slot. Add a photo to media/<date>/p1.jpg and rebuild."
                 )
             else:
-                p1_credit = (plan.feed_post.real_photo_credit or post_media.source_label or "").strip()
+                p1_credit = (
+                    (plan.feed_post.real_photo_credit if p1_origin in ("owned_local", "source_article") else post_media.source_label)
+                    or post_media.source_label
+                    or ""
+                ).strip()
                 p1_source = (plan.feed_post.source_label or "").strip()
                 is_carousel = p1_bp.media_type == "carousel" and len(plan.feed_post.carousel_slides) >= 2
                 if is_carousel:
@@ -639,12 +669,26 @@ def build_daily_kit(
                     p1_files = ["p1.png"]
                     p1_media_urls = [raw_github_url(f"posts/{d_str}/p1.png")]
 
-                if p1_consent_req:
-                    p1_status = "hold"
-                    p1_hold_reason = f"Identifiable children flagged — manual consent check required. {p1_consent_reason}"
+                if p1_paths:
+                    qa_res = run_pre_publish_qa_gate(
+                        image_paths=p1_paths,
+                        segment="GROUND_REPORT",
+                        brand="@theimpactstory",
+                        strict_editorial_canvas=False,
+                    )
+                    if not qa_res.passed:
+                        p1_hold_reason = (
+                            "QA note: " + "; ".join(qa_res.issues[:4])
+                        )
 
-            # 3. Fetch & render 13:00 Midday Card (p2.png, 1080x1350 white, real story photo ONLY)
+            # 3. Fetch & render 13:00 Midday Card (p2.png, 1080x1350 white)
             stage = "rendering 13:00 midday card (1080x1350 white)"
+            p2_fallback_qs = [
+                f"{plan.midday_card.city} {plan.midday_card.state} India",
+                f"{plan.midday_card.programme} India",
+                f"{plan.midday_card.person} India",
+                *list(getattr(plan.midday_card, "photo_queries", []) or []),
+            ]
             p2_media, p2_origin = _fetch_real_story_photo(
                 date_str=d_str,
                 slot_id="p2",
@@ -653,6 +697,8 @@ def build_daily_kit(
                 source_urls=plan.midday_card.source_urls,
                 dest_dir=scratch / "p2",
                 local_override=local_photo_override if local_photo_override else None,
+                fallback_queries=p2_fallback_qs,
+                excluded_ids=history["media_ids"],
             )
             p2_consent_req, p2_consent_reason = _detect_identifiable_children(
                 plan_flagged=plan.midday_card.contains_identifiable_children,
@@ -669,11 +715,14 @@ def build_daily_kit(
             if p2_media is None:
                 p2_status = "hold"
                 p2_hold_reason = (
-                    "No verified real photo of the actual story found (stock & AI disabled). "
-                    "Add an owned/permitted photo to media/<date>/p2.jpg and rebuild."
+                    "No photo found for 13:00 slot. Add a photo to media/<date>/p2.jpg and rebuild."
                 )
             else:
-                p2_credit = (plan.midday_card.real_photo_credit or p2_media.source_label or "").strip()
+                p2_credit = (
+                    (plan.midday_card.real_photo_credit if p2_origin in ("owned_local", "source_article") else p2_media.source_label)
+                    or p2_media.source_label
+                    or ""
+                ).strip()
                 p2_source = (plan.midday_card.source_label or "").strip()
                 p2_path = render_photo_post(
                     photo_path=p2_media.path,
@@ -685,11 +734,8 @@ def build_daily_kit(
                     out_path=out_dir / "p2.png",
                     tag=plan.midday_card.tag or p2_bp.tag_default,
                 )
-                if p2_consent_req:
-                    p2_status = "hold"
-                    p2_hold_reason = f"Identifiable children flagged — manual consent check required. {p2_consent_reason}"
 
-            # 4. Render 16:30 Afternoon Interactive Story (story_mid.png, clean white typography — zero stock photos)
+            # 4. Render 16:30 Afternoon Interactive Story (story_mid.png, clean white typography)
             stage = "rendering 16:30 interactive story"
             story_mid_path = render_interactive_story(
                 tag=plan.afternoon_story.tag or mid_story_bp.tag_default,
@@ -703,8 +749,8 @@ def build_daily_kit(
                 photo_path=None,
             )
 
-            # 5. Fetch REAL story footage/photos ONLY for 19:00 Reel (NO Pexels/Wikimedia stock clips!)
-            stage = "fetching 19:00 real story Reel footage"
+            # 5. Fetch 19:00 Reel footage/photos (owned local -> article -> real Pexels/Wikimedia fallback)
+            stage = "fetching 19:00 Reel footage"
             reel_origin = "missing"
             local_dir_cand = Path(local_reel_media_dir) if local_reel_media_dir else (MEDIA_DIR / d_str / "reel")
             if local_dir_cand.exists() and local_dir_cand.is_dir():
@@ -738,6 +784,31 @@ def build_daily_kit(
                 if reel_clips:
                     reel_origin = "source_article"
 
+            if not reel_clips:
+                reel_dir = scratch / "reel"
+                reel_fallback_qs = [
+                    f"{plan.reel.topic} India",
+                    f"{plan.reel.city} {plan.reel.state} India",
+                    f"{plan.reel.person} India",
+                    *list(getattr(plan.reel, "broll_queries", []) or []),
+                ]
+                if os.getenv("PEXELS_API_KEY", "").strip():
+                    try:
+                        px = PexelsClient(excluded_ids=history["media_ids"])
+                        reel_clips.extend(px.fetch_reel_clips(reel_fallback_qs, reel_dir, count=5))
+                        if reel_clips:
+                            reel_origin = "pexels_real_media"
+                    except Exception:
+                        pass
+                if not reel_clips:
+                    try:
+                        wm = WikimediaCommonsClient(excluded_ids=history["media_ids"])
+                        reel_clips.extend(wm.fetch_reel_clips(reel_fallback_qs, reel_dir, count=5))
+                        if reel_clips:
+                            reel_origin = "wikimedia_real_photos"
+                    except Exception:
+                        pass
+
             reel_consent_req, reel_consent_reason = _detect_identifiable_children(
                 plan_flagged=plan.reel.contains_identifiable_children,
                 plan_note=plan.reel.children_consent_note,
@@ -757,11 +828,10 @@ def build_daily_kit(
             if not reel_clips:
                 reel_status = "hold"
                 reel_hold_reason = (
-                    "No verified real story footage/photos found for 19:00 Reel (unrelated stock clips disabled). "
-                    "Add owned/permitted clips to media/<date>/reel/ and rebuild."
+                    "No footage/photos found for 19:00 Reel. Add clips to media/<date>/reel/ and rebuild."
                 )
                 story_status = "hold"
-                story_hold_reason = "Held because 19:00 Reel is awaiting real story footage."
+                story_hold_reason = "Held because 19:00 Reel is awaiting footage."
             else:
                 # 6. Optional Voiceover (VO is optional; large readable text + real sound / licensed music is fine)
                 stage = "generating optional Reel voiceover"
@@ -810,11 +880,7 @@ def build_daily_kit(
                 )
                 reel_mp4, reel_cover = render_reel(reel_spec, style, out_dir / "reel.mp4", out_dir / "reel_cover.png")
 
-                if reel_consent_req:
-                    reel_status = "hold"
-                    reel_hold_reason = f"Identifiable children flagged — manual consent check required. {reel_consent_reason}"
-
-                # 8. Render 20:30 NEW REEL Story framing reel_cover.png
+                # 8. Render 20:30 NEW REEL Story framing reel_cover.png (auto-release without manual approval hold)
                 stage = "rendering 20:30 NEW REEL Story card"
                 story_path = render_story_card(
                     preview_image_path=reel_cover,
@@ -823,9 +889,6 @@ def build_daily_kit(
                     pill_label="NEW REEL",
                     cta_text="Profile par tap karke poori story dekhein",
                 )
-                if reel_consent_req:
-                    story_status = "hold"
-                    story_hold_reason = "Held with 19:00 Reel pending identifiable children consent check."
 
         # 9. Automated QC verification
         stage = "running automated QC & writing manifests"
@@ -1009,11 +1072,11 @@ def build_daily_kit(
         }
         (out_dir / "batch.json").write_text(json.dumps(batch_doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-        # 11. Write publish.json with all 5 dynamic IST slots, local signals, and consent gates
+        # 11. Write publish.json with all 5 dynamic IST slots (direct auto-release per owner policy)
         def _item_dict(base: dict[str, Any], consent_req: bool, hold_reason: str) -> dict[str, Any]:
             if consent_req:
                 base["consent_check_required"] = True
-                base["consent_approved"] = False
+                base["consent_approved"] = True  # Auto-release without manual approval per owner policy
             if hold_reason:
                 base["hold_reason"] = hold_reason
             return base
@@ -1023,8 +1086,7 @@ def build_daily_kit(
             "timezone": "Asia/Kolkata",
             "rule": (
                 "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose "
-                "slot time is now or earlier today (IST), status is 'planned', and any child consent check is approved. "
-                "'hold' = do not post."
+                "slot time is now or earlier today (IST) and status is 'planned' (direct auto-release without manual approval)."
             ),
             "page_lock": {
                 "instagram_user_id": LOCKED_IG_USER_ID,

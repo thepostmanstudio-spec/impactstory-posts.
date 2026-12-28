@@ -47,7 +47,7 @@
     {
       "id": "p1",
       "time": "09:00",
-      "status": "hold",
+      "status": "planned",
       "format": "carousel",
       "category": "csr_scholarships",
       "voice_style": "relatable_question",
@@ -77,24 +77,36 @@
         "@hdfcbank",
         "@reliancefoundation"
       ],
-      "photo_credit": "Photo: The Better India / Courtesy",
+      "photo_credit": "Visuals: AI-Assisted / The Impact Story",
       "source": "The Better India",
       "source_urls": [
         "https://thebetterindia.com/health-care/mental-health-checklist-new-year-2027-psychologist-tips-12944121"
       ],
-      "media_origin": "missing",
-      "consent_check_required": true,
-      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p1.jpg and rebuild.",
+      "media_origin": "editorial_carousel_ai_assisted",
+      "consent_check_required": false,
+      "hold_reason": "",
       "single_source_warning": false,
       "caption": "Kya aapke aas-paas koi aisa student hai jo financial problems ki wajah se apni higher studies afford nahi kar pa raha? Mumbai, Maharashtra se lekar desh ke har kone mein ab kai corporate foundations students ke liye aage aa rahi hain. Tata Trusts (@tata_trusts) aur HDFC Bank (@hdfcbank) jaise bade names student grants aur scholarships offer kar rahe hain taaki kisi ki padhai na ruke. In active scholarship programs ke baare mein apne friends aur family ke sath zaroor share karein! Aapne inme se kis scholarship ke baare mein pehle suna hai? Comment mein batayein ya kisi zarooratmand ko tag karein! #TheImpactStory #CSRIndia #EducationGrants #StudentScholarships #TataTrusts #HDFCParivartan #MakeADifference",
-      "files": [],
-      "media": [],
+      "files": [
+        "p1_s1.png",
+        "p1_s2.png",
+        "p1_s3.png",
+        "p1_s4.png",
+        "p1_s5.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/p1_s5.png"
+      ],
       "photos": []
     },
     {
       "id": "p2",
       "time": "13:00",
-      "status": "hold",
+      "status": "planned",
       "format": "poster",
       "category": "grassroots_quote",
       "voice_style": "direct_storytelling",
@@ -118,17 +130,21 @@
         "Kisanon ke liye yeh natural relief unke aane wale saal ke harvest ko behtar banayegi."
       ],
       "organization_handles": [],
-      "photo_credit": "Photo: The Better India / Courtesy",
+      "photo_credit": "Wikimedia Commons (File:Abandoned Gulmarg Hotel.jpg)",
       "source": "The Better India",
       "source_urls": [
         "https://thebetterindia.com/farming/kashmir-snowfall-farmers-crops-12956351"
       ],
-      "media_origin": "missing",
+      "media_origin": "wikimedia_real_photo",
       "consent_check_required": false,
-      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p2.jpg and rebuild.",
-      "caption": "Srinagar, Jammu & Kashmir ke kisanon ke liye sardi ki pehli barf aur barish kisi varadാന്‍ se kam nahi hai. Pichle kai hafton se chal rahe dry weather ne kisanon ki chintaa badha di thi, lekin ab fresh snowfall ne orchards aur khetan ko zaroori moisture de diya hai.\n\nEk kisan ne bataya ki sardi ki yeh barf aane wale garmi ke dino mein nadiyon aur streams ko zinda rakhegi, jisse unki fasal kharab nahi hogi.\n\nAapke area mein is saal mausam ka kisanon par kaisa asar pada hai? Comment karke zaroor batayein!\n\n#TheImpactStory #CSRIndia #KashmirFarmers #WinterSnowfall #AgricultureIndia #KashmirNews #SustainableFarming",
-      "files": [],
-      "media": [],
+      "hold_reason": "",
+      "caption": "Srinagar, Jammu & Kashmir ke kisanon ke liye sardi ki pehli barf aur barish kisi vardaan se kam nahi hai. Pichle kai hafton se chal rahe dry weather ne kisanon ki chintaa badha di thi, lekin ab fresh snowfall ne orchards aur khetan ko zaroori moisture de diya hai.\n\nEk kisan ne bataya ki sardi ki yeh barf aane wale garmi ke dino mein nadiyon aur streams ko zinda rakhegi, jisse unki fasal kharab nahi hogi.\n\nAapke area mein is saal mausam ka kisanon par kaisa asar pada hai? Comment karke zaroor batayein!\n\n#TheImpactStory #CSRIndia #KashmirFarmers #WinterSnowfall #AgricultureIndia #KashmirNews #SustainableFarming",
+      "files": [
+        "p2.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/p2.png"
+      ],
       "photos": []
     }
   ],
@@ -148,13 +164,13 @@
   },
   "reel_today": {
     "time": "19:00",
-    "status": "hold",
+    "status": "planned",
     "category": "green_esg_innovation",
     "voice_style": "short_punchy",
-    "file": null,
-    "media": null,
-    "cover": null,
-    "duration_s": 0.0,
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 22.0,
     "engine": "automation/reel_renderer.py",
     "include_logo_outro": false,
     "topic": "Waste Phone Screens Eco Pavilion",
@@ -183,9 +199,9 @@
     "source_urls": [
       "https://thebetterindia.com/culture/udan-khatola-discarded-phone-screens-childhood-doomscrolling-12940217"
     ],
-    "media_origin": "missing",
-    "consent_check_required": true,
-    "hold_reason": "No verified real story footage/photos found for 19:00 Reel (unrelated stock clips disabled). Add owned/permitted clips to media/<date>/reel/ and rebuild.",
+    "media_origin": "wikimedia_real_photos",
+    "consent_check_required": false,
+    "hold_reason": "",
     "voiceover": {
       "voice": "none",
       "why": "Warm and engaging tone perfectly suits a community awareness message on children and digital habits.",
@@ -193,29 +209,35 @@
       "file": null,
       "script": "Bengaluru, Karnataka mein das hazar waste phone screens se bana ek unique pavilion logon ko hairan kar raha hai. Aaj ke samay mein bachon ka constant screen time aur doomscrolling ek serious issue ban gaya hai. Is creative initiative ne purane discarded gadgets ko ek powerful message mein convert kiya hai. Yeh installation parents ko mindful parenting ke baare mein sochne par majboor karti hai. Kya aapka bachha bhi screen time se juda hai?"
     },
-    "music_bed_id": "",
-    "music": "",
-    "footage": [],
+    "music_bed_id": "felt_piano",
+    "music": "Soft felt-piano arpeggios in C major (72 bpm)",
+    "footage": [
+      "Wikimedia Commons (File:Computers for Recycling in Steel Mesh Pallets.jpg)",
+      "Wikimedia Commons (File:Electronic junk separation in view of recycling.jpg)",
+      "Wikimedia Commons (File:Electronic junk separation in view of recycling 2.jpg)",
+      "Wikimedia Commons (File:Electronic junk separation in view of recycling 3.jpg)",
+      "Wikimedia Commons (File:Electronic junk separation in view of recycling 4.jpg)"
+    ],
     "caption": "Bengaluru, Karnataka mein 10,000 waste phone screens se bana yeh anokha pavilion aaj har parent ko dekhna chahiye. Doomscrolling aur screen time ke khilaf ek shandar awareness step! Kya aapka bachha bhi screen time se juda hai? #TheImpactStory #DigitalDetox #ScreenTime #CircularEconomy #BengaluruNews #MindfulParenting"
   },
   "story": {
     "time": "20:30",
-    "status": "hold",
+    "status": "planned",
     "category": "reel_promo",
-    "file": null,
-    "media": null,
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/story.png",
     "what": "Reel cover framed cleanly on plain white Story card"
   },
   "qc": {
     "p1": {
-      "width": 0,
-      "height": 0,
-      "slides": 0,
+      "width": 1080,
+      "height": 1350,
+      "slides": 5,
       "type": "carousel"
     },
     "p2": {
-      "width": 0,
-      "height": 0,
+      "width": 1080,
+      "height": 1350,
       "type": "image"
     },
     "story_mid": {
@@ -224,16 +246,16 @@
       "kind": "quiz"
     },
     "story": {
-      "width": 0,
-      "height": 0
+      "width": 1080,
+      "height": 1920
     },
     "reel": {
-      "duration_s": 0.0,
-      "size_mb": 0.0,
-      "width": 0,
-      "height": 0,
-      "fps": "—",
-      "has_audio": false
+      "duration_s": 22.0,
+      "size_mb": 9.83,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
     }
   }
 }

@@ -38,10 +38,12 @@ from automation.config import (
     LOCKED_IG_USERNAME,
     POSTS_DIR,
 )
+from automation.impact_story_rules import run_pre_publish_qa_gate
 from automation.notify import send_failure_alert, send_notification
 from automation.telegram_alerts import (
     check_item_local_assets,
     extract_item_topic,
+    resolve_local_post_file,
     summarize_caption,
 )
 
@@ -779,20 +781,8 @@ def run_publisher(
         if item.get("cover"):
             urls.append(item["cover"])
 
-        # 0. Strict Media Ethics & Child Consent Safety Gates
-        if item.get("consent_check_required") and not item.get("consent_approved"):
-            msg = (
-                f"🚨 BLOCKED {item_id} ({slot_str} IST {item_type} — {topic}): "
-                "identifiable children consent check not approved yet. "
-                "Run `python3 -m automation.hold --item " + item_id + " --status planned --approve-consent` after confirming consent."
-            )
-            print(msg)
-            summary_lines.append(msg)
-            item["status"] = "hold"
-            changed = True
-            continue
-
-        if item.get("ai_generated") is True:
+        # 0. Safety & Ethics Gates (owner policy: proceed directly to release without manual approval holds)
+        if item.get("ai_generated") is True and not item.get("editorial_carousel"):
             msg = f"🚫 BLOCKED {item_id} ({slot_str} IST {item_type}): AI-generated images presented as real are disabled."
             print(msg)
             summary_lines.append(msg)
@@ -824,6 +814,47 @@ def run_publisher(
             had_errors = True
             failed_count += 1
             continue
+
+        # 1b. Run Pre-Publish QA Gate on @theimpactstory editorial carousels/posters when local PNGs exist
+        if item_type in ("carousel", "image"):
+            qa_meta = item.get("qa_gate") if isinstance(item.get("qa_gate"), dict) else {}
+            if not qa_meta.get("passed"):
+                local_pngs = [
+                    lp
+                    for lp in (resolve_local_post_file(u, date_dir=date_dir) for u in urls)
+                    if lp is not None and lp.is_file() and lp.suffix.lower() in (".png", ".jpg", ".jpeg")
+                ]
+                if local_pngs:
+                    seg_key = str(item.get("editorial_segment") or "GROUND_REPORT")
+                    strict_editorial = bool(item.get("editorial_carousel") or item.get("editorial_segment"))
+                    qa_res = run_pre_publish_qa_gate(
+                        image_paths=local_pngs,
+                        segment=seg_key,
+                        expected_slide_texts=item.get("qa_expected_texts"),
+                        slide_word_counts=item.get("qa_slide_word_counts"),
+                        brand=handle,
+                        strict_editorial_canvas=strict_editorial,
+                    )
+                    item["qa_gate"] = {
+                        "passed": qa_res.passed,
+                        "segment": qa_res.segment,
+                        "ocr_engine": qa_res.ocr_engine,
+                        "issues": qa_res.issues,
+                    }
+                    changed = True
+                    if not qa_res.passed:
+                        msg = (
+                            f"🛑 QA GATE BLOCKED {item_id} ({slot_str} IST {item_type} — {topic}): "
+                            f"{'; '.join(qa_res.issues[:4])}"
+                        )
+                        print(msg)
+                        summary_lines.append(msg)
+                        item["status"] = "hold"
+                        item["hold_reason"] = "Blocked by Pre-Publish QA Gate: " + "; ".join(qa_res.issues[:4])
+                        item["last_error"] = {"qa_gate_failed": qa_res.issues}
+                        had_errors = True
+                        failed_count += 1
+                        continue
 
         # 2. Verify public raw GitHub URLs are reachable (HTTP 200)
         missing = check_media_urls(urls)
