@@ -1,0 +1,127 @@
+{
+  "date": "2026-12-29",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST), status is 'planned', and any child consent check is approved. 'hold' = do not post.",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "csr_scholarships",
+      "type": "carousel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "caption": "Kya aapke aas-paas koi aisa student hai jo financial problems ki wajah se apni higher studies afford nahi kar pa raha? Mumbai, Maharashtra se lekar desh ke har kone mein ab kai corporate foundations students ke liye aage aa rahi hain. Tata Trusts (@tata_trusts) aur HDFC Bank (@hdfcbank) jaise bade names student grants aur scholarships offer kar rahe hain taaki kisi ki padhai na ruke. In active scholarship programs ke baare mein apne friends aur family ke sath zaroor share karein! Aapne inme se kis scholarship ke baare mein pehle suna hai? Comment mein batayein ya kisi zarooratmand ko tag karein! #TheImpactStory #CSRIndia #EducationGrants #StudentScholarships #TataTrusts #HDFCParivartan #MakeADifference",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "instagram_location_tag": "Mumbai, Maharashtra",
+      "accounts_to_tag": [
+        "@tata_trusts",
+        "@hdfcbank",
+        "@reliancefoundation"
+      ],
+      "media_origin": "missing",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "consent_check_required": true,
+      "consent_approved": false,
+      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p1.jpg and rebuild."
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "grassroots_quote",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "caption": "Srinagar, Jammu & Kashmir ke kisanon ke liye sardi ki pehli barf aur barish kisi varadാന്‍ se kam nahi hai. Pichle kai hafton se chal rahe dry weather ne kisanon ki chintaa badha di thi, lekin ab fresh snowfall ne orchards aur khetan ko zaroori moisture de diya hai.\n\nEk kisan ne bataya ki sardi ki yeh barf aane wale garmi ke dino mein nadiyon aur streams ko zinda rakhegi, jisse unki fasal kharab nahi hogi.\n\nAapke area mein is saal mausam ka kisanon par kaisa asar pada hai? Comment karke zaroor batayein!\n\n#TheImpactStory #CSRIndia #KashmirFarmers #WinterSnowfall #AgricultureIndia #KashmirNews #SustainableFarming",
+      "city": "Srinagar",
+      "state": "Jammu and Kashmir",
+      "instagram_location_tag": "Srinagar, Jammu and Kashmir",
+      "accounts_to_tag": [
+        "@thebetterindia"
+      ],
+      "media_origin": "missing",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "hold_reason": "No verified real photo of the actual story found (stock & AI disabled). Add an owned/permitted photo to media/<date>/p2.jpg and rebuild."
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "interactive_quiz",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-29/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "green_esg_innovation",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "cover": "",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "Bengaluru, Karnataka mein 10,000 waste phone screens se bana yeh anokha pavilion aaj har parent ko dekhna chahiye. Doomscrolling aur screen time ke khilaf ek shandar awareness step! Kya aapka bachha bhi screen time se juda hai? #TheImpactStory #DigitalDetox #ScreenTime #CircularEconomy #BengaluruNews #MindfulParenting",
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "instagram_location_tag": "Bengaluru, Karnataka",
+      "accounts_to_tag": [
+        "@thebetterindia"
+      ],
+      "media_origin": "missing",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "consent_check_required": true,
+      "consent_approved": false,
+      "hold_reason": "No verified real story footage/photos found for 19:00 Reel (unrelated stock clips disabled). Add owned/permitted clips to media/<date>/reel/ and rebuild."
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "hold",
+      "hold_reason": "Held because 19:00 Reel is awaiting real story footage."
+    }
+  ]
+}
