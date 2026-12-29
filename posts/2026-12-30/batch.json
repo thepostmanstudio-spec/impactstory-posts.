@@ -2,7 +2,7 @@
   "date": "2026-12-30",
   "weekday": "Wednesday",
   "language": "hinglish",
-  "layout": "1080x1350 plain white editorial",
+  "layout": "Editorial Style v2 (1080x1350 Soft Slate #EEF2F8, prominent stacked logo, Anton segment banner, Plus Jakarta Sans Bold + Inter)",
   "series": "NGO Partner Story",
   "slot_matrix": [
     {
@@ -48,12 +48,12 @@
       "id": "p1",
       "time": "09:00",
       "status": "planned",
-      "format": "poster",
+      "format": "carousel",
       "category": "ngo_partner",
       "voice_style": "direct_storytelling",
       "pillar": "Deep human-interest spotlight on a credible Indian NGO or foundation partner solving a real community problem",
-      "tag": "NGO PARTNER",
-      "headline": "Kuppam ke 172 banjar acre bane *Science Classroom*",
+      "tag": "CHANGEMAKERS",
+      "headline": "Kuppam Ke 172 Banjar Acre Kaise Bane Rural India Ka Science Hub",
       "body": "Ramji Raghavan aur Agastya Foundation ne Kuppam, Andhra Pradesh mein hands-on labs se 4 crore+ bacchon tak pahunch banayi.",
       "person": "Ramji Raghavan (71) and students from 280+ rural schools",
       "supporter": "Agastya International Foundation",
@@ -83,10 +83,18 @@
       "single_source_warning": false,
       "caption": "Kuppam, Andhra Pradesh mein 1999 mein 172 acre zameen bilkul banjar thi. Agastya International Foundation ke founder Ramji Raghavan ne ise ek green Campus Creativity Lab mein badal diya — jise 2019 mein Andhra Pradesh State Green Award bhi mila.\n\nAaj mobile science labs, innovation hubs aur is Kuppam campus ke zariye Agastya 24 states mein 4 crore se zyada bacchon aur 3 lakh+ teachers tak hands-on science pahuncha chuka hai.\n\nKya aapne bhi school mein practical science experiments enjoy kiye the? Comment mein batayein!\n\n#TheImpactStory #CSRIndia #AndhraPradesh #Kuppam #AgastyaFoundation #ScienceEducation #NGOIndia",
       "files": [
-        "p1.png"
+        "p1_s1.png",
+        "p1_s2.png",
+        "p1_s3.png",
+        "p1_s4.png",
+        "p1_s5.png"
       ],
       "media": [
-        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1.png"
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s5.png"
       ],
       "photos": [
         {
@@ -96,7 +104,8 @@
           "url": "https://www.agastya.org/post/agastya-impact-story-jhansi-rani",
           "representative": false
         }
-      ]
+      ],
+      "segment": "CHANGEMAKERS"
     },
     {
       "id": "p2",
@@ -106,8 +115,8 @@
       "category": "csr_numbers",
       "voice_style": "surprising_number",
       "pillar": "One verified, eye-opening Indian CSR or philanthropy data point turned into an instant-read stat card",
-      "tag": "CSR IN NUMBERS",
-      "headline": "Coal India ka CSR: Saal mein kareeb *₹1,000 Crore*",
+      "tag": "CSR IMPACT",
+      "headline": "Coal India Ka CSR: Har Saal Kareeb ₹1,000 Crore Ka Social Impact",
       "body": "Kolkata HQ wali Coal India ne FY 2014-15 se ₹7,276 crore lagakar 3.56 crore logon tak CSR impact pahunchaya.",
       "person": "Communities supported across India through Coal India CSR",
       "supporter": "Coal India Limited",
@@ -146,7 +155,8 @@
           "url": "https://ddnews.gov.in/en/coal-indias-annual-csr-spending-touches-nearly-rs-1000-crore-rs-7276-crore-spent-on-csr-since-fy-2014-15/",
           "representative": false
         }
-      ]
+      ],
+      "segment": "CSR_IMPACT"
     }
   ],
   "afternoon_story": {
@@ -219,7 +229,8 @@
       "ChessBase India (Kingdom of Chess at TiECON'25 Udaipur)",
       "Wikimedia Commons (File:Chess board 3.jpg)"
     ],
-    "caption": "Kya kabhi aapne kisi ko bina support ke sapna jeette dekha hai?\n\nUdaipur, Rajasthan ke Chandrajeet Singh Rajawat — Rajasthan ke pehle FIDE Arena Grandmaster — ne 2018 mein ek chhote kamre mein sirf 4–5 students ke saath Kingdom of Chess shuru kiya tha. Aaj unka platform 10,000 se zyada students ko chess sikha chuka hai aur TiECON Udaipur 2025 mein Best Startup bhi bana (Source: Kingdom of Chess / Times of India / ChessBase India).\n\nComment mein kisi aise local hero ko tag karo jiski kahani sabko jaanni chahiye!\n\n#TheImpactStory #CSRIndia #Udaipur #Rajasthan #ChessIndia #KingdomOfChess #GrassrootsImpact"
+    "caption": "Kya kabhi aapne kisi ko bina support ke sapna jeette dekha hai?\n\nUdaipur, Rajasthan ke Chandrajeet Singh Rajawat — Rajasthan ke pehle FIDE Arena Grandmaster — ne 2018 mein ek chhote kamre mein sirf 4–5 students ke saath Kingdom of Chess shuru kiya tha. Aaj unka platform 10,000 se zyada students ko chess sikha chuka hai aur TiECON Udaipur 2025 mein Best Startup bhi bana (Source: Kingdom of Chess / Times of India / ChessBase India).\n\nComment mein kisi aise local hero ko tag karo jiski kahani sabko jaanni chahiye!\n\n#TheImpactStory #CSRIndia #Udaipur #Rajasthan #ChessIndia #KingdomOfChess #GrassrootsImpact",
+    "segment": "CHANGEMAKERS"
   },
   "story": {
     "time": "20:30",
@@ -227,19 +238,21 @@
     "category": "reel_promo",
     "file": "story.png",
     "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/story.png",
-    "what": "Reel cover framed cleanly on plain white Story card"
+    "what": "Editorial Style v2 NEW REEL Story framing reel_cover.png with upgraded prominent logo"
   },
   "qc": {
     "p1": {
       "width": 1080,
       "height": 1350,
-      "slides": 1,
-      "type": "image"
+      "slides": 5,
+      "type": "carousel",
+      "segment": "CHANGEMAKERS"
     },
     "p2": {
       "width": 1080,
       "height": 1350,
-      "type": "image"
+      "type": "image",
+      "segment": "CSR_IMPACT"
     },
     "story_mid": {
       "width": 1080,
@@ -252,7 +265,10 @@
     },
     "reel": {
       "duration_s": 26.5,
-      "size_mb": 7.47,
+      "video_duration_s": 26.5,
+      "audio_duration_s": 26.5,
+      "audio_sync_ok": true,
+      "size_mb": 6.52,
       "width": 1080,
       "height": 1920,
       "fps": "30/1",

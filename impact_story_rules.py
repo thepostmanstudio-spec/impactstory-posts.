@@ -34,6 +34,7 @@ from automation.impact_story_rules import (  # noqa: F401
     count_words,
     get_segment_spec,
     hex_to_rgb,
+    infer_segment_key,
     is_competitor_text,
     is_competitor_url,
     load_impact_story_config,

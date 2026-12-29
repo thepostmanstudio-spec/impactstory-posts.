@@ -517,44 +517,57 @@ def _render_overlay(spec: ReelSpec, pal: dict[str, Any], lastframe: Path, workdi
 
 def _mix_audio(spec: ReelSpec, workdir: Path, picture_path: Path | None = None, has_real_audio: bool = False) -> Path:
     bed_wav = workdir / "bed.wav"
-    render_music_bed(spec.music_bed_id, spec.total_duration + 1.5, bed_wav)
+    dur = float(spec.total_duration)
+    render_music_bed(spec.music_bed_id, dur + 2.0, bed_wav)
     audio_m4a = workdir / "audio.m4a"
-    fade_st = max(0.5, spec.total_duration - 1.5)
+    fade_d = min(0.85, max(0.35, dur * 0.04))
+    fade_st = max(0.2, dur - fade_d)
 
     if spec.vo_path and Path(spec.vo_path).exists():
         ms = int(spec.vo_offset * 1000)
+        # IMPORTANT: loudnorm upsamples internally to 192kHz and buffers frames.
+        # Always resample back to 48kHz + asetpts=PTS-STARTPTS + apad/atrim BEFORE asplit & sidechaincompress
+        # so amix never truncates the audio stream early or leaves a silent pause at the end.
         fc = (
-            f"[0:a]aresample=48000,adelay={ms}|{ms},apad,atrim=0:{spec.total_duration:.2f},"
-            f"loudnorm=I=-16:TP=-2,asplit=2[vo][sc];"
-            f"[1:a]aresample=48000,atrim=0:{spec.total_duration:.2f},volume=0.30[bed];"
-            f"[bed][sc]sidechaincompress=threshold=0.03:ratio=6:attack=20:release=400[duck];"
-            f"[vo][duck]amix=inputs=2:normalize=0,loudnorm=I=-15:TP=-1.5,aresample=48000,"
-            f"afade=t=out:st={fade_st:.2f}:d=1.5"
+            f"[0:a]aresample=48000,adelay={ms}|{ms},loudnorm=I=-16:TP=-2,"
+            f"aresample=48000,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,"
+            f"asplit=2[vo][sc];"
+            f"[1:a]aresample=48000,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,"
+            f"volume=0.28,afade=t=out:st={fade_st:.3f}:d={fade_d:.3f}[bed];"
+            f"[bed][sc]sidechaincompress=threshold=0.03:ratio=5:attack=20:release=350[duck];"
+            f"[vo][duck]amix=inputs=2:duration=first:normalize=0,"
+            f"alimiter=limit=0.92,aresample=48000,atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,"
+            f"afade=t=out:st={max(0.2, dur - 0.35):.3f}:d=0.35"
         )
         _run([
             "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(spec.vo_path), "-i", str(bed_wav),
-            "-filter_complex", fc, "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
+            "-filter_complex", fc, "-t", f"{dur:.3f}", "-ac", "2", "-ar", "48000",
+            "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
         ])
     elif has_real_audio and picture_path and picture_path.exists():
         # Optional VO omitted: blend authentic footage sound cleanly with subtle licensed/procedural music bed
         fc = (
-            f"[0:a]aresample=48000,atrim=0:{spec.total_duration:.2f},volume=0.95[real];"
-            f"[1:a]aresample=48000,atrim=0:{spec.total_duration:.2f},volume=0.22[bed];"
-            f"[real][bed]amix=inputs=2:normalize=0,loudnorm=I=-15:TP=-1.5,aresample=48000,"
-            f"afade=t=out:st={fade_st:.2f}:d=1.5"
+            f"[0:a]aresample=48000,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,volume=0.95[real];"
+            f"[1:a]aresample=48000,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,volume=0.22[bed];"
+            f"[real][bed]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5,"
+            f"aresample=48000,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,"
+            f"afade=t=out:st={fade_st:.3f}:d={fade_d:.3f}"
         )
         _run([
             "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(picture_path), "-i", str(bed_wav),
-            "-filter_complex", fc, "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
+            "-filter_complex", fc, "-t", f"{dur:.3f}", "-ac", "2", "-ar", "48000",
+            "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
         ])
     else:
         fc = (
-            f"[0:a]aresample=48000,atrim=0:{spec.total_duration:.2f},"
-            f"loudnorm=I=-15:TP=-1.5,afade=t=out:st={fade_st:.2f}:d=1.5"
+            f"[0:a]aresample=48000,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},asetpts=PTS-STARTPTS,"
+            f"loudnorm=I=-15:TP=-1.5,aresample=48000,apad=whole_dur={dur:.3f},atrim=0:{dur:.3f},"
+            f"asetpts=PTS-STARTPTS,afade=t=out:st={fade_st:.3f}:d={fade_d:.3f}"
         )
         _run([
             "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", str(bed_wav),
-            "-filter_complex", fc, "-ac", "2", "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
+            "-filter_complex", fc, "-t", f"{dur:.3f}", "-ac", "2", "-ar", "48000",
+            "-c:a", "aac", "-b:a", "192k", str(audio_m4a),
         ])
     return audio_m4a
 
@@ -600,12 +613,12 @@ def render_reel(
 
 
 def probe_video_qc(mp4_path: str | Path) -> dict[str, Any]:
-    """Return duration, resolution, fps, and integrated loudness metadata for QC."""
+    """Return duration, audio duration sync, resolution, fps, and size metadata for QC."""
     p = Path(mp4_path)
     out = subprocess.check_output(
         [
             "ffprobe", "-v", "error", "-show_entries",
-            "format=duration,size:stream=width,height,r_frame_rate,codec_type",
+            "format=duration,size:stream=width,height,r_frame_rate,codec_type,duration",
             "-of", "json", str(p),
         ],
         stdin=subprocess.DEVNULL,
@@ -615,8 +628,13 @@ def probe_video_qc(mp4_path: str | Path) -> dict[str, Any]:
     info = json.loads(out)
     v_stream = next((s for s in info.get("streams", []) if s.get("codec_type") == "video"), {})
     a_stream = next((s for s in info.get("streams", []) if s.get("codec_type") == "audio"), {})
+    vid_dur = round(float(v_stream.get("duration") or info.get("format", {}).get("duration", 0.0)), 2)
+    aud_dur = round(float(a_stream.get("duration") or 0.0), 2) if a_stream else 0.0
     return {
         "duration_s": round(float(info.get("format", {}).get("duration", 0.0)), 2),
+        "video_duration_s": vid_dur,
+        "audio_duration_s": aud_dur,
+        "audio_sync_ok": bool(a_stream) and abs(vid_dur - aud_dur) <= 0.25,
         "size_mb": round(int(info.get("format", {}).get("size", 0)) / (1024 * 1024), 2),
         "width": v_stream.get("width"),
         "height": v_stream.get("height"),

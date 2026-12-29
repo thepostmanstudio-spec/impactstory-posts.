@@ -8,9 +8,11 @@ Strictly enforces @theimpactstory layout rules:
 """
 from __future__ import annotations
 
+import math
 from pathlib import Path
+from typing import Sequence
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont, ImageOps
 
 from automation.config import FONTS_DIR, HANDLE, SeriesStyle, logo_path
 
@@ -18,7 +20,7 @@ POST_W, POST_H = 1080, 1350
 STORY_W, STORY_H = 1080, 1920
 MARGIN_X = 64
 
-# Clean editorial monochrome palette + brand green highlight on pure white canvas
+# Clean editorial monochrome palette + Editorial Style v2 Soft Slate & Brand tokens
 WHITE_BG = (255, 255, 255)
 BLACK_TEXT = (17, 17, 17)
 GREEN_HIGHLIGHT = (15, 107, 80)  # #0F6B50
@@ -27,6 +29,15 @@ CREDIT_TEXT = (96, 96, 96)
 MUTED_TEXT = (130, 130, 130)
 RULE_COLOR = (226, 226, 226)
 CARD_TINT = (247, 247, 247)
+
+# Editorial Style v2 locked tokens
+V2_BG_SLATE = (238, 242, 248)     # #EEF2F8
+V2_INK_DARK = (17, 24, 39)        # #111827
+V2_INK_MUTED = (71, 85, 105)      # #475569
+V2_BRAND_TEAL = (0, 91, 80)       # #005B50
+V2_BRAND_AMBER = (217, 119, 6)    # #D97706 (high-contrast amber on light canvas)
+V2_HAIRLINE = (203, 213, 225)     # #CBD5E1
+V2_DOT_COLOR = (190, 204, 224)    # Subtle slate halftone matrix
 
 
 def load_font(weight: str, size: int) -> ImageFont.FreeTypeFont:
@@ -393,6 +404,524 @@ def _render_white_editorial_frame(
     return out
 
 
+# =============================================================================
+# Editorial Style v2 Helpers (Prominent Stacked Logo + Photo-Fade + Segment Banner)
+# =============================================================================
+
+
+def _v2_font(role: str, size: int) -> ImageFont.FreeTypeFont:
+    """Load Editorial Style v2 typography: Plus Jakarta Sans Bold, Inter, and Anton display."""
+    mapping = {
+        "heading": ("PlusJakartaSans-Bold.ttf", "Poppins-Bold.ttf"),
+        "semibold": ("Inter-SemiBold.ttf", "Poppins-Medium.ttf"),
+        "body": ("Inter-Regular.ttf", "Poppins-Regular.ttf"),
+        "segment": ("Anton-Regular.ttf", "PlusJakartaSans-Bold.ttf"),
+    }
+    for fname in mapping.get(role, ("Inter-Regular.ttf",)):
+        p = FONTS_DIR / fname
+        if p.exists():
+            return ImageFont.truetype(str(p), size)
+    return load_font("Bold", size)
+
+
+def _draw_v2_halftone_corner(
+    canvas: Image.Image,
+    corner: str = "top_left",
+    radius_px: int = 340,
+) -> None:
+    """Subtle editorial halftone dot fade in a corner (RGBA canvas)."""
+    w, h = canvas.size
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(overlay)
+    step = 18
+    cx = 0 if "left" in corner else w
+    cy = 0 if "top" in corner else h
+    x_range = range(10, radius_px, step) if "left" in corner else range(w - radius_px, w - 8, step)
+    y_range = range(10, radius_px, step) if "top" in corner else range(h - radius_px, h - 8, step)
+    for y in y_range:
+        for x in x_range:
+            dist = math.hypot(x - cx, y - cy)
+            if dist > radius_px:
+                continue
+            t = 1.0 - (dist / radius_px)
+            r = max(1.1, 3.6 * (t ** 1.35))
+            alpha = int(155 * (t ** 1.3))
+            d.ellipse((x - r, y - r, x + r, y + r), fill=(*V2_DOT_COLOR, alpha))
+    canvas.alpha_composite(overlay)
+
+
+def build_upgraded_logo_lockup(scale: float = 1.0) -> Image.Image:
+    """Build prominent, high-visibility stacked THE / IMPACT / STORY lockup with ripple-sun icon."""
+    icon_file = logo_path("icon-color")
+    icon_h = int(68 * scale)
+    if icon_file.exists():
+        icon = Image.open(icon_file).convert("RGBA")
+        r, g, b, a = icon.split()
+        rgb = Image.merge("RGB", (r, g, b))
+        rgb = ImageEnhance.Color(rgb).enhance(1.22)
+        rgb = ImageEnhance.Contrast(rgb).enhance(1.12)
+        rgb = ImageEnhance.Brightness(rgb).enhance(0.95)
+        icon = Image.merge("RGBA", (*rgb.split(), a))
+        icon_w = int(icon.width * (icon_h / icon.height))
+        icon = icon.resize((icon_w, icon_h), Image.Resampling.LANCZOS)
+    else:
+        icon_w = icon_h
+        icon = Image.new("RGBA", (icon_w, icon_h), (0, 0, 0, 0))
+
+    f_word = _v2_font("heading", int(23 * scale))
+    gap = int(12 * scale)
+    lines = [
+        ("THE", V2_BRAND_TEAL),
+        ("IMPACT", V2_BRAND_AMBER),
+        ("STORY", V2_BRAND_TEAL),
+    ]
+    dummy = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    max_tw = 0
+    last_lh = int(22 * scale)
+    for txt, _ in lines:
+        bbox = dummy.textbbox((0, 0), txt, font=f_word)
+        max_tw = max(max_tw, bbox[2] - bbox[0])
+        last_lh = bbox[3] - bbox[1]
+
+    line_step = int(23 * scale)
+    text_block_h = line_step * 2 + last_lh
+    total_h = max(icon_h, text_block_h) + int(10 * scale)
+    total_w = icon_w + gap + max_tw + int(8 * scale)
+
+    lockup = Image.new("RGBA", (total_w, total_h), (0, 0, 0, 0))
+    lockup.alpha_composite(icon, (0, (total_h - icon_h) // 2))
+
+    d = ImageDraw.Draw(lockup)
+    ty_start = (total_h - text_block_h) // 2 - int(3 * scale)
+    tx = icon_w + gap
+    for idx, (txt, col) in enumerate(lines):
+        d.text((tx, ty_start + idx * line_step), txt, font=f_word, fill=(*col, 255))
+    return lockup
+
+
+def _v2_wrap_lines(text: str, fnt: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
+    dummy = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    words = _strip_markup(text).split()
+    lines: list[str] = []
+    cur = ""
+    for w in words:
+        cand = f"{cur} {w}".strip()
+        if dummy.textlength(cand, font=fnt) <= max_w:
+            cur = cand
+        else:
+            if cur:
+                lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def _v2_wrap_balanced_lines(text: str, fnt: ImageFont.FreeTypeFont, max_w: int) -> list[str]:
+    """Wrap headline evenly across minimum lines to prevent lonely single-word orphan lines."""
+    base = _v2_wrap_lines(text, fnt, max_w)
+    if len(base) <= 1:
+        return base
+    n_lines = len(base)
+    lo, hi = int(max_w * 0.55), max_w
+    best = base
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        cand = _v2_wrap_lines(text, fnt, mid)
+        if len(cand) <= n_lines:
+            best = cand
+            hi = mid - 10
+        else:
+            lo = mid + 10
+    return best
+
+
+def _paste_v2_blended_photo(
+    canvas: Image.Image,
+    photo_path: str | Path,
+    photo_top_y: int,
+    fade_end_y: int,
+    crop_centering: tuple[float, float] = (0.5, 0.35),
+    bottom_vignette_alpha: int = 165,
+) -> None:
+    """Paste full-bleed real photo from photo_top_y..H with silky smoothstep fade into #EEF2F8."""
+    w, h = canvas.size
+    target_h = max(1, h - photo_top_y)
+    im = Image.open(photo_path).convert("RGB")
+    im = ImageOps.fit(im, (w, target_h), method=Image.Resampling.LANCZOS, centering=crop_centering)
+    im = ImageEnhance.Contrast(im).enhance(1.06)
+    im = ImageEnhance.Sharpness(im).enhance(1.08)
+    photo_rgba = im.convert("RGBA")
+
+    fade_h = max(1, fade_end_y - photo_top_y)
+    mask = Image.new("L", (w, target_h), 255)
+    md = ImageDraw.Draw(mask)
+    for row in range(min(fade_h, target_h)):
+        t = row / float(fade_h)
+        s = t * t * (3.0 - 2.0 * t)
+        md.line([(0, row), (w, row)], fill=int(255 * s))
+    photo_rgba.putalpha(mask)
+    canvas.alpha_composite(photo_rgba, (0, photo_top_y))
+
+    if bottom_vignette_alpha > 0:
+        vig_h = 240
+        vig = Image.new("RGBA", (w, vig_h), (0, 0, 0, 0))
+        vd = ImageDraw.Draw(vig)
+        for row in range(vig_h):
+            t = row / float(vig_h)
+            a = int(bottom_vignette_alpha * (t ** 1.65))
+            vd.line([(0, row), (w, row)], fill=(10, 15, 24, a))
+        canvas.alpha_composite(vig, (0, h - vig_h))
+
+
+def _draw_v2_byline_pill(
+    canvas: Image.Image,
+    text: str,
+    center_y: int,
+    accent_rgb: tuple[int, int, int],
+) -> None:
+    w, h = canvas.size
+    f_pill = _v2_font("semibold", 22)
+    dummy = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    clean = _strip_markup(text) or "Impact Story Desk"
+    tw = dummy.textlength(clean, font=f_pill)
+    dot_r = 7
+    pad_x, pad_y = 20, 10
+    pill_w = min(w - 96, int(pad_x * 2 + dot_r * 2 + 12 + tw))
+    pill_h = int(22 + pad_y * 2)
+    x0 = (w - pill_w) // 2
+    y0 = center_y - pill_h // 2
+
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.rounded_rectangle((x0, y0 + 4, x0 + pill_w, y0 + pill_h + 4), radius=pill_h // 2, fill=(15, 23, 42, 34))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(6))
+    canvas.alpha_composite(shadow)
+
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle(
+        (x0, y0, x0 + pill_w, y0 + pill_h),
+        radius=pill_h // 2,
+        fill=(255, 255, 255, 245),
+        outline=(226, 232, 240, 255),
+        width=2,
+    )
+    dot_cx = x0 + pad_x + dot_r
+    dot_cy = y0 + pill_h // 2
+    d.ellipse((dot_cx - dot_r, dot_cy - dot_r, dot_cx + dot_r, dot_cy + dot_r), fill=(*accent_rgb, 255))
+    d.text((dot_cx + dot_r + 12, y0 + pad_y - 3), clean, font=f_pill, fill=(*V2_INK_DARK, 255))
+
+
+def _draw_v2_segment_banner(canvas: Image.Image, label: str, bg_rgb: tuple[int, int, int]) -> None:
+    """Chunky bottom-left Anton uppercase Segment Banner clear of Instagram UI controls."""
+    w, h = canvas.size
+    size = 84
+    max_banner_w = 860
+    dummy = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    while size > 52:
+        f_seg = _v2_font("segment", size)
+        bbox = dummy.textbbox((0, 0), label, font=f_seg)
+        if (bbox[2] - bbox[0]) + 60 <= max_banner_w:
+            break
+        size -= 4
+    f_seg = _v2_font("segment", size)
+    bbox = dummy.textbbox((0, 0), label, font=f_seg)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+
+    pad_x, pad_y = 30, 18
+    x0, y0 = 48, 1136
+    banner_w, banner_h = tw + pad_x * 2, th + pad_y * 2
+
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.rounded_rectangle((x0, y0 + 6, x0 + banner_w, y0 + banner_h + 6), radius=20, fill=(0, 0, 0, 95))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(10))
+    canvas.alpha_composite(shadow)
+
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle((x0, y0, x0 + banner_w, y0 + banner_h), radius=20, fill=(*bg_rgb, 250))
+    d.text((x0 + pad_x - bbox[0], y0 + pad_y - bbox[1]), label, font=f_seg, fill=(255, 255, 255, 255))
+
+
+def _draw_v2_source_pill(canvas: Image.Image, text: str, y_center: int = 1298) -> None:
+    clean = _strip_markup(text)
+    if not clean:
+        return
+    w = canvas.size[0]
+    f_src = _v2_font("body", 19)
+    dummy = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+    tw = dummy.textlength(clean, font=f_src)
+    pad_x, pad_y = 18, 7
+    pw = min(w - 80, int(tw + pad_x * 2))
+    ph = int(20 + pad_y * 2)
+    x0 = (w - pw) // 2
+    y0 = y_center - ph // 2
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle((x0, y0, x0 + pw, y0 + ph), radius=ph // 2, fill=(15, 23, 42, 195))
+    d.text((x0 + pad_x, y0 + pad_y - 2), clean, font=f_src, fill=(236, 242, 248, 255))
+
+
+def _draw_v2_inner_ticker(
+    canvas: Image.Image,
+    segment_label: str,
+    segment_bg: tuple[int, int, int],
+    short_title: str,
+) -> None:
+    """Cohesive bottom-center mini segment pill + dark story title pill on carousel inner slides."""
+    w = canvas.size[0]
+    d = ImageDraw.Draw(canvas)
+
+    f_tag = _v2_font("heading", 20)
+    tb = d.textbbox((0, 0), segment_label, font=f_tag)
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    tx0 = (w - (tw + 30)) // 2
+    ty0 = 1196
+    d.rounded_rectangle((tx0, ty0, tx0 + tw + 30, ty0 + th + 14), radius=10, fill=(*segment_bg, 240))
+    d.text((tx0 + 15 - tb[0], ty0 + 7 - tb[1]), segment_label, font=f_tag, fill=(255, 255, 255, 255))
+
+    clean_title = _strip_markup(short_title)
+    if len(clean_title) > 58:
+        clean_title = clean_title[:55].rsplit(" ", 1)[0] + "…"
+    if clean_title:
+        f_title = _v2_font("semibold", 22)
+        ttb = d.textbbox((0, 0), clean_title, font=f_title)
+        stw, sth = ttb[2] - ttb[0], ttb[3] - ttb[1]
+        px0 = (w - (stw + 40)) // 2
+        py0 = ty0 + th + 24
+        d.rounded_rectangle((px0, py0, px0 + stw + 40, py0 + sth + 18), radius=22, fill=(17, 24, 39, 240))
+        d.text((px0 + 20 - ttb[0], py0 + 9 - ttb[1]), clean_title, font=f_title, fill=(255, 255, 255, 255))
+
+
+def render_editorial_v2_cover(
+    *,
+    photo_path: str | Path,
+    headline: str,
+    byline: str,
+    segment_key: str,
+    source_credit: str,
+    out_path: str | Path,
+    crop_centering: tuple[float, float] = (0.5, 0.35),
+) -> Path:
+    """Render Editorial Style v2 1080x1350 Single Post or Carousel Slide 1 Cover."""
+    from automation.impact_story_rules import get_segment_spec, hex_to_rgb
+
+    seg = get_segment_spec(segment_key)
+    seg_bg = hex_to_rgb(seg.badge_color)
+
+    canvas = Image.new("RGBA", (POST_W, POST_H), (*V2_BG_SLATE, 255))
+
+    clean_hl = _strip_markup(headline)
+    f_head = _v2_font("heading", 60)
+    lines = _v2_wrap_balanced_lines(clean_hl, f_head, max_w=924)
+    if len(lines) > 3:
+        f_head = _v2_font("heading", 52)
+        lines = _v2_wrap_balanced_lines(clean_hl, f_head, max_w=940)[:3]
+
+    logo = build_upgraded_logo_lockup(scale=1.08)
+    logo_y = 54
+    head_y = logo_y + logo.height + 24
+    line_step = int(f_head.size * 1.18)
+    head_bottom = head_y + len(lines) * line_step
+    byline_cy = head_bottom + 34
+
+    photo_top_y = byline_cy - 10
+    fade_end_y = photo_top_y + 185
+
+    _paste_v2_blended_photo(
+        canvas,
+        photo_path=photo_path,
+        photo_top_y=photo_top_y,
+        fade_end_y=fade_end_y,
+        crop_centering=crop_centering,
+        bottom_vignette_alpha=170,
+    )
+    _draw_v2_halftone_corner(canvas, corner="top_left", radius_px=330)
+    canvas.alpha_composite(logo, ((POST_W - logo.width) // 2, logo_y))
+
+    d = ImageDraw.Draw(canvas)
+    for i, ln in enumerate(lines):
+        lw = d.textlength(ln, font=f_head)
+        d.text(((POST_W - lw) / 2, head_y + i * line_step), ln, font=f_head, fill=(*V2_INK_DARK, 255))
+
+    _draw_v2_byline_pill(canvas, byline or "Impact Story Desk", center_y=byline_cy, accent_rgb=seg_bg)
+    _draw_v2_segment_banner(canvas, seg.badge, seg_bg)
+    _draw_v2_source_pill(canvas, source_credit, y_center=1298)
+
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(out, format="PNG", optimize=True)
+    return out
+
+
+def render_editorial_v2_photo_slide(
+    *,
+    paragraphs: Sequence[str],
+    photo_path: str | Path,
+    segment_key: str,
+    short_title: str,
+    out_path: str | Path,
+    crop_centering: tuple[float, float] = (0.5, 0.35),
+) -> Path:
+    """Minimalistic Editorial Style v2 inner carousel slide: crisp copy fading into real photo."""
+    from automation.impact_story_rules import get_segment_spec, hex_to_rgb
+
+    seg = get_segment_spec(segment_key)
+    seg_bg = hex_to_rgb(seg.badge_color)
+
+    canvas = Image.new("RGBA", (POST_W, POST_H), (*V2_BG_SLATE, 255))
+    f_body = _v2_font("heading", 37)
+    max_w = 904
+    clean_paras = [_strip_markup(p) for p in paragraphs if _strip_markup(p)][:2]
+    wrapped_blocks = [_v2_wrap_lines(p, f_body, max_w) for p in clean_paras]
+    line_step = 50
+    para_gap = 36
+
+    text_y = 104
+    cur_y = text_y
+    for block in wrapped_blocks:
+        cur_y += len(block) * line_step + para_gap
+    text_bottom = cur_y - para_gap
+
+    photo_top_y = max(430, min(580, text_bottom + 14))
+    fade_end_y = photo_top_y + 145
+
+    _paste_v2_blended_photo(
+        canvas,
+        photo_path=photo_path,
+        photo_top_y=photo_top_y,
+        fade_end_y=fade_end_y,
+        crop_centering=crop_centering,
+        bottom_vignette_alpha=175,
+    )
+
+    d = ImageDraw.Draw(canvas)
+    y = text_y
+    for block in wrapped_blocks:
+        for ln in block:
+            d.text((82, y), ln, font=f_body, fill=(*V2_INK_DARK, 255))
+            y += line_step
+        y += para_gap
+
+    _draw_v2_inner_ticker(canvas, seg.badge, seg_bg, short_title)
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(out, format="PNG", optimize=True)
+    return out
+
+
+def render_editorial_v2_divider_slide(
+    *,
+    points: Sequence[str],
+    segment_key: str,
+    short_title: str,
+    out_path: str | Path,
+) -> Path:
+    """Minimalistic Editorial Style v2 structured breakdown slide with thin hairline dividers."""
+    from automation.impact_story_rules import get_segment_spec, hex_to_rgb
+
+    seg = get_segment_spec(segment_key)
+    seg_bg = hex_to_rgb(seg.badge_color)
+
+    canvas = Image.new("RGBA", (POST_W, POST_H), (*V2_BG_SLATE, 255))
+    _draw_v2_halftone_corner(canvas, corner="bottom_right", radius_px=360)
+
+    clean_pts = [_strip_markup(p) for p in points if _strip_markup(p)][:4]
+    f_body = _v2_font("heading", 34)
+    max_w = 900
+    line_step = 48
+    blocks = [_v2_wrap_lines(p, f_body, max_w) for p in clean_pts]
+    divider_pad = 38
+    total_h = sum(len(b) * line_step for b in blocks) + max(0, len(blocks) - 1) * (divider_pad * 2)
+    available_top, available_bottom = 96, 1140
+    y = available_top + max(0, (available_bottom - available_top - total_h) // 2)
+
+    d = ImageDraw.Draw(canvas)
+    for idx, block in enumerate(blocks):
+        for ln in block:
+            d.text((90, y), ln, font=f_body, fill=(*V2_INK_DARK, 255))
+            y += line_step
+        if idx < len(blocks) - 1:
+            div_y = y + divider_pad
+            d.line([(90, div_y), (POST_W - 90, div_y)], fill=(*V2_HAIRLINE, 255), width=2)
+            y += divider_pad * 2
+
+    _draw_v2_inner_ticker(canvas, seg.badge, seg_bg, short_title)
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(out, format="PNG", optimize=True)
+    return out
+
+
+def render_editorial_v2_cta_slide(
+    *,
+    segment_key: str,
+    headline: str,
+    subline: str,
+    cta_text: str,
+    source_line: str,
+    out_path: str | Path,
+) -> Path:
+    """Minimalistic Editorial Style v2 closing CTA slide with upgraded prominent logo lockup."""
+    from automation.impact_story_rules import get_segment_spec, hex_to_rgb
+
+    seg = get_segment_spec(segment_key)
+    seg_bg = hex_to_rgb(seg.badge_color)
+
+    canvas = Image.new("RGBA", (POST_W, POST_H), (*V2_BG_SLATE, 255))
+    _draw_v2_halftone_corner(canvas, corner="top_left", radius_px=320)
+    _draw_v2_halftone_corner(canvas, corner="bottom_right", radius_px=340)
+
+    logo = build_upgraded_logo_lockup(scale=1.35)
+    canvas.alpha_composite(logo, ((POST_W - logo.width) // 2, 160))
+
+    d = ImageDraw.Draw(canvas)
+    d.line([(360, 290), (POST_W - 360, 290)], fill=(*V2_HAIRLINE, 255), width=2)
+
+    f_seg = _v2_font("segment", 40)
+    sb = d.textbbox((0, 0), seg.badge, font=f_seg)
+    sw, sh = sb[2] - sb[0], sb[3] - sb[1]
+    sx0 = (POST_W - (sw + 44)) // 2
+    sy0 = 345
+    d.rounded_rectangle((sx0, sy0, sx0 + sw + 44, sy0 + sh + 24), radius=14, fill=(*seg_bg, 255))
+    d.text((sx0 + 22 - sb[0], sy0 + 12 - sb[1]), seg.badge, font=f_seg, fill=(255, 255, 255, 255))
+
+    f_head = _v2_font("heading", 52)
+    h_lines = _v2_wrap_balanced_lines(headline, f_head, max_w=880)[:3]
+    hy = 468
+    for ln in h_lines:
+        lw = d.textlength(ln, font=f_head)
+        d.text(((POST_W - lw) / 2, hy), ln, font=f_head, fill=(*V2_INK_DARK, 255))
+        hy += 66
+
+    f_sub = _v2_font("body", 30)
+    s_lines = _v2_wrap_lines(subline, f_sub, max_w=820)[:3]
+    sy = hy + 26
+    for ln in s_lines:
+        lw = d.textlength(ln, font=f_sub)
+        d.text(((POST_W - lw) / 2, sy), ln, font=f_sub, fill=(*V2_INK_MUTED, 255))
+        sy += 44
+
+    clean_cta = _strip_markup(cta_text or "Save & Share This Story")
+    f_cta = _v2_font("heading", 28)
+    cb = d.textbbox((0, 0), clean_cta, font=f_cta)
+    cw, ch = cb[2] - cb[0], cb[3] - cb[1]
+    cx0 = (POST_W - (cw + 64)) // 2
+    cy0 = sy + 52
+    d.rounded_rectangle((cx0, cy0, cx0 + cw + 64, cy0 + ch + 38), radius=34, fill=(*seg_bg, 255))
+    d.text((cx0 + 32 - cb[0], cy0 + 19 - cb[1]), clean_cta, font=f_cta, fill=(255, 255, 255, 255))
+
+    f_foot = _v2_font("semibold", 23)
+    src_part = f"   ·   {_strip_markup(source_line)}" if _strip_markup(source_line) else ""
+    foot_txt = f"Follow {HANDLE}{src_part}"
+    fw = d.textlength(foot_txt, font=f_foot)
+    d.text(((POST_W - fw) / 2, 1215), foot_txt, font=f_foot, fill=(*V2_INK_MUTED, 255))
+
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(out, format="PNG", optimize=True)
+    return out
+
+
 def render_photo_post(
     photo_path: str | Path,
     headline: str,
@@ -404,19 +933,24 @@ def render_photo_post(
     focus_x: float = 0.5,
     focus_y: float = 0.35,
     photo_credit: str = "",
+    segment_key: str | None = None,
+    byline: str = "",
 ) -> Path:
-    """Render a 1080x1350 plain white editorial photo poster."""
-    _ = style, tag  # kept for backward-compatible signature
-    return _render_white_editorial_frame(
+    """Render a 1080x1350 Editorial Style v2 single photo post."""
+    from automation.impact_story_rules import infer_segment_key
+
+    _ = body  # kept for backward-compatible signature; headline + location/source carry visual punch
+    seg_key = segment_key or infer_segment_key(tag, getattr(style, "name", ""), headline)
+    attr = _format_attribution(photo_credit, source_line).replace(" | ", "  ·  ")
+    byline_text = f"{_strip_markup(byline)}  ·  Impact Story Desk" if _strip_markup(byline) else "Impact Story Desk"
+    return render_editorial_v2_cover(
         photo_path=photo_path,
         headline=headline,
-        body=body,
-        photo_credit=photo_credit,
-        source_line=source_line,
+        byline=byline_text,
+        segment_key=seg_key,
+        source_credit=attr,
         out_path=out_path,
-        slide_label="",
-        focus_x=focus_x,
-        focus_y=focus_y,
+        crop_centering=(focus_x, focus_y),
     )
 
 
@@ -434,107 +968,89 @@ def render_carousel_deck(
     include_cta_slide: bool = True,
     cover_photo_credit: str = "",
     cover_source_line: str = "",
+    segment_key: str | None = None,
+    byline: str = "",
 ) -> list[Path]:
-    """Render a 1080x1350 plain white editorial Carousel (Cover + Content slides + optional closing slide).
+    """Render a 1080x1350 Editorial Style v2 Carousel (Cover + Minimalist Inner Slides + CTA)."""
+    from automation.impact_story_rules import infer_segment_key
 
-    Every photo slide strictly follows the 1080x1350 white layout:
-    - Top: plain bold black left-aligned headline (max 2 lines)
-    - Middle: one real unfiltered photo (~60% height)
-    - Bottom: 1-2 short lines of context + photo credit and source
-    """
-    _ = style, tag  # kept for backward-compatible signature
+    _ = cover_body
     out_root = Path(out_dir)
     out_root.mkdir(parents=True, exist_ok=True)
+    seg_key = segment_key or infer_segment_key(tag, getattr(style, "name", ""), cover_headline)
     total_slides = len(slides) + (2 if include_cta_slide else 1)
     rendered_paths: list[Path] = []
+    short_title = _strip_markup(cover_headline)
+    attr = _format_attribution(cover_photo_credit, cover_source_line).replace(" | ", "  ·  ")
+    byline_text = f"{_strip_markup(byline)}  ·  Impact Story Desk" if _strip_markup(byline) else "Impact Story Desk"
 
-    # --- SLIDE 1: Cover ---
+    # --- SLIDE 1: Full-Bleed Editorial Style v2 Cover ---
     p1 = out_root / "p1_s1.png"
-    _render_white_editorial_frame(
+    render_editorial_v2_cover(
         photo_path=cover_photo_path,
         headline=cover_headline,
-        body=cover_body,
-        photo_credit=cover_photo_credit,
-        source_line=cover_source_line,
+        byline=byline_text,
+        segment_key=seg_key,
+        source_credit=attr,
         out_path=p1,
-        slide_label=f"1/{total_slides}",
-        focus_x=focus_x,
-        focus_y=focus_y,
+        crop_centering=(focus_x, focus_y),
     )
     rendered_paths.append(p1)
 
-    # --- SLIDES 2..N: Content Slides ---
+    # --- SLIDES 2..N: Minimalistic Photo-Fade & Hairline-Divider Slides ---
     for idx, sl in enumerate(slides, start=2):
-        sl_photo = sl.get("photo_path")
-        chosen_photo = (
-            Path(str(sl_photo))
-            if sl_photo and Path(str(sl_photo)).exists()
-            else Path(str(cover_photo_path))
-        )
-        sl_credit = str(sl.get("photo_credit") or cover_photo_credit or "").strip()
-        sl_source = str(sl.get("source_label") or cover_source_line or "").strip()
         ps = out_root / f"p1_s{idx}.png"
-        _render_white_editorial_frame(
-            photo_path=chosen_photo,
-            headline=str(sl.get("headline") or ""),
-            body=str(sl.get("body") or ""),
-            photo_credit=sl_credit,
-            source_line=sl_source,
-            out_path=ps,
-            slide_label=f"{idx}/{total_slides}",
-            focus_x=focus_x,
-            focus_y=focus_y,
-        )
+        pts = sl.get("points")
+        if isinstance(pts, (list, tuple)) and pts:
+            render_editorial_v2_divider_slide(
+                points=[str(x) for x in pts],
+                segment_key=seg_key,
+                short_title=short_title,
+                out_path=ps,
+            )
+            rendered_paths.append(ps)
+            continue
+
+        sl_photo = sl.get("photo_path")
+        has_distinct_photo = bool(sl_photo and Path(str(sl_photo)).exists())
+        hl_txt = _strip_markup(str(sl.get("headline") or ""))
+        body_txt = _strip_markup(str(sl.get("body") or ""))
+        paras = [p for p in (hl_txt, body_txt) if p]
+
+        # Make the last inner slide a minimalist hairline-divider breakdown when no distinct photo exists
+        if (not has_distinct_photo) and idx == len(slides) + 1 and len(paras) >= 2:
+            render_editorial_v2_divider_slide(
+                points=paras,
+                segment_key=seg_key,
+                short_title=short_title,
+                out_path=ps,
+            )
+        else:
+            chosen_photo = Path(str(sl_photo)) if has_distinct_photo else Path(str(cover_photo_path))
+            render_editorial_v2_photo_slide(
+                paragraphs=paras or [short_title],
+                photo_path=chosen_photo,
+                segment_key=seg_key,
+                short_title=short_title,
+                out_path=ps,
+                crop_centering=(focus_x, focus_y),
+            )
         rendered_paths.append(ps)
 
     if not include_cta_slide:
         return rendered_paths
 
-    # --- FINAL SLIDE: Minimalist Plain White Discussion / Save & Share Slide ---
-    cl = Image.new("RGB", (POST_W, POST_H), WHITE_BG)
-    dl = ImageDraw.Draw(cl)
-    content_w = POST_W - 2 * MARGIN_X
-
-    ch_font, ch_lines = fit_plain_text(
-        dl,
-        cta_headline,
-        weight="Bold",
-        max_size=56,
-        min_size=36,
-        max_width=content_w,
-        max_lines=3,
-        max_height=260,
-        line_height_mult=1.2,
-    )
-    after_h = _draw_plain_lines(dl, ch_lines, ch_font, MARGIN_X, 240, BLACK_TEXT, line_height_mult=1.2)
-    dl.rectangle((MARGIN_X, after_h + 36, MARGIN_X + 120, after_h + 42), fill=BLACK_TEXT)
-
-    notes = [
-        "1. Is story ko save karein aur apne doston ke saath share karein.",
-        "2. Apne sheher ki koi real NGO ya CSR story comment mein batayein.",
-        f"3. Rozana real Indian impact stories ke liye {HANDLE} follow karein.",
-    ]
-    nf = load_font("Regular", 30)
-    cur_y = after_h + 90
-    for note in notes:
-        _, nlines = fit_plain_text(dl, note, "Regular", 30, 24, content_w - 48, 2, line_height_mult=1.35)
-        box_h = max(92, len(nlines) * 44 + 34)
-        dl.rounded_rectangle((MARGIN_X, cur_y, POST_W - MARGIN_X, cur_y + box_h), radius=16, fill=CARD_TINT, outline=RULE_COLOR, width=2)
-        _draw_plain_lines(dl, nlines, nf, MARGIN_X + 26, cur_y + 22, BODY_TEXT, line_height_mult=1.35)
-        cur_y += box_h + 24
-
-    attr_text = _format_attribution(cover_photo_credit, cover_source_line)
-    if attr_text:
-        af, alines = fit_plain_text(dl, attr_text, "Medium", 21, 17, content_w, 2, line_height_mult=1.25)
-        _draw_plain_lines(dl, alines, af, MARGIN_X, POST_H - 132, CREDIT_TEXT, line_height_mult=1.25)
-
-    logo_box = _paste_small_logo(cl, right_x=POST_W - MARGIN_X, bottom_y=POST_H - 42, target_h=34)
-    mf = load_font("Medium", 20)
-    sl_y = (logo_box[1] + (logo_box[3] - 20) // 2) if logo_box else (POST_H - 56)
-    dl.text((MARGIN_X, sl_y), f"{total_slides}/{total_slides}", font=mf, fill=MUTED_TEXT)
-
+    # --- FINAL SLIDE: Minimalistic Closing CTA with Upgraded Logo Lockup ---
     plast = out_root / f"p1_s{total_slides}.png"
-    cl.save(plast, format="PNG", optimize=True)
+    src_foot = f"Source: {_strip_markup(cover_source_line)}" if _strip_markup(cover_source_line) else ""
+    render_editorial_v2_cta_slide(
+        segment_key=seg_key,
+        headline=cta_headline,
+        subline="Apne district ya NGO ki aisi hi grassroots story comments mein zaroor batayein.",
+        cta_text="Save & Share This Story",
+        source_line=src_foot,
+        out_path=plast,
+    )
     rendered_paths.append(plast)
     return rendered_paths
 
@@ -546,45 +1062,61 @@ def render_story_card(
     pill_label: str = "NEW REEL",
     cta_text: str = "Profile par tap karke poori story dekhein",
 ) -> Path:
-    """Render a clean 1080x1920 plain white Story card framing the Reel cover or Feed post."""
+    """Render a 1080x1920 Editorial Style v2 Story card with upgraded prominent logo."""
     _ = style
-    canvas = Image.new("RGB", (STORY_W, STORY_H), WHITE_BG)
+    canvas = Image.new("RGBA", (STORY_W, STORY_H), (*V2_BG_SLATE, 255))
+    _draw_v2_halftone_corner(canvas, corner="top_left", radius_px=340)
+    _draw_v2_halftone_corner(canvas, corner="bottom_right", radius_px=340)
+
+    # Prominent upgraded THE IMPACT STORY lockup at top
+    logo = build_upgraded_logo_lockup(scale=1.18)
+    canvas.alpha_composite(logo, ((STORY_W - logo.width) // 2, 165))
+
     draw = ImageDraw.Draw(canvas)
-
-    # Top minimal label (inside Instagram safe zone)
-    lf = load_font("Bold", 32)
+    # Bold Anton pill label
+    lf = _v2_font("segment", 38)
     label = _strip_markup(pill_label).upper()
-    lw = draw.textlength(label, font=lf)
-    draw.text(((STORY_W - lw) / 2, 260), label, font=lf, fill=BLACK_TEXT)
+    lb = draw.textbbox((0, 0), label, font=lf)
+    lw, lh = lb[2] - lb[0], lb[3] - lb[1]
+    px0 = (STORY_W - (lw + 44)) // 2
+    py0 = 285
+    draw.rounded_rectangle((px0, py0, px0 + lw + 44, py0 + lh + 22), radius=14, fill=(*V2_BRAND_TEAL, 255))
+    draw.text((px0 + 22 - lb[0], py0 + 11 - lb[1]), label, font=lf, fill=(255, 255, 255, 255))
 
-    # Unfiltered preview image framed cleanly with white margins & thin hairline border
+    # Crisp preview frame
     preview = Image.open(preview_image_path).convert("RGB")
     pw, ph = preview.size
-    max_card_w, max_card_h = 740, 1140
+    max_card_w, max_card_h = 740, 1120
     scale = min(max_card_w / pw, max_card_h / ph)
     cw, ch = int(round(pw * scale)), int(round(ph * scale))
-    card = preview.resize((cw, ch), Image.Resampling.LANCZOS)
+    card = preview.resize((cw, ch), Image.Resampling.LANCZOS).convert("RGBA")
 
     card_x = (STORY_W - cw) // 2
-    card_y = 330
-    draw.rectangle((card_x - 2, card_y - 2, card_x + cw + 2, card_y + ch + 2), outline=RULE_COLOR, width=2)
-    canvas.paste(card, (card_x, card_y))
+    card_y = 375
+    draw.rounded_rectangle(
+        (card_x - 4, card_y - 4, card_x + cw + 4, card_y + ch + 4),
+        radius=20,
+        outline=(*V2_HAIRLINE, 255),
+        width=4,
+    )
+    canvas.alpha_composite(card, (card_x, card_y))
 
-    # Bottom Hinglish CTA + handle
-    cf, clines = fit_plain_text(draw, cta_text, "Bold", 36, 26, STORY_W - 140, 2, line_height_mult=1.25)
+    # Bottom Hinglish CTA + handle in Plus Jakarta Sans Bold
+    cf = _v2_font("heading", 36)
+    clines = _v2_wrap_balanced_lines(cta_text, cf, max_w=STORY_W - 140)[:2]
     cur_y = card_y + ch + 52
     for ln in clines:
         w_px = draw.textlength(ln, font=cf)
-        draw.text(((STORY_W - w_px) / 2, cur_y), ln, font=cf, fill=BLACK_TEXT)
-        cur_y += int(round(cf.size * 1.25))
+        draw.text(((STORY_W - w_px) / 2, cur_y), ln, font=cf, fill=(*V2_INK_DARK, 255))
+        cur_y += 48
 
-    hf = load_font("Medium", 26)
+    hf = _v2_font("semibold", 26)
     hw = draw.textlength(HANDLE, font=hf)
-    draw.text(((STORY_W - hw) / 2, cur_y + 24), HANDLE, font=hf, fill=MUTED_TEXT)
+    draw.text(((STORY_W - hw) / 2, cur_y + 22), HANDLE, font=hf, fill=(*V2_INK_MUTED, 255))
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(out, format="PNG", optimize=True)
+    canvas.convert("RGB").save(out, format="PNG", optimize=True)
     return out
 
 
@@ -600,30 +1132,44 @@ def render_interactive_story(
     story_kind: str = "poll",
     photo_path: str | Path | None = None,
 ) -> Path:
-    """Render a clean 1080x1920 white editorial afternoon interactive Story (zero unrelated stock backdrop)."""
-    _ = style, photo_path  # unrelated stock backdrops disabled
-    canvas = Image.new("RGB", (STORY_W, STORY_H), WHITE_BG)
-    draw = ImageDraw.Draw(canvas)
+    """Render a 1080x1920 Editorial Style v2 afternoon interactive Story with prominent logo."""
+    _ = style, photo_path
+    canvas = Image.new("RGBA", (STORY_W, STORY_H), (*V2_BG_SLATE, 255))
+    _draw_v2_halftone_corner(canvas, corner="top_left", radius_px=340)
+    _draw_v2_halftone_corner(canvas, corner="bottom_right", radius_px=360)
 
+    logo = build_upgraded_logo_lockup(scale=1.18)
+    canvas.alpha_composite(logo, ((STORY_W - logo.width) // 2, 165))
+
+    draw = ImageDraw.Draw(canvas)
     inner_x = 84
     inner_w = STORY_W - 2 * inner_x
 
-    # Top minimal uppercase tag
-    tf = load_font("Bold", 26)
+    # Segment/tag pill
+    tf = _v2_font("segment", 34)
     tag_text = _strip_markup(tag or "COMMUNITY").upper()
-    draw.text((inner_x, 310), tag_text, font=tf, fill=CREDIT_TEXT)
-    draw.rectangle((inner_x, 356, inner_x + 96, 362), fill=BLACK_TEXT)
+    tb = draw.textbbox((0, 0), tag_text, font=tf)
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    draw.rounded_rectangle((inner_x, 305, inner_x + tw + 36, 305 + th + 20), radius=12, fill=(*V2_BRAND_TEAL, 255))
+    draw.text((inner_x + 18 - tb[0], 305 + 10 - tb[1]), tag_text, font=tf, fill=(255, 255, 255, 255))
 
-    # Plain bold black left-aligned headline
-    hl_font, hl_lines = fit_plain_text(draw, headline, "Bold", 58, 38, inner_w, 4, max_height=300, line_height_mult=1.2)
-    after_hl = _draw_plain_lines(draw, hl_lines, hl_font, inner_x, 396, BLACK_TEXT, line_height_mult=1.2)
+    # Bold Plus Jakarta Sans headline
+    hl_font = _v2_font("heading", 56)
+    hl_lines = _v2_wrap_lines(headline, hl_font, inner_w)[:4]
+    cur_y = 398
+    for ln in hl_lines:
+        draw.text((inner_x, cur_y), ln, font=hl_font, fill=(*V2_INK_DARK, 255))
+        cur_y += 68
 
-    cur_y = after_hl + 28
+    cur_y += 18
     if _strip_markup(subtext):
-        sf, slines = fit_plain_text(draw, subtext, "Regular", 32, 24, inner_w, 3, max_height=150, line_height_mult=1.35)
-        cur_y = _draw_plain_lines(draw, slines, sf, inner_x, cur_y, BODY_TEXT, line_height_mult=1.35) + 36
+        sf = _v2_font("body", 31)
+        for ln in _v2_wrap_lines(subtext, sf, inner_w)[:3]:
+            draw.text((inner_x, cur_y), ln, font=sf, fill=(*V2_INK_MUTED, 255))
+            cur_y += 44
+        cur_y += 30
     else:
-        cur_y += 24
+        cur_y += 22
 
     clean_opts = [_strip_markup(str(o)) for o in (options or []) if _strip_markup(str(o))][:4]
     if story_kind == "question" and not clean_opts:
@@ -639,45 +1185,47 @@ def render_interactive_story(
     }
     prefixes = kind_prefixes.get(story_kind, ["•", "•", "•", "•"])
 
+    of = _v2_font("semibold", 30)
+    bf = _v2_font("heading", 26)
     for idx, opt in enumerate(clean_opts):
-        if cur_y > 1440:
+        if cur_y > 1460:
             break
         badge = prefixes[idx] if idx < len(prefixes) else str(idx + 1)
-        of, olines = fit_plain_text(draw, opt, "Medium", 31, 23, inner_w - 130, 2, line_height_mult=1.25)
-        box_h = max(100, len(olines) * int(round(of.size * 1.25)) + 44)
+        olines = _v2_wrap_lines(opt, of, inner_w - 140)[:2]
+        box_h = max(106, len(olines) * 40 + 46)
         draw.rounded_rectangle(
             (inner_x, cur_y, inner_x + inner_w, cur_y + box_h),
-            radius=20,
-            fill=CARD_TINT,
-            outline=RULE_COLOR,
+            radius=22,
+            fill=(255, 255, 255, 245),
+            outline=(*V2_HAIRLINE, 255),
             width=2,
         )
-        bf = load_font("Bold", 26)
-        bw = 56
-        bh = 56
+        bw, bh = 58, 58
         bx = inner_x + 24
         by = cur_y + (box_h - bh) // 2
-        draw.rounded_rectangle((bx, by, bx + bw, by + bh), radius=14, fill=BLACK_TEXT)
+        draw.rounded_rectangle((bx, by, bx + bw, by + bh), radius=14, fill=(*V2_BRAND_TEAL, 255))
         bb = draw.textbbox((0, 0), badge, font=bf)
         btw = draw.textlength(badge, font=bf)
-        draw.text((bx + (bw - btw) / 2, by + (bh - (bb[3] - bb[1])) / 2 - bb[1]), badge, font=bf, fill=WHITE_BG)
+        draw.text((bx + (bw - btw) / 2, by + (bh - (bb[3] - bb[1])) / 2 - bb[1]), badge, font=bf, fill=(255, 255, 255, 255))
 
         tx = bx + bw + 26
-        total_th = len(olines) * int(round(of.size * 1.25))
+        total_th = len(olines) * 40
         ty = cur_y + max(16, (box_h - total_th) // 2)
-        _draw_plain_lines(draw, olines, of, tx, ty, BLACK_TEXT, line_height_mult=1.25)
-        cur_y += box_h + 22
+        for ln in olines:
+            draw.text((tx, ty), ln, font=of, fill=(*V2_INK_DARK, 255))
+            ty += 40
+        cur_y += box_h + 24
 
     if _strip_markup(cta_text):
-        cf = load_font("Medium", 28)
-        draw.text((inner_x, 1560), _strip_markup(cta_text), font=cf, fill=CREDIT_TEXT)
+        cf = _v2_font("semibold", 28)
+        draw.text((inner_x, 1580), _strip_markup(cta_text), font=cf, fill=(*V2_INK_MUTED, 255))
 
-    hf = load_font("Medium", 26)
-    draw.text((inner_x, 1620), HANDLE, font=hf, fill=MUTED_TEXT)
+    hf = _v2_font("semibold", 26)
+    draw.text((inner_x, 1640), HANDLE, font=hf, fill=(*V2_BRAND_TEAL, 255))
 
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
-    canvas.save(out, format="PNG", optimize=True)
+    canvas.convert("RGB").save(out, format="PNG", optimize=True)
     return out
 
 

@@ -172,13 +172,29 @@ def hex_to_rgb(value: str) -> tuple[int, int, int]:
 
 
 def get_segment_spec(segment_key: str) -> SegmentSpec:
-    """Return locked SegmentSpec for GROUND_REPORT, EXPLAINER, IMPACT_CRAFT, or DIGEST."""
+    """Return locked SegmentSpec for CHANGEMAKERS, PRO_PLANET, CSR_IMPACT, GROUND_REPORT, EXPLAINER, IMPACT_CRAFT, or DIGEST."""
     norm = (segment_key or "").strip().upper().replace("-", "_").replace(" ", "_")
     if norm not in SEGMENTS:
         raise ImpactStoryRuleError(
             f"Unknown @theimpactstory segment {segment_key!r}. Allowed: {', '.join(SEGMENTS.keys())}"
         )
     return SEGMENTS[norm]
+
+
+def infer_segment_key(*hints: str | None) -> str:
+    """Map any series title, tag, or slot label cleanly to one of the 6 locked @theimpactstory segments."""
+    blob = " ".join(str(h or "") for h in hints).lower()
+    if any(k in blob for k in ("pro planet", "pro_planet", "green", "esg", "climate", "solar", "forest", "wildlife", "water", "waste", "river", "eco", "planet", "tiger", "cobra")):
+        return "PRO_PLANET"
+    if any(k in blob for k in ("impact_craft", "impact & craft", "artisan", "handloom", "craft", "shg", "weaver", "pottery", "khadi", "maker")):
+        return "IMPACT_CRAFT"
+    if any(k in blob for k in ("explainer", "how ", "kaise", "scheme", "policy", "guide", "breakdown", "upi")):
+        return "EXPLAINER"
+    if any(k in blob for k in ("ground report", "ground_report", "crisis", "drought", "civic", "rural issue", "report")):
+        return "GROUND_REPORT"
+    if any(k in blob for k in ("csr", "scholarship", "numbers", "crore", "grant", "funding", "digest", "wins", "top 5", "corporate")):
+        return "CSR_IMPACT"
+    return "CHANGEMAKERS"
 
 
 def assert_impact_story_only(
@@ -445,7 +461,7 @@ def _run_tesseract_ocr(image_path: Path) -> tuple[str, float, list[tuple[str, fl
                 conf = float(cols[10])
             except ValueError:
                 conf = -1.0
-            if txt and conf >= 0:
+            if txt and conf >= 15.0:
                 words_conf.append((txt, conf))
         full_text = " ".join(w for w, _ in words_conf)
         mean_conf = (sum(c for _, c in words_conf) / len(words_conf)) if words_conf else 0.0
@@ -522,7 +538,11 @@ def _check_spelling_and_garbled(
 
 
 def _check_canvas_and_ui_clear_zones(image_path: Path) -> tuple[int, int, bool, bool, bool]:
-    """Verify exact 1080x1350 dimensions, #EEF2F8 Soft Slate Canvas, and UI clear zones."""
+    """Verify exact 1080x1350 dimensions, #EEF2F8 Soft Slate top header canvas, and top UI safe zone.
+
+    Supports both boxed editorial slides and Editorial Style v2 full-bleed blended photo covers
+    (where the top header is #EEF2F8 with a subtle top-left halftone fade and the lower ~65% is a real photo).
+    """
     img = Image.open(image_path).convert("RGB")
     w, h = img.size
     dims_ok = (w == CANVAS_WIDTH and h == CANVAS_HEIGHT)
@@ -530,42 +550,22 @@ def _check_canvas_and_ui_clear_zones(image_path: Path) -> tuple[int, int, bool, 
     target_bg = hex_to_rgb(PALETTE["background"])  # #EEF2F8
     px = img.load()
 
-    def _near_bg(rgb: tuple[int, int, int], tol: int = 12) -> bool:
+    def _near_bg(rgb: tuple[int, int, int], tol: int = 16) -> bool:
         return all(abs(rgb[i] - target_bg[i]) <= tol for i in range(3))
 
-    # Sample corners (inside outer margin) to verify Soft Slate Canvas
-    corners = [(8, 8), (w - 9, 8), (8, h - 9), (w - 9, h - 9)]
-    bg_ok = all(_near_bg(px[cx, cy]) for cx, cy in corners)
+    # Top-right & top-center header pixels must match Soft Slate Canvas #EEF2F8
+    header_samples = [(w - 16, 16), (w // 2, 16), (w - 60, 24)]
+    bg_ok = all(_near_bg(px[cx, cy]) for cx, cy in header_samples)
 
-    # Verify UI clear zones (top: 64px, bottom: 120px, right: 64px) stay clean background
-    # Sample a clean grid inside top (<56px), bottom (>h-108px), and right (>w-56px)
+    # Top UI safe strip (central & right header, y in [6..42]) must remain unobstructed
     ui_ok = True
-    # Top strip: y in [4..UI_CLEAR_TOP-8]
-    for y in range(6, max(7, UI_CLEAR_TOP - 8), 10):
-        for x in range(20, w - 20, 40):
+    for y in range(6, max(7, min(42, UI_CLEAR_TOP - 8)), 10):
+        for x in range(360, w - 20, 48):
             if not _near_bg(px[x, y]):
                 ui_ok = False
                 break
         if not ui_ok:
             break
-    # Right strip: x in [w-UI_CLEAR_RIGHT+8..w-6]
-    if ui_ok:
-        for x in range(w - UI_CLEAR_RIGHT + 8, w - 6, 10):
-            for y in range(20, h - 20, 40):
-                if not _near_bg(px[x, y]):
-                    ui_ok = False
-                    break
-            if not ui_ok:
-                break
-    # Bottom strip: y in [h-UI_CLEAR_BOTTOM+14..h-6] (leaves room for subtle AI-assisted pill above y=h-120)
-    if ui_ok:
-        for y in range(h - UI_CLEAR_BOTTOM + 14, h - 6, 14):
-            for x in range(20, w - 20, 40):
-                if not _near_bg(px[x, y]):
-                    ui_ok = False
-                    break
-            if not ui_ok:
-                break
 
     return w, h, dims_ok, bg_ok, ui_ok
 

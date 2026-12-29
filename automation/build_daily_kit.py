@@ -651,6 +651,9 @@ def build_daily_kit(
                         if "scholarship" in p1_bp.title.lower() or "benefit" in p1_bp.title.lower()
                         else "Aapke sheher mein aisi kaunsi real impact story hai?"
                     )
+                    from automation.impact_story_rules import infer_segment_key
+                    p1_loc = ", ".join(x for x in (plan.feed_post.city, plan.feed_post.state) if x)
+                    p1_seg = infer_segment_key(plan.feed_post.tag, p1_bp.title, plan.feed_post.headline)
                     p1_paths = render_carousel_deck(
                         cover_photo_path=post_media.path,
                         cover_headline=plan.feed_post.headline,
@@ -663,12 +666,17 @@ def build_daily_kit(
                         include_cta_slide=include_cta,
                         cover_photo_credit=p1_credit,
                         cover_source_line=p1_source,
+                        segment_key=p1_seg,
+                        byline=p1_loc,
                     )
                     p1_type = "carousel"
                     p1_files = [p.name for p in p1_paths]
                     p1_media_urls = [raw_github_url(f"posts/{d_str}/{p.name}") for p in p1_paths]
                     p1_path = p1_paths[0]
                 else:
+                    from automation.impact_story_rules import infer_segment_key
+                    p1_loc = ", ".join(x for x in (plan.feed_post.city, plan.feed_post.state) if x)
+                    p1_seg = infer_segment_key(plan.feed_post.tag, p1_bp.title, plan.feed_post.headline)
                     p1_path = render_photo_post(
                         photo_path=post_media.path,
                         headline=plan.feed_post.headline,
@@ -678,6 +686,8 @@ def build_daily_kit(
                         style=style,
                         out_path=out_dir / "p1.png",
                         tag=plan.feed_post.tag or p1_bp.tag_default,
+                        segment_key=p1_seg,
+                        byline=p1_loc,
                     )
                     p1_paths = [p1_path]
                     p1_type = "image"
@@ -687,17 +697,17 @@ def build_daily_kit(
                 if p1_paths:
                     qa_res = run_pre_publish_qa_gate(
                         image_paths=p1_paths,
-                        segment="GROUND_REPORT",
+                        segment=p1_seg,
                         brand="@theimpactstory",
-                        strict_editorial_canvas=False,
+                        strict_editorial_canvas=True,
                     )
                     if not qa_res.passed:
                         p1_hold_reason = (
                             "QA note: " + "; ".join(qa_res.issues[:4])
                         )
 
-            # 3. Fetch & render 13:00 Midday Card (p2.png, 1080x1350 white)
-            stage = "rendering 13:00 midday card (1080x1350 white)"
+            # 3. Fetch & render 13:00 Midday Card (p2.png, 1080x1350 Editorial Style v2)
+            stage = "rendering 13:00 midday card (1080x1350 Editorial Style v2)"
             p2_fallback_qs = [
                 f"{plan.midday_card.city} {plan.midday_card.state} India",
                 f"{plan.midday_card.programme} India",
@@ -733,12 +743,15 @@ def build_daily_kit(
                     "No photo found for 13:00 slot. Add a photo to media/<date>/p2.jpg and rebuild."
                 )
             else:
+                from automation.impact_story_rules import infer_segment_key
                 p2_credit = (
                     (plan.midday_card.real_photo_credit if p2_origin in ("owned_local", "source_article") else p2_media.source_label)
                     or p2_media.source_label
                     or ""
                 ).strip()
                 p2_source = (plan.midday_card.source_label or "").strip()
+                p2_loc = ", ".join(x for x in (plan.midday_card.city, plan.midday_card.state) if x)
+                p2_seg = infer_segment_key(plan.midday_card.tag, p2_bp.title, plan.midday_card.headline)
                 p2_path = render_photo_post(
                     photo_path=p2_media.path,
                     headline=plan.midday_card.headline,
@@ -748,6 +761,8 @@ def build_daily_kit(
                     style=p2_style,
                     out_path=out_dir / "p2.png",
                     tag=plan.midday_card.tag or p2_bp.tag_default,
+                    segment_key=p2_seg,
+                    byline=p2_loc,
                 )
 
             # 4. Render 16:30 Afternoon Interactive Story (story_mid.png, clean white typography)

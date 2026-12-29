@@ -19,11 +19,12 @@
   "tagline": "Real people. Real impact. Real India.",
   "layout": {
     "poster_and_carousel_canvas": "1080x1350",
-    "background_hex": "#FFFFFF",
-    "margins": "plain white margins",
-    "top": "Plain headline (max 2 lines, black, bold, left-aligned)",
-    "middle": "One real, unfiltered photo (~60% of the height)",
-    "bottom": "1-2 short lines of context, followed by photo credit and source"
+    "background_hex": "#EEF2F8",
+    "style": "editorial_v2_photo_fade",
+    "top": "Prominent stacked THE IMPACT STORY logo lockup + big balanced Plus Jakarta Sans Bold centered headline + white location/byline pill + subtle halftone corner",
+    "middle": "Edge-to-edge full-bleed real photo (~65% height) smoothly blended into #EEF2F8 header",
+    "bottom": "Chunky bottom-left Anton uppercase Segment Banner + subtle bottom-center source attribution pill",
+    "carousel_inner": "Minimalistic left-aligned photo-fade slides + hairline-divider breakdown slide + closing CTA slide"
   },
   "media_ethics": {
     "real_story_media_only": true,
@@ -48,24 +49,30 @@
     "include_logo_outro": false
   },
   "colors": {
-    "background": "#FFFFFF",
-    "headline_black": "#111111",
-    "body_dark": "#222222",
-    "credit_muted": "#555555",
+    "background": "#EEF2F8",
+    "headline_black": "#111827",
+    "body_dark": "#14171F",
+    "credit_muted": "#475569",
     "deep_teal": "#005B50",
+    "emerald_segment": "#0F6B50",
+    "forest_segment": "#166534",
+    "indigo_segment": "#3B28CC",
+    "amber_segment": "#D95F14",
+    "brand_amber": "#D97706",
     "warm_gold": "#E8B04B",
     "deep_navy": "#1E3A5F",
     "sky_accent": "#7CC4FA",
     "burgundy": "#6B1E2E",
-    "charcoal": "#22302F",
+    "charcoal": "#14171F",
     "orange_accent": "#F28C28",
     "white": "#FFFFFF",
-    "soft_tint": "#EAF4F2"
+    "soft_tint": "#EEF2F8"
   },
   "fonts": {
-    "title": "Poppins Bold",
-    "title_alt": "Poppins Medium",
-    "body": "Poppins Regular"
+    "title": "Plus Jakarta Sans Bold",
+    "title_alt": "Inter SemiBold",
+    "body": "Inter Regular",
+    "segment_banner": "Anton Regular"
   },
   "default_voice_id": "as3rPQuJO7zbm6EL5msD",
   "series": [
@@ -83,15 +90,16 @@
     "Always include exact City and State, suggest an Instagram Location Tag, and suggest relevant accounts to tag",
     "Verify every fact and number against a reliable source; never invent statistics, names, or unverified claims",
     "Use ONLY real photos/footage of the actual story that we own or have permission to use; disable AI-generated images presented as real, unrelated stock clips, and reposted reels",
-    "Flag any identifiable children for manual owner consent check before publishing",
-    "Reels: 20-30s short updates (60-90s human stories only if enough real footage exists); open in first 2s with emotional/surprising line using a person, place, or number; Hook -> Problem -> Turning Point -> Result -> One Question; voiceover optional; short on-screen text; never repeat headline in subtitles; NO logo outro",
-    "Posters & Carousels (1080x1350): plain white background with white margins; top plain black bold left-aligned headline (max 2 lines); middle one real unfiltered photo (~60% height); bottom 1-2 short lines of context followed by photo credit and source",
-    "Editorial Carousel & Segment System (4:5 1080x1350): Soft Slate Canvas #EEF2F8, 72px safe padding, 28px corner radius, UI clear zones (top 64px, bottom 120px, right 64px), Plus Jakarta Sans 700 headings + Inter 400 body (max 35 words/block), alternating inner templates (context_hook, stat_callout, two_column_comparison, timeline_marker) with #D0D7E6 hairline dividers, locked segment badges/CTAs, and mandatory Pre-Publish QA Gate",
+    "Never use Better India as a published source, photo credit, URL, or tag; reference only to track original primary sources",
+    "Reels: 20-30s short updates (60-90s human stories only if enough real footage exists); open in first 2s with emotional/surprising line using a person, place, or number; Hook -> Problem -> Turning Point -> Result -> One Question; voiceover optional; short on-screen text; never repeat headline in subtitles; NO logo outro; audio duration must match video duration cleanly with zero end pause",
+    "Editorial Style v2 (4:5 1080x1350): Soft Slate Canvas #EEF2F8 with subtle halftone corner, prominent stacked THE IMPACT STORY logo lockup at top-center, big balanced Plus Jakarta Sans Bold centered headline, crisp white location/byline pill, full-bleed blended real photo, chunky Anton uppercase bottom-left Segment Banner, subtle source credit pill, and minimalistic carousel inner slides (photo-fade + hairline-divider + CTA)",
+    "6 Locked Content Categories: CHANGEMAKERS (#0F6B50), PRO PLANET (#166534), CSR IMPACT (#3B28CC), GROUND REPORT (#14171F), EXPLAINER (#3B28CC), IMPACT & CRAFT (#D95F14)",
     "Start hashtags with #TheImpactStory #CSRIndia"
   ],
   "editorial_carousel_config": "impact_story_config.json",
   "editorial_carousel_system": {
     "locked": true,
+    "schema_version": "2.0.0",
     "isolated_brand": "@theimpactstory",
     "canvas": {
       "format": "4:5",
@@ -99,23 +107,34 @@
       "height": 1350,
       "safe_padding": 72,
       "corner_radius": 28,
-      "ui_clear_zones": { "top": 64, "bottom": 120, "right": 64 }
+      "ui_clear_zones": { "top": 54, "bottom": 120, "right": 64 }
     },
     "palette": {
       "background": "#EEF2F8",
       "primary": "#3B28CC",
+      "emerald": "#0F6B50",
+      "forest": "#166534",
       "secondary_ink": "#14171F",
-      "accent": "#E06D1B",
-      "hairline_divider": "#D0D7E6",
+      "accent": "#D95F14",
+      "hairline_divider": "#CBD5E1",
       "badge_text": "#FFFFFF"
     },
     "typography": {
-      "heading": "Plus Jakarta Sans 700 (~62px, lh 1.15, cover max 4 lines)",
-      "body": "Inter 400 (~32px, lh 1.4, max 35 words/block)",
-      "segment_badge": "Plus Jakarta Sans 700 uppercase 24px (0.08em tracking)"
+      "heading": "Plus Jakarta Sans 700 (~60px, balanced lines)",
+      "body": "Inter 400 / 600 (~34px, lh 1.38, max 35 words/block)",
+      "segment_badge": "Anton uppercase 84px chunky bottom-left banner"
     },
-    "segments": ["GROUND_REPORT", "EXPLAINER", "IMPACT_CRAFT", "DIGEST"],
+    "segments": [
+      "CHANGEMAKERS",
+      "PRO_PLANET",
+      "CSR_IMPACT",
+      "GROUND_REPORT",
+      "EXPLAINER",
+      "IMPACT_CRAFT"
+    ],
     "inner_templates": [
+      "minimal_photo_fade",
+      "minimal_hairline_divider",
       "context_hook",
       "stat_callout",
       "two_column_comparison",

@@ -1,13 +1,14 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "locked": true,
-  "system_name": "The Impact Story Editorial Carousel & Segment System",
+  "system_name": "The Impact Story Editorial Style v2 & Segment System",
   "brand": {
     "handle": "@theimpactstory",
     "alias": "impact",
     "ig_user_id": "30356690913932651",
     "fb_page_id": "1537359822783407",
-    "isolated_from": ["@culturegatha", "culturegatha", "gatha"]
+    "isolated_from": ["@culturegatha", "culturegatha", "gatha"],
+    "logo_style": "stacked_prominent_the_impact_story"
   },
   "canvas": {
     "format": "4:5",
@@ -16,7 +17,7 @@
     "safe_padding": 72,
     "corner_radius": 28,
     "ui_clear_zones": {
-      "top": 64,
+      "top": 54,
       "bottom": 120,
       "right": 64
     }
@@ -26,93 +27,126 @@
     "background_name": "Soft Slate Canvas",
     "primary": "#3B28CC",
     "primary_name": "Indigo Authority",
+    "emerald": "#0F6B50",
+    "forest": "#166534",
     "secondary_ink": "#14171F",
     "secondary_ink_name": "Ink Charcoal",
-    "accent": "#E06D1B",
+    "accent": "#D95F14",
     "accent_name": "Signal Amber",
-    "hairline_divider": "#D0D7E6",
+    "brand_teal": "#005B50",
+    "brand_amber": "#D97706",
+    "hairline_divider": "#CBD5E1",
     "badge_text": "#FFFFFF",
     "card_surface": "#FFFFFF",
-    "muted_ink": "#4A5264"
+    "muted_ink": "#475569"
   },
   "typography": {
     "heading": {
       "family": "Plus Jakarta Sans",
       "weight": 700,
       "font_file": "PlusJakartaSans-Bold.ttf",
-      "cover_size_px": 62,
-      "line_height": 1.15,
-      "cover_max_lines": 4
+      "cover_size_px": 60,
+      "line_height": 1.18,
+      "cover_max_lines": 3
     },
     "body": {
       "family": "Inter",
       "weight": 400,
       "font_file": "Inter-Regular.ttf",
       "semibold_font_file": "Inter-SemiBold.ttf",
-      "size_px": 32,
-      "line_height": 1.4,
+      "size_px": 34,
+      "line_height": 1.38,
       "max_words_per_block": 35
     },
     "segment_badge": {
-      "family": "Plus Jakarta Sans",
-      "weight": 700,
-      "font_file": "PlusJakartaSans-Bold.ttf",
+      "family": "Anton",
+      "weight": 400,
+      "font_file": "Anton-Regular.ttf",
       "uppercase": true,
-      "size_px": 24,
-      "letter_spacing_em": 0.08
+      "size_px": 84,
+      "letter_spacing_em": 0.02
     }
   },
   "segments": {
+    "CHANGEMAKERS": {
+      "badge": "CHANGEMAKERS",
+      "badge_color": "#0F6B50",
+      "badge_text_color": "#FFFFFF",
+      "description": "Grassroots heroes, rural innovators, NGO founders & community leaders",
+      "cta": "Share this story with someone building grassroots India."
+    },
+    "PRO_PLANET": {
+      "badge": "PRO PLANET",
+      "badge_color": "#166534",
+      "badge_text_color": "#FFFFFF",
+      "description": "Climate action, ESG, wildlife conservation, clean water, solar & waste solutions",
+      "cta": "Share this with someone who cares about a greener India."
+    },
+    "CSR_IMPACT": {
+      "badge": "CSR IMPACT",
+      "badge_color": "#3B28CC",
+      "badge_text_color": "#FFFFFF",
+      "description": "Corporate CSR grants, scholarships & verified social-impact numbers",
+      "cta": "Save this CSR update and share with someone who can benefit."
+    },
     "GROUND_REPORT": {
       "badge": "GROUND REPORT",
       "badge_color": "#14171F",
       "badge_text_color": "#FFFFFF",
+      "description": "On-ground rural & civic realities with real community-led solutions",
       "cta": "Share this report with someone following this issue."
     },
     "EXPLAINER": {
       "badge": "EXPLAINER",
       "badge_color": "#3B28CC",
       "badge_text_color": "#FFFFFF",
+      "description": "Step-by-step schemes, policies & practical how-to breakdowns",
       "cta": "Save this breakdown for later."
     },
     "IMPACT_CRAFT": {
       "badge": "IMPACT & CRAFT",
-      "badge_color": "#E06D1B",
+      "badge_color": "#D95F14",
       "badge_text_color": "#FFFFFF",
+      "description": "Women SHGs, rural artisans, traditional crafts & social enterprises",
       "cta": "Tag a maker or local initiative worth spotlighting."
     },
     "DIGEST": {
-      "badge": "DIGEST",
+      "badge": "CSR IMPACT",
       "badge_color": "#3B28CC",
       "badge_text_color": "#FFFFFF",
+      "description": "Legacy alias mapped to CSR IMPACT roundup style",
       "cta": "Follow @theimpactstory so you don't miss the next roundup."
     }
   },
   "slide_structure": {
     "cover": {
+      "style": "editorial_v2_photo_fade",
       "required_elements": [
-        "brand_mark",
-        "headline",
-        "byline_pill",
-        "hero_visual",
-        "segment_badge_bottom_left"
+        "prominent_stacked_logo_top_center",
+        "balanced_bold_headline_center",
+        "location_byline_pill",
+        "full_bleed_blended_real_photo",
+        "chunky_segment_banner_bottom_left",
+        "subtle_source_pill_bottom_center"
       ],
       "headline_min_lines": 2,
-      "headline_max_lines": 4,
+      "headline_max_lines": 3,
       "ai_assisted_pill_text": "Visuals: AI-Assisted",
       "ai_assisted_pill_position": "bottom_center"
     },
     "inner_templates": [
+      "minimal_photo_fade",
+      "minimal_hairline_divider",
       "context_hook",
       "stat_callout",
       "two_column_comparison",
       "timeline_marker"
     ],
     "enforce_alternating_inner_templates": true,
-    "divider_color": "#D0D7E6",
+    "divider_color": "#CBD5E1",
     "final_slide": {
-      "type": "segment_cta",
-      "required_elements": ["segment_badge", "segment_cta", "brand_mark"]
+      "type": "minimal_segment_cta",
+      "required_elements": ["prominent_stacked_logo", "segment_badge", "segment_cta", "source_footer"]
     }
   },
   "qa_gate": {

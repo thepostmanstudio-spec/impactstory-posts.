@@ -711,6 +711,7 @@ def logo_path(variant: str) -> Path:
         "mono-teal": LOGOS_DIR / "theimpactstory_horizontal_mono-teal.png",
         "mono-white": LOGOS_DIR / "theimpactstory_horizontal_mono-white.png",
         "color": LOGOS_DIR / "theimpactstory_horizontal_color.png",
+        "icon-color": LOGOS_DIR / "theimpactstory_icon_color.png",
     }
     return mapping.get(variant, mapping["white"])
 

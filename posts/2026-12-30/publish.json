@@ -12,13 +12,17 @@
       "slot": "09:00",
       "publish_at": "09:00",
       "category": "ngo_partner",
-      "type": "image",
+      "type": "carousel",
       "networks": [
         "instagram",
         "facebook"
       ],
       "media": [
-        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1.png"
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1_s5.png"
       ],
       "caption": "Kuppam, Andhra Pradesh mein 1999 mein 172 acre zameen bilkul banjar thi. Agastya International Foundation ke founder Ramji Raghavan ne ise ek green Campus Creativity Lab mein badal diya — jise 2019 mein Andhra Pradesh State Green Award bhi mila.\n\nAaj mobile science labs, innovation hubs aur is Kuppam campus ke zariye Agastya 24 states mein 4 crore se zyada bacchon aur 3 lakh+ teachers tak hands-on science pahuncha chuka hai.\n\nKya aapne bhi school mein practical science experiments enjoy kiye the? Comment mein batayein!\n\n#TheImpactStory #CSRIndia #AndhraPradesh #Kuppam #AgastyaFoundation #ScienceEducation #NGOIndia",
       "city": "Kuppam",
@@ -33,10 +37,11 @@
       "consent_approved": true,
       "qa_gate": {
         "passed": true,
-        "segment": "GROUND_REPORT",
+        "segment": "CHANGEMAKERS",
         "ocr_engine": "tesseract-ocr",
         "issues": []
-      }
+      },
+      "segment": "CHANGEMAKERS"
     },
     {
       "id": "p2",
@@ -62,10 +67,11 @@
       "status": "planned",
       "qa_gate": {
         "passed": true,
-        "segment": "GROUND_REPORT",
+        "segment": "CSR_IMPACT",
         "ocr_engine": "tesseract-ocr",
         "issues": []
-      }
+      },
+      "segment": "CSR_IMPACT"
     },
     {
       "id": "story_mid",
@@ -111,7 +117,9 @@
       "is_repost": false,
       "status": "planned",
       "consent_check_required": false,
-      "consent_approved": true
+      "consent_approved": true,
+      "segment": "CHANGEMAKERS",
+      "audio_sync_ok": true
     },
     {
       "id": "story",
@@ -132,5 +140,5 @@
       "status": "planned"
     }
   ],
-  "note": "p1 rests on a single source; owner alerted in review guide and can hold 'p1'."
+  "style_version": "editorial_v2"
 }
