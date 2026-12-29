@@ -1,0 +1,257 @@
+{
+  "date": "2026-12-30",
+  "weekday": "Wednesday",
+  "language": "hinglish",
+  "layout": "1080x1350 plain white editorial",
+  "series": "NGO Partner Story",
+  "slot_matrix": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "title": "NGO Partner Story",
+      "category": "ngo_partner",
+      "voice_style": "direct_storytelling"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "title": "CSR in Numbers Card",
+      "category": "csr_numbers",
+      "voice_style": "surprising_number"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "title": "This-or-That Story",
+      "category": "interactive_this_or_that",
+      "voice_style": ""
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "title": "Community Impact Reel",
+      "category": "feel_good_quick",
+      "voice_style": "relatable_question"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "title": "NEW REEL Story",
+      "category": "reel_promo",
+      "voice_style": ""
+    }
+  ],
+  "posting": "auto-publish dynamically every 30m at 09:00 / 13:00 / 16:30 / 19:00 / 20:30 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "status": "planned",
+      "format": "poster",
+      "category": "ngo_partner",
+      "voice_style": "direct_storytelling",
+      "pillar": "Deep human-interest spotlight on a credible Indian NGO or foundation partner solving a real community problem",
+      "tag": "NGO PARTNER",
+      "headline": "172 Banjar Acre Bane Jungle Wale Science Classroom",
+      "body": "Kuppam, Andhra Pradesh mein Ramji Raghavan aur Agastya Foundation ne 280+ schools ke bacchon ke liye zameen badal di.",
+      "person": "Ramji Raghavan (71) and students from 280+ rural schools",
+      "supporter": "Agastya International Foundation",
+      "city": "Kuppam",
+      "state": "Andhra Pradesh",
+      "place": "Kuppam, Andhra Pradesh",
+      "instagram_location_tag": "Kuppam, Andhra Pradesh",
+      "accounts_to_tag": [],
+      "programme": "Gudivanka Forest Science Campus (Agastya International Foundation)",
+      "facts": [
+        "Gudivanka, Kuppam (Andhra Pradesh) ki 172 acre banjar aur pathrili zameen ko trees, birds aur butterflies se bhare science campus mein badla gaya.",
+        "Ex-banker aur Agastya International Foundation ke founder Ramji Raghavan (71) ne is badlaav ko lead kiya.",
+        "Is nature classroom se 280+ schools ke students ko practical science aur forest walks ka experience mil raha hai.",
+        "Pehle yahan barish ka paani upar ki upjau mitti baha le jata tha aur ped kam hi ug paate the."
+      ],
+      "organization_handles": [],
+      "photo_credit": "Photo: The Better India / Courtesy",
+      "source": "The Better India",
+      "source_urls": [
+        "https://thebetterindia.com/sustainability/agastya-foundation-kuppam-barren-land-forest-science-campus-12956951",
+        "https://news.google.com/rss/articles/CBMirwFBVV95cUxPREJtVWU3X1VKako4amRmYVhObF9jQnpkWEpneFZ6WWN4aGVlRXM0MmJyaWxOaC1Ya0VLQ2VtMkxUSVhVRUN4TjZKQ0NsdGdwaXB5TWhRZFh2NElHRmlYLTQ3UC1aTzZidmJLc0JFSDYwb2RSQk9lQTktNEczZG5ubWtUR0o2VFhaOFZmUDVMTXhieEZxOU03dE1YTnZzdFM3ZGtreHRJUFJ5cXlpMldR0gG0AUFVX3lxTE9mRDl2UjJlRldZVVZid09ET0lRdVh4ZF9EbFN6eDQ4clU2VXpqWTZ2X1dPLWFHeXJVTFRmQWhzQWdyMEJfM2RSd3ltcUszSlFXZVBUOEZLUnRnaUxGZlJnSG4tRVc4UnMwUkQyMlZBMWgzejZtMlB0d1Q5VnREQ2RuU3cxWXlmckg2ckFBNzRBbkd2MXViZWttX2hnWFdHblZua0htZS0tRlhTVmxMQ1V3dml3ZQ?oc=5"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "consent_check_required": true,
+      "hold_reason": "",
+      "single_source_warning": true,
+      "caption": "Kuppam, Andhra Pradesh ke Gudivanka mein ek waqt tha jab 172 acre zameen bilkul banjar thi. Barish hoti thi toh paani ke saath mitti bhi beh jaati thi, aur ped kam hi tikte the. Ex-banker Ramji Raghavan (71) ne Agastya International Foundation ke support ke saath is sukhi zameen ko ek zinda science classroom mein badal diya. Aaj yahan chidiya, titliyan aur ped-paudhe hain, aur 280+ schools ke bacche jungle walks ke zariye science seekh rahe hain. Kya aapne bhi bachpan mein kabhi khule aasmaan ke neeche aisi class enjoy ki hai? #TheImpactStory #CSRIndia #AndhraPradesh #Kuppam #ScienceEducation #Sustainability #NGOIndia",
+      "files": [
+        "p1.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:A canal near Kuppam.jpg)",
+          "id": "wm_24838120",
+          "url": "https://commons.wikimedia.org/wiki/File:A_canal_near_Kuppam.jpg",
+          "representative": false
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "time": "13:00",
+      "status": "planned",
+      "format": "poster",
+      "category": "csr_numbers",
+      "voice_style": "surprising_number",
+      "pillar": "One verified, eye-opening Indian CSR or philanthropy data point turned into an instant-read stat card",
+      "tag": "CSR IN NUMBERS",
+      "headline": "Coal India ka CSR: Saal mein kareeb ₹1,000 Crore",
+      "body": "Kolkata, West Bengal HQ wali Coal India ne FY 2014-15 se ₹7,276 crore community CSR mein lagaye hain.",
+      "person": "Communities supported across India through Coal India CSR",
+      "supporter": "Coal India Limited",
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "place": "Kolkata, West Bengal",
+      "instagram_location_tag": "Kolkata, West Bengal",
+      "accounts_to_tag": [],
+      "programme": "Coal India Annual CSR Expenditure",
+      "facts": [
+        "Coal India ki saalana CSR spending ab kareeb ₹1,000 crore tak pahunch gayi hai (DD News, 28 Dec 2026).",
+        "FY 2014-15 se ab tak Coal India ne CSR par kul ₹7,276 crore kharch kiye hain."
+      ],
+      "organization_handles": [],
+      "photo_credit": "Wikimedia Commons (File:General Post Office and Reserve Bank of India, Kolkata, India.jpg)",
+      "source": "DD News",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMiygFBVV95cUxOSTJHcFBubEJpN3hibGNOYVZNclZlY0dLTldIbUZiX0pScGE1b2ZyTGJ5d3BwcDg5VzFyc2N0NnlQWjNadWFBSFpUb0JlaUNta2ZNSjJldE15RzNxYldKNDRxSTBURUg2ZmFrdUxOZ054ZGFmeXV4MURPd3Raai1NVzlvMHJlb24wX3hhaC1pY0ZmMlhUYk1lVmlxNUxMckh3aU5pVVFPSGNUVzJ0X2ZLdXhGYlZzZERmWFlWOExjODdzLXRBVTVrYkJB?oc=5"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "consent_check_required": false,
+      "hold_reason": "",
+      "caption": "₹7,276 crore! FY 2014-15 se ab tak itna CSR fund communities tak pahuncha hai. Kolkata, West Bengal headquartered Coal India ki annual CSR spending ab kareeb ₹1,000 crore touch kar rahi hai, jo Bharat ke alag-alag hisson mein ground-level development ko support kar rahi hai. Aapke hisaab se CSR ka sabse pehla focus kis cheez par hona chahiye — education, health, ya clean water? #TheImpactStory #CSRIndia #Kolkata #WestBengal #IndianCSR #SocialImpact",
+      "files": [
+        "p2.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p2.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:General Post Office and Reserve Bank of India, Kolkata, India.jpg)",
+          "id": "wm_101410779",
+          "url": "https://commons.wikimedia.org/wiki/File:General_Post_Office_and_Reserve_Bank_of_India,_Kolkata,_India.jpg",
+          "representative": false
+        }
+      ]
+    }
+  ],
+  "afternoon_story": {
+    "id": "story_mid",
+    "time": "16:30",
+    "category": "interactive_this_or_that",
+    "story_kind": "this_or_that",
+    "file": "story_mid.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/story_mid.png",
+    "headline": "New Year 2027 mein aap kaise impact banaoge?",
+    "options": [
+      "Local artisans se shopping",
+      "Weekend volunteering drive"
+    ]
+  },
+  "reel_today": {
+    "time": "19:00",
+    "status": "planned",
+    "category": "feel_good_quick",
+    "voice_style": "relatable_question",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 26.71,
+    "engine": "automation/reel_renderer.py",
+    "include_logo_outro": false,
+    "topic": "Udaipur ke Chandrajeet Singh Rajawat ne bina paison aur coach ke sangharsh karke ab 10,000 bacchon ko chess sikhaya",
+    "person": "Chandrajeet Singh Rajawat",
+    "supporter": "Kingdom of Chess",
+    "city": "Udaipur",
+    "state": "Rajasthan",
+    "instagram_location_tag": "Udaipur, Rajasthan",
+    "accounts_to_tag": [],
+    "hook": "Na paise the, na coach... Ab 10,000 bacchon ko chess!",
+    "beats": {
+      "problem": "2014 mein Udaipur ke Chandrajeet ke paas ghar, paisa ya mentor kuch nahi tha. Woh station aur stadium mein soye.",
+      "turning_point": "Mushkilon ke baad bhi unhone chess nahi chhoda. Apne junoon se Kingdom of Chess ke zariye naye khiladi taiyaar kiye.",
+      "result": "Aaj Udaipur, Rajasthan ke is changemaker ki madad se 10,000 bacche chess khelna seekh rahe hain.",
+      "question": "Kya aapke shehar mein bhi aisa koi changemaker hai?"
+    },
+    "facts": [
+      "2014 mein Udaipur, Rajasthan ke Chandrajeet Singh Rajawat ne ghar chhod diya tha aur unke paas paise ya mentor nahi the.",
+      "Unhe kai baar railway station aur stadium mein sona pada, phir bhi unhone apna chess board nahi chhoda.",
+      "Kingdom of Chess ke zariye woh ab 10,000 bacchon ko chess khelna sikha rahe hain."
+    ],
+    "organization_handles": [],
+    "source": "The Better India",
+    "source_urls": [
+      "https://thebetterindia.com/changemakers/chandrajeet-rajawat-udaipur-kingdom-of-chess-12943160"
+    ],
+    "media_origin": "wikimedia_real_photos",
+    "consent_check_required": true,
+    "hold_reason": "",
+    "voiceover": {
+      "voice": "Viraj (CN3wrf4wja2qO5yPhs0E)",
+      "why": "Deeply emotional struggle-to-success unsung hero story from Rajasthan that fits an expressive, dramatic male voice.",
+      "picked": "Picked take 1 of 2 (25.4 s, 64 timed words).",
+      "file": "media/2026-12-30/vo1_viraj.mp3",
+      "script": "2014 mein Udaipur ke Chandrajeet ke paas na paise the, na coach. Ghar chhoda, aur station aur stadium mein soye. Par unhone apna chess ka sapna nahi chhoda. Apne junoon se Kingdom of Chess ke zariye naye khiladi taiyaar kiye. Aaj Udaipur, Rajasthan ke is hero ki madad se 10,000 bacche chess khel rahe hain. Kya aapke shehar mein bhi aisa koi changemaker hai?"
+    },
+    "music_bed_id": "warm_strings",
+    "music": "Gentle Eb-major lush string pad + slow piano pulse (68 bpm)",
+    "footage": [
+      "Wikimedia Commons (File:1896 photo of a 16th century Mokalji Brahma temple in Chittorgarh.jpg)",
+      "Wikimedia Commons (File:Ghode ke Phag , Udaipur Style. Housed in the Central Museum, Nagpur.jpg)",
+      "Wikimedia Commons (File:20191207 Lake Pichola, Udaipur, 1531 7276.jpg)",
+      "Wikimedia Commons (File:20191207 Lake Pichola, Udaipur, 1652 7315.jpg)",
+      "Wikimedia Commons (File:20191207 Street musician in Udaipur 1511 7249 01.jpg)"
+    ],
+    "caption": "Kya kabhi aapne kisi ko bina support ke sapna jeette dekha hai? 2014 mein Udaipur, Rajasthan ke Chandrajeet Singh Rajawat ke paas na paise the, na coach — woh station aur stadium mein soye. Par aaj Kingdom of Chess ke zariye wahi insaan 10,000 bacchon ko chess khelna sikha rahe hain. Comment mein kisi aise local hero ko tag karo jiski kahani sabko jaanni chahiye! #TheImpactStory #CSRIndia #Udaipur #Rajasthan #ChessIndia #Changemakers #GrassrootsImpact"
+  },
+  "story": {
+    "time": "20:30",
+    "status": "planned",
+    "category": "reel_promo",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/story.png",
+    "what": "Reel cover framed cleanly on plain white Story card"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1350,
+      "slides": 1,
+      "type": "image"
+    },
+    "p2": {
+      "width": 1080,
+      "height": 1350,
+      "type": "image"
+    },
+    "story_mid": {
+      "width": 1080,
+      "height": 1920,
+      "kind": "this_or_that"
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 26.71,
+      "size_mb": 7.68,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}

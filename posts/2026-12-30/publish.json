@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-30",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST) and status is 'planned' (direct auto-release without manual approval).",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "ngo_partner",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p1.png"
+      ],
+      "caption": "Kuppam, Andhra Pradesh ke Gudivanka mein ek waqt tha jab 172 acre zameen bilkul banjar thi. Barish hoti thi toh paani ke saath mitti bhi beh jaati thi, aur ped kam hi tikte the. Ex-banker Ramji Raghavan (71) ne Agastya International Foundation ke support ke saath is sukhi zameen ko ek zinda science classroom mein badal diya. Aaj yahan chidiya, titliyan aur ped-paudhe hain, aur 280+ schools ke bacche jungle walks ke zariye science seekh rahe hain. Kya aapne bhi bachpan mein kabhi khule aasmaan ke neeche aisi class enjoy ki hai? #TheImpactStory #CSRIndia #AndhraPradesh #Kuppam #ScienceEducation #Sustainability #NGOIndia",
+      "city": "Kuppam",
+      "state": "Andhra Pradesh",
+      "instagram_location_tag": "Kuppam, Andhra Pradesh",
+      "accounts_to_tag": [],
+      "media_origin": "wikimedia_real_photo",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned",
+      "consent_check_required": true,
+      "consent_approved": true
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "csr_numbers",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/p2.png"
+      ],
+      "caption": "₹7,276 crore! FY 2014-15 se ab tak itna CSR fund communities tak pahuncha hai. Kolkata, West Bengal headquartered Coal India ki annual CSR spending ab kareeb ₹1,000 crore touch kar rahi hai, jo Bharat ke alag-alag hisson mein ground-level development ko support kar rahi hai. Aapke hisaab se CSR ka sabse pehla focus kis cheez par hona chahiye — education, health, ya clean water? #TheImpactStory #CSRIndia #Kolkata #WestBengal #IndianCSR #SocialImpact",
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "instagram_location_tag": "Kolkata, West Bengal",
+      "accounts_to_tag": [],
+      "media_origin": "wikimedia_real_photo",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "interactive_this_or_that",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "feel_good_quick",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "Kya kabhi aapne kisi ko bina support ke sapna jeette dekha hai? 2014 mein Udaipur, Rajasthan ke Chandrajeet Singh Rajawat ke paas na paise the, na coach — woh station aur stadium mein soye. Par aaj Kingdom of Chess ke zariye wahi insaan 10,000 bacchon ko chess khelna sikha rahe hain. Comment mein kisi aise local hero ko tag karo jiski kahani sabko jaanni chahiye! #TheImpactStory #CSRIndia #Udaipur #Rajasthan #ChessIndia #Changemakers #GrassrootsImpact",
+      "city": "Udaipur",
+      "state": "Rajasthan",
+      "instagram_location_tag": "Udaipur, Rajasthan",
+      "accounts_to_tag": [],
+      "media_origin": "wikimedia_real_photos",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned",
+      "consent_check_required": true,
+      "consent_approved": true
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    }
+  ],
+  "note": "p1 rests on a single source; owner alerted in review guide and can hold 'p1'."
+}
