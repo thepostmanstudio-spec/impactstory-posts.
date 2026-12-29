@@ -223,14 +223,16 @@
     "music_bed_id": "warm_strings",
     "music": "Gentle Eb-major lush string pad + slow piano pulse (68 bpm)",
     "footage": [
-      "Wikimedia Commons (File:Chess board 3.jpg)",
       "Wikimedia Commons (File:Chess board with pieces.jpg)",
+      "Wikimedia Commons (File:Chess board 3.jpg)",
       "Kingdom of Chess (1st International Open FIDE Tournament, Udaipur)",
       "ChessBase India (Kingdom of Chess at TiECON'25 Udaipur)",
-      "Wikimedia Commons (File:Chess board 3.jpg)"
+      "Wikimedia Commons (File:Chess board with pieces.jpg)"
     ],
     "caption": "Kya kabhi aapne kisi ko bina support ke sapna jeette dekha hai?\n\nUdaipur, Rajasthan ke Chandrajeet Singh Rajawat — Rajasthan ke pehle FIDE Arena Grandmaster — ne 2018 mein ek chhote kamre mein sirf 4–5 students ke saath Kingdom of Chess shuru kiya tha. Aaj unka platform 10,000 se zyada students ko chess sikha chuka hai aur TiECON Udaipur 2025 mein Best Startup bhi bana (Source: Kingdom of Chess / Times of India / ChessBase India).\n\nComment mein kisi aise local hero ko tag karo jiski kahani sabko jaanni chahiye!\n\n#TheImpactStory #CSRIndia #Udaipur #Rajasthan #ChessIndia #KingdomOfChess #GrassrootsImpact",
-    "segment": "CHANGEMAKERS"
+    "segment": "CHANGEMAKERS",
+    "layout_id": "floating_cinema_pip",
+    "layout_name": "Floating Cinema Card + Dual PiP"
   },
   "story": {
     "time": "20:30",
@@ -268,11 +270,12 @@
       "video_duration_s": 26.5,
       "audio_duration_s": 26.5,
       "audio_sync_ok": true,
-      "size_mb": 6.52,
+      "size_mb": 5.06,
       "width": 1080,
       "height": 1920,
       "fps": "30/1",
-      "has_audio": true
+      "has_audio": true,
+      "layout_id": "floating_cinema_pip"
     }
   }
 }

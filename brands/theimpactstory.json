@@ -46,7 +46,18 @@
     "voiceover_optional": true,
     "short_on_screen_text": true,
     "repeat_headline_in_subtitles": false,
-    "include_logo_outro": false
+    "include_logo_outro": false,
+    "layout_rotation_mode": "asset_aware_no_consecutive_repeat",
+    "approved_layouts": [
+      "cinema_letterbox",
+      "editorial_dual_split",
+      "fullbleed_native_docu",
+      "authority_stage",
+      "dark_teal_motion_data",
+      "editorial_v2_seamless_pip",
+      "split_panel_pip",
+      "floating_cinema_pip"
+    ]
   },
   "colors": {
     "background": "#EEF2F8",

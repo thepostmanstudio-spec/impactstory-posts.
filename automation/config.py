@@ -748,13 +748,14 @@ def clean_caption(caption: str) -> str:
 
 
 def load_recent_history(target_date: dt.date) -> dict[str, Any]:
-    """Scan posts/*/batch.json for topic dedup (60d), media dedup (30d), and music dedup (7d)."""
+    """Scan posts/*/batch.json for topic dedup (60d), media dedup (30d), music dedup (7d), and Reel layout rotation (10d)."""
     recent_topics: list[str] = []
     recent_media_ids: set[str] = set()
     recent_music_beds: list[str] = []
+    recent_reel_layouts: list[tuple[dt.date, str]] = []
 
     if not POSTS_DIR.exists():
-        return {"topics": [], "media_ids": set(), "music_beds": []}
+        return {"topics": [], "media_ids": set(), "music_beds": [], "reel_layouts": []}
 
     for batch_file in sorted(glob.glob(str(POSTS_DIR / "20*" / "batch.json"))):
         folder = Path(batch_file).parent.name
@@ -800,11 +801,17 @@ def load_recent_history(target_date: dt.date) -> dict[str, Any]:
                 bed_name = str(reel.get("music_bed_id") or reel.get("music") or "").lower()
                 if bed_name:
                     recent_music_beds.append(bed_name)
+            if 1 <= age_days <= 10:
+                lid = str(reel.get("layout_id") or "").strip()
+                if lid:
+                    recent_reel_layouts.append((d, lid))
         elif isinstance(reel, str) and reel.strip():
             recent_topics.append(f"{folder} (Reel): {reel.strip()}")
 
+    recent_reel_layouts.sort(key=lambda pair: pair[0], reverse=True)
     return {
         "topics": recent_topics,
         "media_ids": recent_media_ids,
         "music_beds": recent_music_beds,
+        "reel_layouts": [lid for _, lid in recent_reel_layouts],
     }

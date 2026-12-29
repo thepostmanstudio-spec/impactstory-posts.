@@ -885,8 +885,10 @@ def build_daily_kit(
                 bed_id = str(bed["id"])
                 bed_label = str(bed["label"])
 
+                from automation.impact_story_rules import infer_segment_key
                 total_dur, end_start, shots, phrases, counters, name_window = _align_phrases_and_shots(plan, vo, reel_clips)
                 location_pill = f"{plan.reel.city}, {plan.reel.state}" if (plan.reel.city and plan.reel.state) else (plan.reel.tag_pill or reel_bp.tag_default)
+                reel_seg = infer_segment_key(plan.reel.tag_pill, reel_bp.title, plan.reel.topic, plan.reel.caption)
                 reel_spec = ReelSpec(
                     total_duration=total_dur,
                     end_card_start=end_start,
@@ -907,8 +909,14 @@ def build_daily_kit(
                     cover_at=1.0,
                     include_end_card=False,
                     preserve_real_sound=True,
+                    layout_id=None,  # Auto asset-aware rotating selection across all 8 approved layouts
+                    segment_key=reel_seg,
+                    headline=" ".join(plan.reel.hook_lines[:2]),
+                    source_label=plan.reel.source_label,
+                    recent_layouts=list(history.get("reel_layouts", [])),
                 )
                 reel_mp4, reel_cover = render_reel(reel_spec, style, out_dir / "reel.mp4", out_dir / "reel_cover.png")
+                reel_layout_id = reel_spec.layout_id or ""
 
                 # 8. Render 20:30 NEW REEL Story framing reel_cover.png (auto-release without manual approval hold)
                 stage = "rendering 20:30 NEW REEL Story card"
@@ -1056,6 +1064,8 @@ def build_daily_kit(
                 "cover": "reel_cover.png" if reel_cover else None,
                 "duration_s": reel_qc["duration_s"],
                 "engine": "automation/reel_renderer.py",
+                "layout_id": locals().get("reel_layout_id", ""),
+                "segment": locals().get("reel_seg", "CHANGEMAKERS"),
                 "include_logo_outro": False,
                 "topic": plan.reel.topic,
                 "person": plan.reel.person,

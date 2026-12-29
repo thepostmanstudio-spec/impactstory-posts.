@@ -119,7 +119,8 @@
       "consent_check_required": false,
       "consent_approved": true,
       "segment": "CHANGEMAKERS",
-      "audio_sync_ok": true
+      "audio_sync_ok": true,
+      "layout_id": "floating_cinema_pip"
     },
     {
       "id": "story",

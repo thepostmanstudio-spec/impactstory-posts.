@@ -20,6 +20,7 @@
 
 ## 4) 19:00 · Instagram + Facebook · Community Impact Reel (`CHANGEMAKERS`)
 - **Status:** `planned` · **Files:** `reel.mp4` (`26.5s` video / `26.5s` audio, sync OK) + `reel_cover.png`
+- **Reel Layout:** `floating_cinema_pip` (Floating Cinema Card + Dual PiP)
 - **Location:** Udaipur, Rajasthan · **IG Location Tag:** `Udaipur, Rajasthan`
 - **Primary Sources:** `kingdomofchess.com`, `chessbase.in`, `timesofindia.indiatimes.com`, `indianstartuptimes.com`
 

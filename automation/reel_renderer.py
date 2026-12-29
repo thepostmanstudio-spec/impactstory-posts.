@@ -77,6 +77,13 @@ class ReelSpec:
     cover_at: float = 1.0
     include_end_card: bool = False  # Owner rule: REMOVE the logo outro
     preserve_real_sound: bool = True  # Keep real footage audio when VO is omitted
+    layout_id: str | None = None  # None/"auto" -> asset-aware rotating selection across all 8 approved layouts
+    segment_key: str = "CHANGEMAKERS"
+    headline: str = ""
+    source_label: str = ""
+    pip_photo_path: str | None = None
+    pip_label: str = ""
+    recent_layouts: list[str] = field(default_factory=list)
 
 
 def _run(cmd: list[str], *, timeout: int = 90) -> None:
@@ -177,7 +184,17 @@ def _has_audio_stream(path: str | Path) -> bool:
         return False
 
 
-def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float, preserve_audio: bool = False) -> tuple[Path, Path, bool]:
+def _render_shots(
+    shots: list[ShotSpec],
+    workdir: Path,
+    end_start: float,
+    preserve_audio: bool = False,
+    target_w: int = W,
+    target_h: int = H,
+) -> tuple[Path, Path, bool]:
+    # Ensure even dimensions for H.264 yuv420p
+    tw = target_w - (target_w % 2)
+    th = target_h - (target_h % 2)
     seg_dir = workdir / "seg"
     seg_dir.mkdir(parents=True, exist_ok=True)
     seg_files: list[Path] = []
@@ -188,10 +205,11 @@ def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float, preser
         out = seg_dir / f"s{i:02d}.mp4"
         if s.is_photo:
             frames = max(1, int(round(dur * FPS)))
+            sw, sh = tw * 2, th * 2
             vf = (
-                f"scale={W * 2}:{H * 2}:force_original_aspect_ratio=increase,crop={W * 2}:{H * 2},"
-                f"zoompan=z='1.04+0.06*on/{frames}':x='(iw-iw/zoom)*{s.focus_x:.2f}':y='(ih-ih/zoom)*0.15':"
-                f"d=1:s={W}x{H}:fps={FPS},setsar=1,format=yuv420p"
+                f"scale={sw}:{sh}:force_original_aspect_ratio=increase,crop={sw}:{sh},"
+                f"zoompan=z='1.03+0.05*on/{frames}':x='(iw-iw/zoom)*{s.focus_x:.2f}':y='(ih-ih/zoom)*0.22':"
+                f"d=1:s={tw}x{th}:fps={FPS},setsar=1,format=yuv420p"
             )
             cmd = [
                 "ffmpeg", "-nostdin", "-v", "error", "-y", "-loop", "1", "-framerate", str(FPS),
@@ -207,10 +225,14 @@ def _render_shots(shots: list[ShotSpec], workdir: Path, end_start: float, preser
                 cmd += ["-vf", vf, *ENC, "-t", f"{dur:.3f}", str(out)]
             _run(cmd)
         else:
-            xexpr = f"max(0,min(iw-{W},(iw-{W})*{s.focus_x:.2f}+(iw*{s.pan_dx:.3f})*t/{dur:.3f}))"
+            pw = int(round(tw * 1.05))
+            ph = int(round(th * 1.05))
+            pw -= pw % 2
+            ph -= ph % 2
+            xexpr = f"max(0,min(iw-{tw},(iw-{tw})*{s.focus_x:.2f}+(iw*{s.pan_dx:.3f})*t/{dur:.3f}))"
             vf = (
-                f"fps={FPS},scale=1134:2016:force_original_aspect_ratio=increase:flags=lanczos,"
-                f"crop={W}:{H}:'{xexpr}':(ih-{H})/2,setsar=1,format=yuv420p"
+                f"fps={FPS},scale={pw}:{ph}:force_original_aspect_ratio=increase:flags=lanczos,"
+                f"crop={tw}:{th}:'{xexpr}':(ih-{th})/2,setsar=1,format=yuv420p"
             )
             has_a = any_real_audio and _has_audio_stream(s.path)
             if has_a:
@@ -572,36 +594,148 @@ def _mix_audio(spec: ReelSpec, workdir: Path, picture_path: Path | None = None, 
     return audio_m4a
 
 
+def _render_layout_overlay(spec: ReelSpec, layout_key: str, workdir: Path) -> Path:
+    """Render 30fps RGBA overlay stream for any of the 8 approved Reel layouts."""
+    from automation.reel_layouts import build_layout_static_frame, draw_layout_dynamic_overlay
+
+    headline = (spec.headline or " ".join(spec.hook_lines) or spec.name_card_title or "Real Stories. Real India.").strip()
+    metric_val = spec.counters[0].value if spec.counters else ""
+    metric_lbl = spec.counters[0].label if spec.counters else ""
+    base = build_layout_static_frame(
+        layout_key=layout_key,
+        segment_key=spec.segment_key or "CHANGEMAKERS",
+        headline=headline,
+        location_label=spec.tag_pill,
+        source_label=spec.source_label or spec.end_credit,
+        shots=spec.shots,
+        pip_photo_path=spec.pip_photo_path,
+        pip_label=spec.pip_label,
+        primary_metric_value=metric_val,
+        primary_metric_label=metric_lbl,
+    )
+
+    overlay_mov = workdir / "overlay.mov"
+    total_frames = round(spec.total_duration * FPS)
+    proc = subprocess.Popen(
+        [
+            "ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
+            "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "qtrle", str(overlay_mov),
+        ],
+        stdin=subprocess.PIPE,
+    )
+    assert proc.stdin is not None
+    try:
+        for k in range(total_frames):
+            t = k / FPS
+            frame = base.copy()
+            draw_layout_dynamic_overlay(
+                frame,
+                t=t,
+                layout_key=layout_key,
+                segment_key=spec.segment_key or "CHANGEMAKERS",
+                hook_lines=spec.hook_lines,
+                hook_end=spec.hook_end,
+                phrases=spec.phrases,
+                counters=spec.counters,
+            )
+            proc.stdin.write(frame.tobytes())
+    finally:
+        proc.stdin.close()
+        rc = proc.wait(timeout=120)
+        if rc != 0:
+            raise RuntimeError(f"ffmpeg layout overlay encode failed with code {rc}")
+    return overlay_mov
+
+
 def render_reel(
     spec: ReelSpec,
     style: SeriesStyle,
     out_mp4: str | Path,
     out_cover_png: str | Path,
 ) -> tuple[Path, Path]:
-    """Render the complete Reel MP4 (no logo outro by default) and extract reel_cover.png."""
+    """Render the complete 9:16 Reel MP4 using the 8-layout rotating system (no logo outro)."""
+    from automation.reel_layouts import REEL_LAYOUTS, select_reel_layout
+
     out_video = Path(out_mp4)
     out_cover = Path(out_cover_png)
     out_video.parent.mkdir(parents=True, exist_ok=True)
     out_cover.parent.mkdir(parents=True, exist_ok=True)
 
-    pal = _palette_for_reel(style)
+    # Resolve asset-aware rotating layout from the 8 approved templates
+    if spec.layout_id and spec.layout_id in REEL_LAYOUTS:
+        chosen_key = spec.layout_id
+        print(f"[reel_renderer] Using explicit Reel layout '{chosen_key}' ({REEL_LAYOUTS[chosen_key].display_name})", flush=True)
+    else:
+        chosen_key, reason = select_reel_layout(
+            shots=spec.shots,
+            segment_key=spec.segment_key or "CHANGEMAKERS",
+            category=getattr(style, "name", ""),
+            has_counters=bool(spec.counters),
+            recent_layouts=spec.recent_layouts,
+        )
+        spec.layout_id = chosen_key
+        print(f"[reel_renderer] {reason}", flush=True)
+
+    layout = REEL_LAYOUTS[chosen_key]
+    vx, vy, vw, vh = layout.video_box
+
     with tempfile.TemporaryDirectory(prefix="impactstory_reel_") as td:
         workdir = Path(td)
         keep_real_audio = (not spec.vo_path) and spec.preserve_real_sound
-        picture, lastframe, has_real_audio = _render_shots(
-            spec.shots, workdir, spec.end_card_start, preserve_audio=keep_real_audio
+        picture, _lastframe, has_real_audio = _render_shots(
+            spec.shots,
+            workdir,
+            spec.end_card_start,
+            preserve_audio=keep_real_audio,
+            target_w=vw,
+            target_h=vh,
         )
-        overlay = _render_overlay(spec, pal, lastframe, workdir)
+        overlay = _render_layout_overlay(spec, chosen_key, workdir)
         audio = _mix_audio(spec, workdir, picture_path=picture, has_real_audio=has_real_audio)
 
-        _run([
-            "ffmpeg", "-nostdin", "-v", "error", "-y",
-            "-i", str(picture), "-i", str(overlay), "-i", str(audio),
-            "-filter_complex", "[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]",
-            "-map", "[v]", "-map", "2:a",
-            *ENC, "-c:a", "copy", "-movflags", "+faststart",
-            "-t", f"{spec.total_duration:.2f}", str(out_video),
-        ])
+        if layout.blur_backdrop:
+            # Ambient dark-blurred backdrop + sharp moving cinema card at (vx, vy) + studio RGBA overlay
+            fc = (
+                f"[0:v]split=2[bgraw][fg];"
+                f"[bgraw]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},"
+                f"boxblur=24:2,eq=brightness=-0.22:saturation=0.85[bg];"
+                f"[bg][fg]overlay={vx}:{vy}:shortest=1[stage];"
+                f"[stage][1:v]overlay=0:0:format=auto,format=yuv420p[v]"
+            )
+            cmd = [
+                "ffmpeg", "-nostdin", "-v", "error", "-y",
+                "-i", str(picture), "-i", str(overlay), "-i", str(audio),
+                "-filter_complex", fc,
+                "-map", "[v]", "-map", "2:a",
+                *ENC, "-c:a", "copy", "-movflags", "+faststart",
+                "-t", f"{spec.total_duration:.2f}", str(out_video),
+            ]
+        elif (vx, vy, vw, vh) == (0, 0, W, H):
+            cmd = [
+                "ffmpeg", "-nostdin", "-v", "error", "-y",
+                "-i", str(picture), "-i", str(overlay), "-i", str(audio),
+                "-filter_complex", "[0:v][1:v]overlay=0:0:format=auto,format=yuv420p[v]",
+                "-map", "[v]", "-map", "2:a",
+                *ENC, "-c:a", "copy", "-movflags", "+faststart",
+                "-t", f"{spec.total_duration:.2f}", str(out_video),
+            ]
+        else:
+            r, g, b = layout.backdrop_rgb
+            bg_hex = f"0x{r:02x}{g:02x}{b:02x}"
+            fc = (
+                f"color=c={bg_hex}:s={W}x{H}:r={FPS}:d={spec.total_duration + 0.5:.2f}[bg];"
+                f"[bg][0:v]overlay={vx}:{vy}:shortest=1[stage];"
+                f"[stage][1:v]overlay=0:0:format=auto,format=yuv420p[v]"
+            )
+            cmd = [
+                "ffmpeg", "-nostdin", "-v", "error", "-y",
+                "-i", str(picture), "-i", str(overlay), "-i", str(audio),
+                "-filter_complex", fc,
+                "-map", "[v]", "-map", "2:a",
+                *ENC, "-c:a", "copy", "-movflags", "+faststart",
+                "-t", f"{spec.total_duration:.2f}", str(out_video),
+            ]
+        _run(cmd)
 
         cover_ts = min(max(0.2, spec.cover_at), max(0.3, spec.hook_end - 0.3))
         _run([
