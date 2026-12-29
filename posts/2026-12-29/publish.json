@@ -36,7 +36,7 @@
       "media_origin": "editorial_carousel_ai_assisted",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned",
+      "status": "published",
       "consent_check_required": false,
       "consent_approved": true,
       "editorial_carousel": true,
@@ -47,7 +47,16 @@
         "segment": "DIGEST",
         "ocr_engine": "tesseract-ocr",
         "issues": []
-      }
+      },
+      "post_ids": {
+        "instagram": "18054378398820668",
+        "facebook": "1537359822783407_122115255693569746"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/p/DhhHj-hDXbA/",
+        "facebook": "https://www.facebook.com/1537359822783407_122115255693569746"
+      },
+      "published_at": "2026-12-29T09:02:07+05:30"
     },
     {
       "id": "p2",
