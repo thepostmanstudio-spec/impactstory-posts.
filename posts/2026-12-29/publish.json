@@ -151,9 +151,18 @@
       "media_origin": "wikimedia_real_photos",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned",
+      "status": "published",
       "consent_check_required": false,
-      "consent_approved": true
+      "consent_approved": true,
+      "post_ids": {
+        "instagram": "18141202945676459",
+        "facebook": "2350938445756290"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/reel/DhiMKIiByIf/",
+        "facebook": "https://www.facebook.com/reel/2350938445756290/"
+      },
+      "published_at": "2026-12-29T19:01:45+05:30"
     },
     {
       "id": "story",
