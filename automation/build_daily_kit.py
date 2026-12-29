@@ -522,6 +522,21 @@ def build_daily_kit(
         else:
             plan = research_daily_kit(target_date, history["topics"])
 
+        # Strip any competitor (Better India) URLs, source credits, or @thebetterindia tags
+        from automation.impact_story_rules import is_competitor_text, is_competitor_url, strip_competitor_handles
+
+        for slot_obj in (plan.feed_post, plan.midday_card, plan.reel):
+            slot_obj.source_urls = [u for u in (slot_obj.source_urls or []) if not is_competitor_url(u)]
+            if is_competitor_url(getattr(slot_obj, "real_photo_url", None)):
+                slot_obj.real_photo_url = None
+            if is_competitor_text(getattr(slot_obj, "real_photo_credit", None)):
+                slot_obj.real_photo_credit = ""
+            if is_competitor_text(getattr(slot_obj, "source_label", None)):
+                slot_obj.source_label = (getattr(slot_obj, "supporter", "") or "Official Release").strip()
+            slot_obj.accounts_to_tag = strip_competitor_handles(slot_obj.accounts_to_tag)
+            slot_obj.organization_handles = strip_competitor_handles(slot_obj.organization_handles)
+        plan.engagement_accounts = strip_competitor_handles(plan.engagement_accounts)
+
         # Strip any banned "Representative photo/footage" lines while preserving real Photo/Source credits
         plan.feed_post.caption = _clean_caption(plan.feed_post.caption)
         plan.midday_card.caption = _clean_caption(plan.midday_card.caption)

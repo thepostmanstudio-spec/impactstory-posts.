@@ -53,8 +53,8 @@
       "voice_style": "direct_storytelling",
       "pillar": "Deep human-interest spotlight on a credible Indian NGO or foundation partner solving a real community problem",
       "tag": "NGO PARTNER",
-      "headline": "172 Banjar Acre Bane Jungle Wale Science Classroom",
-      "body": "Kuppam, Andhra Pradesh mein Ramji Raghavan aur Agastya Foundation ne 280+ schools ke bacchon ke liye zameen badal di.",
+      "headline": "Kuppam ke 172 banjar acre bane *Science Classroom*",
+      "body": "Ramji Raghavan aur Agastya Foundation ne Kuppam, Andhra Pradesh mein hands-on labs se 4 crore+ bacchon tak pahunch banayi.",
       "person": "Ramji Raghavan (71) and students from 280+ rural schools",
       "supporter": "Agastya International Foundation",
       "city": "Kuppam",
@@ -70,17 +70,18 @@
         "Pehle yahan barish ka paani upar ki upjau mitti baha le jata tha aur ped kam hi ug paate the."
       ],
       "organization_handles": [],
-      "photo_credit": "Photo: The Better India / Courtesy",
-      "source": "The Better India",
+      "photo_credit": "Agastya International Foundation",
+      "source": "agastya.org",
       "source_urls": [
-        "https://thebetterindia.com/sustainability/agastya-foundation-kuppam-barren-land-forest-science-campus-12956951",
-        "https://news.google.com/rss/articles/CBMirwFBVV95cUxPREJtVWU3X1VKako4amRmYVhObF9jQnpkWEpneFZ6WWN4aGVlRXM0MmJyaWxOaC1Ya0VLQ2VtMkxUSVhVRUN4TjZKQ0NsdGdwaXB5TWhRZFh2NElHRmlYLTQ3UC1aTzZidmJLc0JFSDYwb2RSQk9lQTktNEczZG5ubWtUR0o2VFhaOFZmUDVMTXhieEZxOU03dE1YTnZzdFM3ZGtreHRJUFJ5cXlpMldR0gG0AUFVX3lxTE9mRDl2UjJlRldZVVZid09ET0lRdVh4ZF9EbFN6eDQ4clU2VXpqWTZ2X1dPLWFHeXJVTFRmQWhzQWdyMEJfM2RSd3ltcUszSlFXZVBUOEZLUnRnaUxGZlJnSG4tRVc4UnMwUkQyMlZBMWgzejZtMlB0d1Q5VnREQ2RuU3cxWXlmckg2ckFBNzRBbkd2MXViZWttX2hnWFdHblZua0htZS0tRlhTVmxMQ1V3dml3ZQ?oc=5"
+        "https://www.agastya.org/post/agastya-impact-story-jhansi-rani",
+        "https://conclave.agastya.org/",
+        "https://en.wikipedia.org/wiki/Agastya_International_Foundation"
       ],
-      "media_origin": "wikimedia_real_photo",
-      "consent_check_required": true,
+      "media_origin": "ngo_official_photo",
+      "consent_check_required": false,
       "hold_reason": "",
-      "single_source_warning": true,
-      "caption": "Kuppam, Andhra Pradesh ke Gudivanka mein ek waqt tha jab 172 acre zameen bilkul banjar thi. Barish hoti thi toh paani ke saath mitti bhi beh jaati thi, aur ped kam hi tikte the. Ex-banker Ramji Raghavan (71) ne Agastya International Foundation ke support ke saath is sukhi zameen ko ek zinda science classroom mein badal diya. Aaj yahan chidiya, titliyan aur ped-paudhe hain, aur 280+ schools ke bacche jungle walks ke zariye science seekh rahe hain. Kya aapne bhi bachpan mein kabhi khule aasmaan ke neeche aisi class enjoy ki hai? #TheImpactStory #CSRIndia #AndhraPradesh #Kuppam #ScienceEducation #Sustainability #NGOIndia",
+      "single_source_warning": false,
+      "caption": "Kuppam, Andhra Pradesh mein 1999 mein 172 acre zameen bilkul banjar thi. Agastya International Foundation ke founder Ramji Raghavan ne ise ek green Campus Creativity Lab mein badal diya — jise 2019 mein Andhra Pradesh State Green Award bhi mila.\n\nAaj mobile science labs, innovation hubs aur is Kuppam campus ke zariye Agastya 24 states mein 4 crore se zyada bacchon aur 3 lakh+ teachers tak hands-on science pahuncha chuka hai.\n\nKya aapne bhi school mein practical science experiments enjoy kiye the? Comment mein batayein!\n\n#TheImpactStory #CSRIndia #AndhraPradesh #Kuppam #AgastyaFoundation #ScienceEducation #NGOIndia",
       "files": [
         "p1.png"
       ],
@@ -90,9 +91,9 @@
       "photos": [
         {
           "page": 1,
-          "source": "Wikimedia Commons (File:A canal near Kuppam.jpg)",
-          "id": "wm_24838120",
-          "url": "https://commons.wikimedia.org/wiki/File:A_canal_near_Kuppam.jpg",
+          "source": "Agastya International Foundation",
+          "id": "agastya_org_00",
+          "url": "https://www.agastya.org/post/agastya-impact-story-jhansi-rani",
           "representative": false
         }
       ]
@@ -106,8 +107,8 @@
       "voice_style": "surprising_number",
       "pillar": "One verified, eye-opening Indian CSR or philanthropy data point turned into an instant-read stat card",
       "tag": "CSR IN NUMBERS",
-      "headline": "Coal India ka CSR: Saal mein kareeb ₹1,000 Crore",
-      "body": "Kolkata, West Bengal HQ wali Coal India ne FY 2014-15 se ₹7,276 crore community CSR mein lagaye hain.",
+      "headline": "Coal India ka CSR: Saal mein kareeb *₹1,000 Crore*",
+      "body": "Kolkata HQ wali Coal India ne FY 2014-15 se ₹7,276 crore lagakar 3.56 crore logon tak CSR impact pahunchaya.",
       "person": "Communities supported across India through Coal India CSR",
       "supporter": "Coal India Limited",
       "city": "Kolkata",
@@ -121,15 +122,16 @@
         "FY 2014-15 se ab tak Coal India ne CSR par kul ₹7,276 crore kharch kiye hain."
       ],
       "organization_handles": [],
-      "photo_credit": "Wikimedia Commons (File:General Post Office and Reserve Bank of India, Kolkata, India.jpg)",
-      "source": "DD News",
+      "photo_credit": "DD News",
+      "source": "PIB India & DD News",
       "source_urls": [
-        "https://news.google.com/rss/articles/CBMiygFBVV95cUxOSTJHcFBubEJpN3hibGNOYVZNclZlY0dLTldIbUZiX0pScGE1b2ZyTGJ5d3BwcDg5VzFyc2N0NnlQWjNadWFBSFpUb0JlaUNta2ZNSjJldE15RzNxYldKNDRxSTBURUg2ZmFrdUxOZ054ZGFmeXV4MURPd3Raai1NVzlvMHJlb24wX3hhaC1pY0ZmMlhUYk1lVmlxNUxMckh3aU5pVVFPSGNUVzJ0X2ZLdXhGYlZzZERmWFlWOExjODdzLXRBVTVrYkJB?oc=5"
+        "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2313321",
+        "https://ddnews.gov.in/en/coal-indias-annual-csr-spending-touches-nearly-rs-1000-crore-rs-7276-crore-spent-on-csr-since-fy-2014-15/"
       ],
-      "media_origin": "wikimedia_real_photo",
+      "media_origin": "ddnews_primary_photo",
       "consent_check_required": false,
       "hold_reason": "",
-      "caption": "₹7,276 crore! FY 2014-15 se ab tak itna CSR fund communities tak pahuncha hai. Kolkata, West Bengal headquartered Coal India ki annual CSR spending ab kareeb ₹1,000 crore touch kar rahi hai, jo Bharat ke alag-alag hisson mein ground-level development ko support kar rahi hai. Aapke hisaab se CSR ka sabse pehla focus kis cheez par hona chahiye — education, health, ya clean water? #TheImpactStory #CSRIndia #Kolkata #WestBengal #IndianCSR #SocialImpact",
+      "caption": "₹7,276 crore! FY 2014-15 se FY 2025-26 ke beech Kolkata, West Bengal headquartered Coal India ne statutory requirement (₹5,795 crore) se kahin zyada CSR mein invest kiya hai — aur annual CSR outlay ab kareeb ₹1,000 crore tak pahunch gaya hai.\n\nSwachh Vidyalaya ke 50,000+ school toilets, NIRMAN scheme ke 1,300+ UPSC aspirants aur Thalassemia Bal Sewa Yojana ke 1,000+ bone marrow transplants ke zariye kareeb 3.56 crore lives tak madad pahunchi hai (PIB India / DD News).\n\nAapke hisaab se CSR ka sabse pehla focus kis par hona chahiye — education, health, ya clean water?\n\n#TheImpactStory #CSRIndia #Kolkata #WestBengal #CoalIndia #IndianCSR #SocialImpact",
       "files": [
         "p2.png"
       ],
@@ -139,9 +141,9 @@
       "photos": [
         {
           "page": 1,
-          "source": "Wikimedia Commons (File:General Post Office and Reserve Bank of India, Kolkata, India.jpg)",
-          "id": "wm_101410779",
-          "url": "https://commons.wikimedia.org/wiki/File:General_Post_Office_and_Reserve_Bank_of_India,_Kolkata,_India.jpg",
+          "source": "DD News",
+          "id": "ddnews_coal_india",
+          "url": "https://ddnews.gov.in/en/coal-indias-annual-csr-spending-touches-nearly-rs-1000-crore-rs-7276-crore-spent-on-csr-since-fy-2014-15/",
           "representative": false
         }
       ]
@@ -168,7 +170,7 @@
     "file": "reel.mp4",
     "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-30/reel.mp4",
     "cover": "reel_cover.png",
-    "duration_s": 26.71,
+    "duration_s": 26.5,
     "engine": "automation/reel_renderer.py",
     "include_logo_outro": false,
     "topic": "Udaipur ke Chandrajeet Singh Rajawat ne bina paison aur coach ke sangharsh karke ab 10,000 bacchon ko chess sikhaya",
@@ -191,12 +193,15 @@
       "Kingdom of Chess ke zariye woh ab 10,000 bacchon ko chess khelna sikha rahe hain."
     ],
     "organization_handles": [],
-    "source": "The Better India",
+    "source": "Kingdom of Chess / Times of India / ChessBase India",
     "source_urls": [
-      "https://thebetterindia.com/changemakers/chandrajeet-rajawat-udaipur-kingdom-of-chess-12943160"
+      "https://kingdomofchess.com/about-us",
+      "https://chessbase.in/news/Kingdom-of-Chess-Wins-off-the-chessboard-Best-startup-at-TiECON-",
+      "https://timesofindia.indiatimes.com/sports/chess/gave-up-iit-left-home-slept-on-roads-how-rajasthans-first-agm-put-udaipur-on-global-chess-map/articleshow/133350794.cms",
+      "https://www.indianstartuptimes.com/interviews/from-tournament-halls-to-10000-students-how-chandrajeet-rajawat-is-building-kingdom-of-chess-into-a-cognitive-learning-platform/"
     ],
-    "media_origin": "wikimedia_real_photos",
-    "consent_check_required": true,
+    "media_origin": "primary_org_and_chess_photos",
+    "consent_check_required": false,
     "hold_reason": "",
     "voiceover": {
       "voice": "Viraj (CN3wrf4wja2qO5yPhs0E)",
@@ -208,13 +213,13 @@
     "music_bed_id": "warm_strings",
     "music": "Gentle Eb-major lush string pad + slow piano pulse (68 bpm)",
     "footage": [
-      "Wikimedia Commons (File:1896 photo of a 16th century Mokalji Brahma temple in Chittorgarh.jpg)",
-      "Wikimedia Commons (File:Ghode ke Phag , Udaipur Style. Housed in the Central Museum, Nagpur.jpg)",
-      "Wikimedia Commons (File:20191207 Lake Pichola, Udaipur, 1531 7276.jpg)",
-      "Wikimedia Commons (File:20191207 Lake Pichola, Udaipur, 1652 7315.jpg)",
-      "Wikimedia Commons (File:20191207 Street musician in Udaipur 1511 7249 01.jpg)"
+      "Wikimedia Commons (File:Chess board 3.jpg)",
+      "Wikimedia Commons (File:Chess board with pieces.jpg)",
+      "Kingdom of Chess (1st International Open FIDE Tournament, Udaipur)",
+      "ChessBase India (Kingdom of Chess at TiECON'25 Udaipur)",
+      "Wikimedia Commons (File:Chess board 3.jpg)"
     ],
-    "caption": "Kya kabhi aapne kisi ko bina support ke sapna jeette dekha hai? 2014 mein Udaipur, Rajasthan ke Chandrajeet Singh Rajawat ke paas na paise the, na coach — woh station aur stadium mein soye. Par aaj Kingdom of Chess ke zariye wahi insaan 10,000 bacchon ko chess khelna sikha rahe hain. Comment mein kisi aise local hero ko tag karo jiski kahani sabko jaanni chahiye! #TheImpactStory #CSRIndia #Udaipur #Rajasthan #ChessIndia #Changemakers #GrassrootsImpact"
+    "caption": "Kya kabhi aapne kisi ko bina support ke sapna jeette dekha hai?\n\nUdaipur, Rajasthan ke Chandrajeet Singh Rajawat — Rajasthan ke pehle FIDE Arena Grandmaster — ne 2018 mein ek chhote kamre mein sirf 4–5 students ke saath Kingdom of Chess shuru kiya tha. Aaj unka platform 10,000 se zyada students ko chess sikha chuka hai aur TiECON Udaipur 2025 mein Best Startup bhi bana (Source: Kingdom of Chess / Times of India / ChessBase India).\n\nComment mein kisi aise local hero ko tag karo jiski kahani sabko jaanni chahiye!\n\n#TheImpactStory #CSRIndia #Udaipur #Rajasthan #ChessIndia #KingdomOfChess #GrassrootsImpact"
   },
   "story": {
     "time": "20:30",
@@ -246,8 +251,8 @@
       "height": 1920
     },
     "reel": {
-      "duration_s": 26.71,
-      "size_mb": 7.68,
+      "duration_s": 26.5,
+      "size_mb": 7.47,
       "width": 1080,
       "height": 1920,
       "fps": "30/1",

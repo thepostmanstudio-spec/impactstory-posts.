@@ -32,6 +32,8 @@ ALLOWED_IMPACT_BRANDS = frozenset(
     }
 )
 FORBIDDEN_BRAND_TOKENS = ("culturegatha", "@culturegatha", "culture_gatha", "culture gatha")
+COMPETITOR_SOURCE_DOMAINS = ("thebetterindia.com", "publive.online")
+COMPETITOR_SOURCE_TOKENS = ("the better india", "better india", "thebetterindia", "@thebetterindia")
 
 
 class ImpactStoryRuleError(ValueError):
@@ -40,6 +42,10 @@ class ImpactStoryRuleError(ValueError):
 
 class BrandIsolationError(ImpactStoryRuleError):
     """Raised when any @culturegatha or non-@theimpactstory target is passed."""
+
+
+class CompetitorSourceError(ImpactStoryRuleError):
+    """Raised when competitor Better India is used as a published source, credit, URL, or tag."""
 
 
 class TelegramPolicyError(ImpactStoryRuleError):
@@ -212,6 +218,38 @@ def assert_not_telegram_rendering(caller_context: str = "pipeline") -> None:
         raise TelegramPolicyError(
             "Telegram is strictly locked to pass/fail/quota status alerts — do not run heavy rendering through it."
         )
+
+
+def is_competitor_url(url: str | None) -> bool:
+    low = (url or "").strip().lower()
+    return any(dom in low for dom in COMPETITOR_SOURCE_DOMAINS)
+
+
+def is_competitor_text(text: str | None) -> bool:
+    low = (text or "").strip().lower()
+    return any(tok in low for tok in COMPETITOR_SOURCE_TOKENS)
+
+
+def strip_competitor_handles(handles: list[str] | None) -> list[str]:
+    return [h for h in (handles or []) if h and not is_competitor_text(h)]
+
+
+def assert_no_competitor_attribution(
+    *,
+    texts: list[str] | None = None,
+    urls: list[str] | None = None,
+) -> None:
+    """Reject any published source, credit, URL, or tag referencing competitor Better India."""
+    for u in urls or []:
+        if is_competitor_url(u):
+            raise CompetitorSourceError(
+                f"Competitor URL {u!r} is forbidden as a published source. Use Better India for topic reference only and cite original primary sources."
+            )
+    for t in texts or []:
+        if is_competitor_text(t):
+            raise CompetitorSourceError(
+                f"Competitor attribution detected in {t!r}. Never credit, cite, or tag The Better India."
+            )
 
 
 def count_words(text: str) -> int:
@@ -675,6 +713,8 @@ def run_pre_publish_qa_gate(
             s_issues.extend(f"Slide {idx}: {si}" for si in spelling_issues)
         if glyph_issues:
             s_issues.extend(f"Slide {idx}: {gi}" for gi in glyph_issues)
+        if is_competitor_text(ocr_text):
+            s_issues.append(f"Slide {idx}: competitor attribution ('The Better India') detected in rendered slide text")
 
         v_eng, v_ok, v_issues = _run_gemini_vision_qa(p, exp_txt)
         vision_engine_used = v_eng

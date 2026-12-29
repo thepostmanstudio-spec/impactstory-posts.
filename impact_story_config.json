@@ -127,6 +127,8 @@
     "telegram_alerts_only": true,
     "forbid_heavy_rendering_in_telegram": true,
     "auto_release_without_approval": true,
-    "require_manual_approval": false
+    "require_manual_approval": false,
+    "competitor_reference_only_domains": ["thebetterindia.com", "publive.online"],
+    "forbidden_source_credits": ["The Better India", "Better India", "@thebetterindia"]
   }
 }

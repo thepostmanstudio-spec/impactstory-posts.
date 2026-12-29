@@ -188,14 +188,24 @@ class PexelsClient:
         return None
 
 
+_COMPETITOR_IMAGE_HOSTS = ("thebetterindia.com", "publive.online")
+
+
+def _is_competitor_url(url: str | None) -> bool:
+    low = (url or "").strip().lower()
+    return any(host in low for host in _COMPETITOR_IMAGE_HOSTS)
+
+
 def try_download_primary_photo(
     url: str | None,
     dest_dir: Path,
     credit: str | None = None,
     referer: str | None = None,
 ) -> DownloadedMedia | None:
-    """Attempt to download an actual original web photo (PIB/NGO/newsroom/article photo)."""
+    """Attempt to download an actual original web photo (PIB/NGO/newsroom/article photo; never competitor CDNs)."""
     if not url or not url.startswith(("http://", "https://")):
+        return None
+    if _is_competitor_url(url) or _is_competitor_url(referer):
         return None
     dest_dir.mkdir(parents=True, exist_ok=True)
     headers = {
@@ -239,7 +249,7 @@ def try_fetch_original_article_photos(
     credit: str | None = None,
     limit: int = 4,
 ) -> list[DownloadedMedia]:
-    """Scrape og:image, twitter:image, and high-res inline photos from verified source articles."""
+    """Scrape og:image, twitter:image, and high-res inline photos from verified non-competitor source articles."""
     dest_dir.mkdir(parents=True, exist_ok=True)
     headers = {
         "User-Agent": (
@@ -253,7 +263,7 @@ def try_fetch_original_article_photos(
     for page_url in article_urls:
         if len(found_items) >= limit:
             break
-        if not page_url or not page_url.startswith(("http://", "https://")):
+        if not page_url or not page_url.startswith(("http://", "https://")) or _is_competitor_url(page_url):
             continue
         try:
             r = requests.get(page_url, headers=headers, timeout=20)

@@ -32,7 +32,10 @@
     "allow_reposted_reels": false,
     "flag_identifiable_children_for_manual_consent": false,
     "auto_release_without_approval": true,
-    "auto_hold_for_manual_consent": false
+    "auto_hold_for_manual_consent": false,
+    "competitor_reference_only_domains": ["thebetterindia.com", "publive.online"],
+    "forbidden_source_credits": ["The Better India", "Better India", "@thebetterindia"],
+    "sourcing_rule": "Use The Better India strictly as an internal topic reference only. Always track down and cite original primary sources (NGO websites, PIB India, DD News, Mongabay-India, Down To Earth, The Hindu, Times of India, Indian Express, etc.) and original non-competitor photos."
   },
   "reel_rules": {
     "short_update_sec": [20, 30],

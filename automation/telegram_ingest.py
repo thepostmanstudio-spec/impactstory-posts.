@@ -1107,7 +1107,7 @@ GUIDELINES:
 - Keep formatting super clean and readable in Telegram (short paragraphs or bullet points, no markdown tables).
 - Never invent fake historical facts or claim you published anything to Instagram."""
     else:
-        system_instruction = f"""You are the warm, sharp AI creative strategist and editorial assistant for @{LOCKED_IG_USERNAME} (The Impact Story — India's warm CSR, ESG, NGO & good-news Instagram and Facebook page, in the spirit of The Better India).
+        system_instruction = f"""You are the warm, sharp AI creative strategist and editorial assistant for @{LOCKED_IG_USERNAME} (The Impact Story — India's warm CSR, ESG, NGO & good-news Instagram and Facebook page).
 
 GUIDELINES:
 - Give practical, crisp, actionable, human-sounding answers tailored to Indian social impact, CSR, storytelling, Reels, carousels, and Instagram/Facebook growth.
@@ -1223,7 +1223,7 @@ def generate_warm_caption(
     system_instruction = f"""You are the editorial voice of {target.handle} (The Impact Story) — India's warm, inspiring, celebratory social impact and good-news Instagram page.
 
 WRITE ONE INSTAGRAM REEL CAPTION FOLLOWING THESE STRICT RULES:
-1. TONE: Warm, human, uplifting, celebratory (The Better India style). Zero politics, zero negativity, zero clickbait hype.
+1. TONE: Warm, human, uplifting, celebratory (warm Indian impact journalism style). Zero politics, zero negativity, zero clickbait hype.
 2. STRUCTURE:
    - Line 1: Scroll-stopping warm hook with ONE tasteful emoji.
    - Body: 2 to 4 short, heartfelt lines capturing the story and why it matters. Use the owner's note as the primary angle if provided.
@@ -1323,7 +1323,7 @@ WRITE ONE READY-TO-POST MARATHI INSTAGRAM REEL CAPTION FOLLOWING THESE STRICT RU
     system_instruction = f"""You are the editorial voice of {target.handle} (The Impact Story) — India's warm, inspiring, celebratory CSR & social impact Instagram page.
 
 WRITE ONE READY-TO-POST INSTAGRAM CAPTION FOLLOWING THESE STRICT RULES:
-1. TONE: Warm, human, uplifting, celebratory (The Better India style). Zero politics, zero negativity, zero clickbait hype.
+1. TONE: Warm, human, uplifting, celebratory (warm Indian impact journalism style). Zero politics, zero negativity, zero clickbait hype.
 2. STRUCTURE:
    - Line 1: Scroll-stopping warm hook with ONE tasteful emoji.
    - Body: 2 to 4 short, heartfelt paragraphs/lines capturing the topic's human impact and why it matters for India.
@@ -1370,7 +1370,7 @@ Return ONLY valid JSON (no markdown fences, no extra commentary) with these exac
 }}
 
 STRICT RULES:
-- Warm, uplifting, non-political tone (The Better India style).
+- Warm, uplifting, non-political tone (warm Indian impact journalism style).
 - Do NOT invent fake statistics, names, or places.
 - NEVER include "Source:", "Sources:", "Photo:", "Credit:", or "Representative photo" anywhere in body or caption."""
 
