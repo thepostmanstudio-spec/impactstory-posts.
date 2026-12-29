@@ -81,13 +81,22 @@
       "media_origin": "wikimedia_real_photo",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned",
+      "status": "published",
       "qa_gate": {
         "passed": true,
         "segment": "GROUND_REPORT",
         "ocr_engine": "tesseract-ocr",
         "issues": []
-      }
+      },
+      "post_ids": {
+        "instagram": "18088383008742032",
+        "facebook": "1537359822783407_122115297981569746"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/p/Dhhi8avFYI-/",
+        "facebook": "https://www.facebook.com/1537359822783407_122115297981569746"
+      },
+      "published_at": "2026-12-29T13:01:15+05:30"
     },
     {
       "id": "story_mid",
