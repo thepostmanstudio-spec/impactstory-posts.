@@ -47,7 +47,10 @@ LOCKED_YT_COMPOSIO_ACCOUNT = (
     os.getenv("COMPOSIO_YT_ACCOUNT_ID_IMPACT", "youtube_built-nam").strip()
     or "youtube_built-nam"
 )
-LOCKED_LINKEDIN_COMPOSIO_ACCOUNT = os.getenv("COMPOSIO_LINKEDIN_ACCOUNT_ID_IMPACT", "").strip()
+LOCKED_LINKEDIN_COMPOSIO_ACCOUNT = (
+    os.getenv("COMPOSIO_LINKEDIN_ACCOUNT_ID_IMPACT", "linkedin_ich-peen").strip()
+    or "linkedin_ich-peen"
+)
 LOCKED_X_COMPOSIO_ACCOUNT = os.getenv("COMPOSIO_X_ACCOUNT_ID_IMPACT", "").strip()
 
 
