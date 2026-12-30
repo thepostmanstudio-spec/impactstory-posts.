@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-30-kuppam-172-barren-acres-rural-india-science-hub",
+  "slug": "kuppam-172-barren-acres-rural-india-science-hub",
+  "type": "web_article",
+  "published_date": "2026-12-30",
+  "featured": true,
+  "category_key": "CHANGEMAKERS",
+  "category_label": "CHANGEMAKERS",
+  "category_color": "#0F6B50",
+  "cta": "Share this story with someone building grassroots India.",
+  "headline": "How 172 Barren Acres in Kuppam Became Rural India’s Hands-On Science Hub",
+  "subheadline": "Starting with rocky, drought-prone land in Andhra Pradesh, Ramji Raghavan and Agastya International Foundation built a living ecology campus that sparked curiosity across 4 crore+ students.",
+  "city": "Kuppam",
+  "state": "Andhra Pradesh",
+  "location": "Kuppam, Andhra Pradesh",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-30/kuppam-172-barren-acres-rural-india-science-hub_hero.jpg",
+  "photo_credit": "Agastya International Foundation",
+  "lead_paragraph": "In 1999, the 172-acre tract in Gudivanka near Kuppam, Andhra Pradesh, was largely barren and rocky—monsoon rainwater washed away topsoil before saplings could take root. Today, that same stretch is a thriving green Campus Creativity Lab humming with trees, birds, butterflies, and students from more than 280 rural government schools performing live experiments.",
+  "key_highlights": [
+    "Former banker Ramji Raghavan founded Agastya International Foundation in 1999 to replace rote memorization with hands-on scientific inquiry.",
+    "The 172-acre Gudivanka campus restored degraded land into an ecological learning park, earning the Andhra Pradesh State Green Award in 2019.",
+    "Over 280 nearby rural schools visit the Kuppam campus regularly for practical physics, chemistry, biology, and forest walks.",
+    "Through mobile science vans, innovation hubs, and campus labs, Agastya has reached 4 crore+ children and 3 lakh+ teachers across 24 Indian states."
+  ],
+  "sections": [
+    {
+      "heading": "Why Textbooks Alone Left Rural Classrooms Behind",
+      "body": "Across thousands of rural government schools, science is still taught strictly from blackboards because laboratory equipment is scarce or locked away. Ramji Raghavan noticed that without touching a lens, circuit, or microscope, students rarely developed the habit of asking 'why'. Restoring the rocky Gudivanka watershed became the physical anchor for a new model: let students learn science directly from nature and tactile models."
+    },
+    {
+      "heading": "Taking Laboratories to the Village Doorstep",
+      "body": "Recognizing that most rural children cannot travel long distances to a central campus, Agastya paired its Kuppam Campus Creativity Lab with a fleet of Mobile Science Labs and Lab-on-a-Bike units. Trained instructors carry low-cost, durable experiment kits straight to village schools, while the Young Instructor Leader programme trains rural students themselves to explain scientific principles to their peers—building confidence alongside conceptual clarity."
+    },
+    {
+      "heading": "Sustained Scale Across 24 Indian States",
+      "body": "Over two and a half decades, sustained backing from Indian corporate CSR partners, philanthropists, and state education departments turned a single Andhra Pradesh experiment into one of the world’s largest hands-on science education networks. For Kuppam’s students, the restored forest campus is proof that ecological renewal and rural education can reinforce each other for generations."
+    }
+  ],
+  "impact_metrics": [
+    {
+      "value": "4 Cr+",
+      "label": "Students Reached Across 24 States"
+    },
+    {
+      "value": "172 Acres",
+      "label": "Barren Land Restored in Kuppam"
+    },
+    {
+      "value": "3 Lakh+",
+      "label": "Teachers Trained in Hands-On Science"
+    }
+  ],
+  "primary_sources": [
+    {
+      "name": "Agastya International Foundation",
+      "url": "https://www.agastya.org/post/agastya-impact-story-jhansi-rani"
+    },
+    {
+      "name": "Agastya Innovation Conclave",
+      "url": "https://conclave.agastya.org/"
+    }
+  ],
+  "tags": [
+    "Science Education",
+    "Kuppam",
+    "Andhra Pradesh",
+    "Agastya Foundation",
+    "Rural Schools"
+  ],
+  "verified_independent_source": true
+}

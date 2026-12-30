@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-30-mehsana-rooftop-solar-wave-gujarat-villages",
+  "slug": "mehsana-rooftop-solar-wave-gujarat-villages",
+  "type": "web_article",
+  "published_date": "2026-12-30",
+  "featured": false,
+  "category_key": "PRO_PLANET",
+  "category_label": "PRO PLANET",
+  "category_color": "#166534",
+  "cta": "Share this with someone who cares about a greener India.",
+  "headline": "How Mehsana’s Rooftop Solar Model Is Turning Rural Homes Into Clean Energy Producers",
+  "subheadline": "From Modhera’s battery-backed village grid to hundreds of residential rooftops across Mehsana district, Gujarat is demonstrating how decentralized solar lowers household power bills.",
+  "city": "Mehsana",
+  "state": "Gujarat",
+  "location": "Mehsana, Gujarat",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-30/mehsana-rooftop-solar-wave-gujarat-villages_hero.jpg",
+  "photo_credit": "Wikimedia Commons (CC BY-SA 4.0) — Rooftop Solar in Mehsana, Gujarat",
+  "lead_paragraph": "Drive through towns and villages in Mehsana district of northern Gujarat, and a quiet shift is visible on almost every terrace: neat rows of photovoltaic panels glinting under the sun. Anchored by Modhera—declared India’s first 24x7 solar-powered village—Mehsana’s community-scale adoption shows how clean energy transitions work best when families see direct savings on monthly electricity bills.",
+  "key_highlights": [
+    "Modhera in Mehsana district became India’s first round-the-clock solar-powered village using 1,300+ rooftop systems paired with a 6 MW solar plant and 15 MWh battery storage.",
+    "Participating households cut electricity bills dramatically while exporting surplus daytime solar power back to the local utility grid.",
+    "Local technicians trained in solar installation and panel maintenance have gained steady green livelihoods within their own district.",
+    "Gujarat’s distributed rooftop experience now informs nationwide residential solar expansion under PM Surya Ghar: Muft Bijli Yojana."
+  ],
+  "sections": [
+    {
+      "heading": "Solving Rural Power Reliability Without Diesel",
+      "body": "For decades, rural households and small artisans faced a dual burden: rising electricity tariffs and voltage drops during peak summer afternoons. By generating electricity directly atop homes and pairing community capacity with battery energy storage systems (BESS), Mehsana’s model keeps lights, irrigation motors, and small workshops running smoothly even after sunset."
+    },
+    {
+      "heading": "From Energy Consumers to Micro-Producers",
+      "body": "Net metering transformed how families view their roofs. Instead of treating solar panels as an expensive luxury, residents began seeing rooftop arrays as income-generating assets—offsetting household consumption first and earning credit for excess units fed into the Gujarat Urja Vikas Nigam Limited (GUVNL) distribution grid."
+    },
+    {
+      "heading": "Blueprint for India’s Green Districts",
+      "body": "As India scales residential rooftop solar across rural and semi-urban districts, Mehsana offers a vital lesson for state utilities and climate-focused NGOs: technical hardware succeeds only when paired with simple subsidy disbursal, local maintenance training, and transparent monthly billing."
+    }
+  ],
+  "impact_metrics": [
+    {
+      "value": "1,300+",
+      "label": "Rooftop Solar Homes in Modhera Model"
+    },
+    {
+      "value": "24×7",
+      "label": "Battery-Backed Village Clean Power"
+    },
+    {
+      "value": "15 MWh",
+      "label": "Community Battery Storage Capacity"
+    }
+  ],
+  "primary_sources": [
+    {
+      "name": "PIB India — Modhera Solar Village",
+      "url": "https://pib.gov.in/PressReleasePage.aspx?PRID=1866316"
+    },
+    {
+      "name": "Ministry of New and Renewable Energy (MNRE)",
+      "url": "https://mnre.gov.in/"
+    }
+  ],
+  "tags": [
+    "Solar Energy",
+    "Mehsana",
+    "Gujarat",
+    "Climate Action",
+    "Clean Power"
+  ],
+  "verified_independent_source": true
+}

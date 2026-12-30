@@ -1,0 +1,77 @@
+{
+  "id": "2026-12-28-udaipur-kingdom-of-chess-10000-students",
+  "slug": "udaipur-kingdom-of-chess-10000-students",
+  "type": "web_article",
+  "published_date": "2026-12-28",
+  "featured": false,
+  "category_key": "CHANGEMAKERS",
+  "category_label": "CHANGEMAKERS",
+  "category_color": "#0F6B50",
+  "cta": "Share this story with someone building grassroots India.",
+  "headline": "From Sleeping on Railway Platforms to Coaching 10,000+ Students: Udaipur’s Kingdom of Chess",
+  "subheadline": "How Rajasthan’s first FIDE Arena Grandmaster Chandrajeet Singh Rajawat turned personal hardship into a grassroots chess academy putting Udaipur on the national map.",
+  "city": "Udaipur",
+  "state": "Rajasthan",
+  "location": "Udaipur, Rajasthan",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-28/udaipur-kingdom-of-chess-10000-students_hero.jpg",
+  "photo_credit": "ChessBase India / Kingdom of Chess (TiECON Udaipur)",
+  "lead_paragraph": "In 2014, Chandrajeet Singh Rajawat left home in Udaipur with no financial cushion and no personal coach—spending nights at railway stations and stadium corridors while refusing to give up his chessboard. Four years later, he began coaching four to five children in a modest room. Today, his academy Kingdom of Chess has trained more than 10,000 students and won Best Startup honours at TiECON Udaipur 2025.",
+  "key_highlights": [
+    "Chandrajeet Singh Rajawat became Rajasthan’s first FIDE Arena Grandmaster after years of self-taught tournament play.",
+    "Launched in 2018 with just 4–5 local students in Udaipur, Kingdom of Chess now teaches 10,000+ learners across India and abroad.",
+    "The academy hosts International Open FIDE tournaments in Udaipur, bringing competitive exposure to tier-2 and tier-3 city youngsters.",
+    "Recognized as Best Startup at TiECON Udaipur 2025 for building structured cognitive learning through chess."
+  ],
+  "sections": [
+    {
+      "heading": "Building Grit Without a Safety Net",
+      "body": "Competitive chess outside metro cities rarely comes with sponsorships or salaried coaches. During his toughest stretch in 2014, Rajawat slept wherever he could find shelter between local tournaments, studying master games independently and funding travel through small tournament prizes."
+    },
+    {
+      "heading": "Opening the Board to Tier-2 India",
+      "body": "When he opened Kingdom of Chess in 2018, his goal was straightforward: no talented child in Udaipur should lose years simply because structured coaching wasn’t available locally. Combining small-group tactics sessions with FIDE-rated local tournaments gave young players real match temperament without needing to relocate to metros."
+    },
+    {
+      "heading": "Beyond Medals: Cognitive Confidence for 10,000+ Learners",
+      "body": "Today, Kingdom of Chess operates as both a competitive training center and a cognitive development platform—helping students strengthen concentration, patience, and strategic problem-solving. From sleeping on station benches to mentoring over 10,000 learners, Rajawat’s journey is a reminder of how one determined mentor can lift an entire city’s sporting culture."
+    }
+  ],
+  "impact_metrics": [
+    {
+      "value": "10,000+",
+      "label": "Students Coached Through Kingdom of Chess"
+    },
+    {
+      "value": "1st AGM",
+      "label": "Rajasthan’s First FIDE Arena Grandmaster"
+    },
+    {
+      "value": "TiECON '25",
+      "label": "Best Startup Honour in Udaipur"
+    }
+  ],
+  "primary_sources": [
+    {
+      "name": "Kingdom of Chess",
+      "url": "https://kingdomofchess.com/about-us"
+    },
+    {
+      "name": "ChessBase India",
+      "url": "https://chessbase.in/news/Kingdom-of-Chess-Wins-off-the-chessboard-Best-startup-at-TiECON-"
+    },
+    {
+      "name": "Times of India",
+      "url": "https://timesofindia.indiatimes.com/sports/chess/gave-up-iit-left-home-slept-on-roads-how-rajasthans-first-agm-put-udaipur-on-global-chess-map/articleshow/133350794.cms"
+    }
+  ],
+  "tags": [
+    "Udaipur",
+    "Rajasthan",
+    "Chess",
+    "Youth Sports",
+    "Changemakers"
+  ],
+  "verified_independent_source": true
+}

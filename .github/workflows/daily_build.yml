@@ -62,6 +62,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          WEBSITE_DEPLOY_WEBHOOK_URL: ${{ secrets.WEBSITE_DEPLOY_WEBHOOK_URL }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then
             echo "::notice::Automation awaiting GEMINI_API_KEY secret. See AUTOMATION_SETUP.md."
@@ -91,7 +92,7 @@ jobs:
         run: |
           git config user.name "The Impact Story Bot"
           git config user.email "bot@theimpactstory.local"
-          git add posts/ media/
+          git add posts/ media/ website/
           if git diff --cached --quiet; then
             echo "No new files to commit."
             exit 0

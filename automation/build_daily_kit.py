@@ -1242,6 +1242,22 @@ def build_daily_kit(
         # 12. Write POST_GUIDE.md
         _write_post_guide(target_date, plan, pub_doc, vo, bed_label, qc_summary, out_dir / "POST_GUIDE.md")
 
+        # 12b. Automatically publish native web articles + converted IG section to website/feed.json
+        try:
+            from automation.web_publisher import publish_website_for_date
+
+            stage = "publishing website feed (native web articles + converted IG section)"
+            feed_path = publish_website_for_date(
+                d_str,
+                raw_hero_photos={
+                    "p1": post_media.path if post_media else None,
+                    "p2": p2_media.path if p2_media else None,
+                },
+            )
+            print(f"[build_daily_kit] Published website feed -> {feed_path}", flush=True)
+        except Exception as web_exc:
+            print(f"[build_daily_kit] Website feed warning (non-fatal): {web_exc}", flush=True)
+
         # 13. Log kit summary to stdout (Telegram stays strictly 1-line post done/fail alerts)
         if send_alerts:
             guide_url = blob_github_url(f"posts/{d_str}/POST_GUIDE.md")

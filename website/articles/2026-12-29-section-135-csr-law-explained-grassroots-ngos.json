@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-29-section-135-csr-law-explained-grassroots-ngos",
+  "slug": "section-135-csr-law-explained-grassroots-ngos",
+  "type": "web_article",
+  "published_date": "2026-12-29",
+  "featured": false,
+  "category_key": "EXPLAINER",
+  "category_label": "EXPLAINER",
+  "category_color": "#3B28CC",
+  "cta": "Save this breakdown for later.",
+  "headline": "Section 135 Explained: How India’s 2% CSR Mandate Funds Grassroots Education and Health",
+  "subheadline": "A clear breakdown of how corporate CSR eligibility works under the Companies Act, which sectors Schedule VII prioritizes, and how grassroots NGOs qualify for verified grants.",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "location": "New Delhi, Delhi",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-29/section-135-csr-law-explained-grassroots-ngos_hero.jpg",
+  "photo_credit": "Agastya International Foundation — CSR-Supported Mobile Science Lab",
+  "lead_paragraph": "India was the first country in the world to make Corporate Social Responsibility a statutory requirement under Section 135 of the Companies Act, 2013. Over the past decade, this single legal clause has unlocked tens of thousands of crores each year for rural classrooms, mobile health vans, clean drinking water, and environmental restoration—yet how that money actually travels from boardrooms to villages remains widely misunderstood.",
+  "key_highlights": [
+    "Any company in India with net worth ≥ ₹500 crore, turnover ≥ ₹1,000 crore, or net profit ≥ ₹5 crore must spend at least 2% of its 3-year average net profit on CSR.",
+    "Schedule VII defines eligible impact areas—led nationally by education, healthcare, sanitation, rural development, and environmental sustainability.",
+    "Implementing NGOs must hold valid CSR-1 registration with the Ministry of Corporate Affairs (MCA) along with 12A and 80G tax compliance.",
+    "Unspent funds from ongoing multi-year projects must be parked in a dedicated Unspent CSR Account and utilized within three financial years."
+  ],
+  "sections": [
+    {
+      "heading": "Who Must Spend—and How Much?",
+      "body": "Section 135 applies to every Indian company—private, public, or PSU—crossing any one of three financial thresholds in the preceding financial year: ₹500 crore net worth, ₹1,000 crore turnover, or ₹5 crore net profit. The company’s Board CSR Committee approves an annual action plan allocating at least 2% of the average net profits made during the three immediately preceding financial years."
+    },
+    {
+      "heading": "How Grassroots NGOs Partner With Corporate Donors",
+      "body": "Since April 2021, any registered public trust, society, or Section 8 non-profit seeking corporate CSR grants must file Form CSR-1 on the MCA portal and maintain an established three-year track record in similar work. This regulatory filter pushed corporate foundations toward structured outcome tracking—funding mobile science vans, scholarships, and community health centers with audited utilization certificates."
+    },
+    {
+      "heading": "Where the Gaps Still Remain",
+      "body": "National CSR Portal disclosures consistently show that industrial states like Maharashtra, Gujarat, Karnataka, and Tamil Nadu receive a large share of corporate funds because companies prefer funding communities near their factories and offices. Bridging the funding gap for remote, aspirational districts in eastern, central, and northeastern India remains the single biggest opportunity for next-generation CSR leadership."
+    }
+  ],
+  "impact_metrics": [
+    {
+      "value": "2%",
+      "label": "Mandatory Average Net Profit Outlay"
+    },
+    {
+      "value": "Form CSR-1",
+      "label": "Mandatory MCA NGO Registration"
+    },
+    {
+      "value": "Schedule VII",
+      "label": "Verified Social Impact Sectors"
+    }
+  ],
+  "primary_sources": [
+    {
+      "name": "Ministry of Corporate Affairs — National CSR Portal",
+      "url": "https://www.csr.gov.in/"
+    },
+    {
+      "name": "Companies Act 2013 — Section 135 & Schedule VII",
+      "url": "https://www.mca.gov.in/"
+    }
+  ],
+  "tags": [
+    "CSR Explained",
+    "Section 135",
+    "NGO India",
+    "Policy Explainer",
+    "Social Impact"
+  ],
+  "verified_independent_source": true
+}

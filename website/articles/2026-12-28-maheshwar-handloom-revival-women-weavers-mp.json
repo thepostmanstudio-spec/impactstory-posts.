@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-28-maheshwar-handloom-revival-women-weavers-mp",
+  "slug": "maheshwar-handloom-revival-women-weavers-mp",
+  "type": "web_article",
+  "published_date": "2026-12-28",
+  "featured": false,
+  "category_key": "IMPACT_CRAFT",
+  "category_label": "IMPACT & CRAFT",
+  "category_color": "#D95F14",
+  "cta": "Tag a maker or local initiative worth spotlighting.",
+  "headline": "Threads of Maheshwar: How Handloom Revival Built Economic Dignity for Women Weavers",
+  "subheadline": "Inside Khargone district’s historic Ahilya Fort looms, where a 1979 non-profit revival turned Maheshwari handloom weaving into a thriving, women-led craft economy.",
+  "city": "Maheshwar",
+  "state": "Madhya Pradesh",
+  "location": "Maheshwar, Madhya Pradesh",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-28/maheshwar-handloom-revival-women-weavers-mp_hero.jpg",
+  "photo_credit": "Wikimedia Commons (CC BY-SA 4.0) — Handloom Weaver in Maheshwar Fort, Madhya Pradesh",
+  "lead_paragraph": "Along the stone ramparts of Ahilya Fort overlooking the Narmada River in Maheshwar, Madhya Pradesh, the rhythmic clatter of wooden pit looms tells a story of survival and self-reliance. Once threatened by cheap powerlooms in the late 1970s, Maheshwari handloom weaving was rebuilt from the ground up into one of India’s most respected women-empowering craft ecosystems.",
+  "key_highlights": [
+    "Founded in 1979 as a not-for-profit society inside Maheshwar Fort, Rehwa Society began with just eight looms to revive authentic handwoven Maheshwari textiles.",
+    "Training women artisans directly gave families stable local income, healthcare support, and schooling access for weavers’ children.",
+    "Maheshwari sarees and fabrics carry official Geographical Indication (GI) protection, safeguarding weavers’ distinctive Narmada-inspired geometric borders.",
+    "Today, thousands of handlooms across Maheshwar sustain multi-generational craft clusters while exporting contemporary natural-fiber textiles worldwide."
+  ],
+  "sections": [
+    {
+      "heading": "Saving a Centuries-Old Craft From Powerloom Displacement",
+      "body": "Commissioned in the 18th century under Queen Ahilyabai Holkar, Maheshwar’s gossamer cotton-silk weaves drew inspiration from the fort’s carved stone borders and ripples of the Narmada. By the 1970s, falling wages and middlemen pushed artisan families away from handlooms. Establishing a transparent, weaver-first non-profit workshop restored fair piece rates, design innovation, and direct market access."
+    },
+    {
+      "heading": "Putting Women Artisans at the Center",
+      "body": "Historically, women handled preparatory yarn winding while men operated looms and managed cash sales. Deliberately training women weavers to master the full loom process—and pairing fair wages with on-site education and housing support—transformed household decision-making across Khargone district."
+    },
+    {
+      "heading": "Why Buying Authentic GI Handloom Matters",
+      "body": "Every authentic Maheshwari yard woven on a handloom represents days of skilled human labor and zero industrial electricity. Supporting verified weaver cooperatives and GI-tagged collectives ensures craft wealth stays directly in the hands of rural artisan families rather than being siphoned off by lookalike machine copies."
+    }
+  ],
+  "impact_metrics": [
+    {
+      "value": "1979",
+      "label": "Year Non-Profit Revival Began"
+    },
+    {
+      "value": "GI Tagged",
+      "label": "Protected Maheshwari Handloom Heritage"
+    },
+    {
+      "value": "Women-Led",
+      "label": "Artisan Loom & Livelihood Ecosystem"
+    }
+  ],
+  "primary_sources": [
+    {
+      "name": "Rehwa Society, Maheshwar",
+      "url": "https://www.rehwasociety.org/"
+    },
+    {
+      "name": "Ministry of Textiles — Office of Development Commissioner (Handlooms)",
+      "url": "https://handlooms.nic.in/"
+    }
+  ],
+  "tags": [
+    "Maheshwar",
+    "Madhya Pradesh",
+    "Handloom",
+    "Women Artisans",
+    "Impact & Craft"
+  ],
+  "verified_independent_source": true
+}

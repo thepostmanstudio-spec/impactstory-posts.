@@ -1,0 +1,73 @@
+{
+  "id": "2026-12-29-sundarbans-community-mangrove-shield-west-bengal",
+  "slug": "sundarbans-community-mangrove-shield-west-bengal",
+  "type": "web_article",
+  "published_date": "2026-12-29",
+  "featured": false,
+  "category_key": "GROUND_REPORT",
+  "category_label": "GROUND REPORT",
+  "category_color": "#14171F",
+  "cta": "Share this report with someone following this issue.",
+  "headline": "Living Shield of Bengal: How Community Mangrove Nurseries Protect Sundarbans Villages",
+  "subheadline": "Across South 24 Parganas, village women’s collectives and forest committees are replanting native mangroves along fragile river embankments to blunt cyclones and saltwater intrusion.",
+  "city": "South 24 Parganas",
+  "state": "West Bengal",
+  "location": "South 24 Parganas, West Bengal",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-29/sundarbans-community-mangrove-shield-west-bengal_hero.jpg",
+  "photo_credit": "Wikimedia Commons (CC BY 4.0) — Sundarban Tiger Reserve Mangrove Forest",
+  "lead_paragraph": "Every high tide in the Sundarbans tests the mud embankments separating island villages from brackish estuarine channels. After back-to-back cyclones breached earthen bunds and flooded paddy fields with saline water, communities in South 24 Parganas turned back to the delta’s oldest natural engineer: dense, multi-species mangrove belts raised right inside village nurseries.",
+  "key_highlights": [
+    "Joint Forest Management Committees and women’s self-help groups nurture native mangrove saplings—such as Avicennia, Bruguiera, and Rhizophora—along vulnerable mudflats.",
+    "Dense mangrove root networks absorb storm-surge wave energy, trap river silt, and stabilize eroding island embankments far more sustainably than bare mud walls.",
+    "Community nurseries generate seasonal local wages for women islanders while protecting farmland and freshwater ponds from saltwater flooding.",
+    "India’s MISHTI (Mangrove Initiative for Shoreline Habitats & Tangible Incomes) programme aligns public funding with coastal community stewardship."
+  ],
+  "sections": [
+    {
+      "heading": "When Concrete and Mud Walls Are Not Enough",
+      "body": "In an active tidal delta crisscrossed by hundreds of creeks, rigid embankments frequently crack under surging monsoon tides and tropical cyclones. Once saltwater pours onto agricultural plots, soil salinity can suppress paddy yields for multiple seasons, forcing families into distress migration."
+    },
+    {
+      "heading": "Women-Led Nurseries on the Mudflats",
+      "body": "Working alongside the West Bengal Forest Department and grassroots conservation NGOs, local women collect floating mangrove propagules during low tide, tend polybag nurseries on village margins, and transplant saplings in staggered tidal zones. Survival rates rise sharply when villagers themselves monitor grazing protection and tidal siltation."
+    },
+    {
+      "heading": "Ecology Tied Directly to Livelihood Security",
+      "body": "Healthy mangroves do more than soften cyclone winds—their tangled submerged roots shelter juvenile fish, crabs, and prawns that sustain coastal fishing households. For island communities on the frontline of climate change, every acre of restored mangrove forest is both a storm barrier and a living food bank."
+    }
+  ],
+  "impact_metrics": [
+    {
+      "value": "4,200+ km²",
+      "label": "Indian Sundarbans Mangrove Ecosystem"
+    },
+    {
+      "value": "Multi-Species",
+      "label": "Native Tidal Buffer Restoration"
+    },
+    {
+      "value": "Women-Led",
+      "label": "Village Mangrove Nursery Collectives"
+    }
+  ],
+  "primary_sources": [
+    {
+      "name": "West Bengal Forest Department — Sundarban Biosphere Reserve",
+      "url": "https://www.sundarbanbiosphere.org/"
+    },
+    {
+      "name": "PIB India — MISHTI Coastal Mangrove Initiative",
+      "url": "https://pib.gov.in/PressReleaseIframePage.aspx?PRID=1929945"
+    }
+  ],
+  "tags": [
+    "Sundarbans",
+    "West Bengal",
+    "Mangroves",
+    "Climate Resilience",
+    "Ground Report"
+  ],
+  "verified_independent_source": true
+}
