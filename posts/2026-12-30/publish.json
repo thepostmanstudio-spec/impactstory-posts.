@@ -73,14 +73,23 @@
       "media_origin": "ddnews_primary_photo",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned",
+      "status": "published",
       "qa_gate": {
         "passed": true,
         "segment": "CSR_IMPACT",
         "ocr_engine": "tesseract-ocr",
         "issues": []
       },
-      "segment": "CSR_IMPACT"
+      "segment": "CSR_IMPACT",
+      "post_ids": {
+        "instagram": "18235555366331192",
+        "facebook": "1537359822783407_122115654537569746"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/p/DhkHvhJlf_I/",
+        "facebook": "https://www.facebook.com/1537359822783407_122115654537569746"
+      },
+      "published_at": "2026-12-30T13:01:17+05:30"
     },
     {
       "id": "story_mid",
