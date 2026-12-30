@@ -292,6 +292,54 @@ def format_x_post(item: dict[str, Any]) -> str:
     return f"{body}{suffix}"[:280]
 
 
+def publish_linkedin_via_make(item: dict[str, Any], webhook_url: str) -> tuple[str, str]:
+    """Send a verified @theimpactstory post payload to Make.com Custom Webhook for LinkedIn Company Page."""
+    itype = str(item.get("type") or "")
+    media: list[str] = list(item.get("media") or [])
+    if itype == "story":
+        return "skipped", "story (not applicable on LinkedIn)"
+    if not media:
+        raise MetaGraphError(f"No media URLs provided for Make.com LinkedIn {itype} item {item.get('id')}.")
+
+    commentary = format_linkedin_post(item)
+    title = (
+        str(item.get("yt_title") or "").replace("#Shorts", "").strip()
+        or commentary.splitlines()[0].strip()
+        or "The Impact Story"
+    )[:100]
+    make_type = "video" if itype == "reel" else "image"
+    payload = {
+        "brand": f"@{LOCKED_IG_USERNAME}",
+        "company_slug": LOCKED_LINKEDIN_COMPANY_SLUG,
+        "item_id": str(item.get("id") or ""),
+        "slot": str(item.get("slot") or ""),
+        "type": make_type,
+        "original_type": itype,
+        "title": title,
+        "commentary": commentary,
+        "media_url": media[0],
+        "media_urls": media,
+        "city": str(item.get("city") or ""),
+        "state": str(item.get("state") or ""),
+    }
+    resp = requests.post(
+        webhook_url,
+        json=payload,
+        headers={"User-Agent": "TheImpactStoryPublisher/1.0"},
+        timeout=45,
+    )
+    if not resp.ok:
+        raise MetaGraphError(f"Make.com LinkedIn webhook HTTP {resp.status_code}: {resp.text[:300]}")
+    pid = f"make_{item.get('id', 'post')}_{int(time.time())}"
+    try:
+        j = resp.json()
+        if isinstance(j, dict) and j.get("id"):
+            pid = str(j["id"])
+    except Exception:
+        pass
+    return pid, f"https://www.linkedin.com/company/{LOCKED_LINKEDIN_COMPANY_SLUG}/"
+
+
 class ComposioPublisher:
     """Publishes strictly to @theimpactstory (Instagram + FB Page + YouTube) via Composio Connect MCP."""
 
@@ -1606,19 +1654,23 @@ def run_publisher(
                         continue
                     pid, link = publisher.publish_youtube(item)
                 elif net == "linkedin":
-                    if not isinstance(publisher, ComposioPublisher):
-                        print(f"SKIPPED {handle} {item_id} on linkedin (requires Composio backend).")
-                        continue
-                    if not active_toolkits.get("linkedin", False):
-                        print(f"SKIPPED {handle} {item_id} on linkedin (Composio LinkedIn connection not active yet).")
-                        continue
-                    if not publisher.li_org_id:
-                        print(
-                            f"SKIPPED {handle} {item_id} on linkedin "
-                            "(LOCKED_LINKEDIN_ORG_ID not set — personal profile posting is disabled)."
-                        )
-                        continue
-                    pid, link = publisher.publish_linkedin(item)
+                    make_li_url = os.getenv("MAKE_LINKEDIN_WEBHOOK_URL", "").strip()
+                    if make_li_url:
+                        pid, link = publish_linkedin_via_make(item, make_li_url)
+                    else:
+                        if not isinstance(publisher, ComposioPublisher):
+                            print(f"SKIPPED {handle} {item_id} on linkedin (set MAKE_LINKEDIN_WEBHOOK_URL or Composio org lock).")
+                            continue
+                        if not active_toolkits.get("linkedin", False):
+                            print(f"SKIPPED {handle} {item_id} on linkedin (Composio LinkedIn connection not active yet).")
+                            continue
+                        if not publisher.li_org_id:
+                            print(
+                                f"SKIPPED {handle} {item_id} on linkedin "
+                                "(set MAKE_LINKEDIN_WEBHOOK_URL or LOCKED_LINKEDIN_ORG_ID — personal profile posting is disabled)."
+                            )
+                            continue
+                        pid, link = publisher.publish_linkedin(item)
                 elif net in ("x", "twitter"):
                     if not isinstance(publisher, ComposioPublisher):
                         print(f"SKIPPED {handle} {item_id} on {net} (requires Composio backend).")
