@@ -32,7 +32,7 @@
       "media_origin": "ngo_official_photo",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned",
+      "status": "published",
       "consent_check_required": false,
       "consent_approved": true,
       "qa_gate": {
@@ -41,7 +41,16 @@
         "ocr_engine": "tesseract-ocr",
         "issues": []
       },
-      "segment": "CHANGEMAKERS"
+      "segment": "CHANGEMAKERS",
+      "post_ids": {
+        "instagram": "17967534648000214",
+        "facebook": "1537359822783407_122115609849569746"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/p/DhjsX_CIUXB/",
+        "facebook": "https://www.facebook.com/1537359822783407_122115609849569746"
+      },
+      "published_at": "2026-12-30T09:02:17+05:30"
     },
     {
       "id": "p2",
