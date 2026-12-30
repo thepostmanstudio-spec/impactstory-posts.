@@ -1,0 +1,276 @@
+{
+  "date": "2026-12-31",
+  "weekday": "Thursday",
+  "language": "hinglish",
+  "layout": "1080x1350 plain white editorial",
+  "series": "Before→After Transformation",
+  "slot_matrix": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "title": "5-Slide Before→After Carousel",
+      "category": "before_after_transformation",
+      "voice_style": "surprising_number"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "title": "Free Skill Program Card",
+      "category": "free_skill_program",
+      "voice_style": "relatable_question"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "title": "Sustainability Tip Story",
+      "category": "sustainability_tip",
+      "voice_style": ""
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "title": "Corporate CSR Spotlight Reel",
+      "category": "corporate_csr_spotlight",
+      "voice_style": "direct_storytelling"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "title": "NEW REEL Story",
+      "category": "reel_promo",
+      "voice_style": ""
+    }
+  ],
+  "posting": "auto-publish dynamically every 30m at 09:00 / 13:00 / 16:30 / 19:00 / 20:30 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "status": "planned",
+      "format": "carousel",
+      "category": "before_after_transformation",
+      "voice_style": "surprising_number",
+      "pillar": "5-slide visual journey (Before -> Action -> Numbers -> Today) of an Indian village, lake, school, or livelihood transformed",
+      "tag": "BEFORE AFTER TRANSFORMATION",
+      "headline": "Sikkim Ke In 21 Snow Leopards Ki Kahani",
+      "body": "State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+      "person": "Local conservation committees and forest guards",
+      "supporter": "WWF-India",
+      "city": "Gangtok",
+      "state": "Sikkim",
+      "place": "Gangtok, Sikkim",
+      "instagram_location_tag": "Gangtok, Sikkim",
+      "accounts_to_tag": [
+        "@wwf_india"
+      ],
+      "programme": "Snow Leopard Population Assessment and Community Conservation",
+      "facts": [
+        "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain.",
+        "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye.",
+        "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+      ],
+      "organization_handles": [
+        "@wwf_india"
+      ],
+      "photo_credit": "Photo: WWF-India / Mongabay",
+      "source": "Mongabay-India",
+      "source_urls": [
+        "https://india.mongabay.com/2026/12/snow-leopard-conservation-in-sikkim-thrives-on-science-and-local-governance/"
+      ],
+      "media_origin": "source_article",
+      "consent_check_required": false,
+      "hold_reason": "",
+      "single_source_warning": false,
+      "caption": "21 snow leopards! Sikkim ke pahaadon mein WWF-India aur State Forest Department ki community-led partnership ne wildlife conservation ki ek nayi misaal kayam ki hai. Gangtok, Sikkim ke in durgam ilaqon mein scientific monitoring se leopards ki population ab behad surakshit hai. Kya aapko pata hai ki local communities kaise wild animals ki raksha mein aage aa rahi hain? Apne vichar neeche comments mein bataiye! #TheImpactStory #CSRIndia #SnowLeopard #SikkimWildlife #Conservation #WWFIndia #GreenIndia",
+      "files": [
+        "p1_s1.png",
+        "p1_s2.png",
+        "p1_s3.png",
+        "p1_s4.png",
+        "p1_s5.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s5.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Photo: WWF-India / Mongabay",
+          "id": "original_web",
+          "url": "https://imgs.mongabay.com/wp-content/uploads/sites/30/2026/12/29000819/IMG_5613-scaled-e1798483153717.jpg",
+          "representative": false
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "time": "13:00",
+      "status": "planned",
+      "format": "poster",
+      "category": "free_skill_program",
+      "voice_style": "relatable_question",
+      "pillar": "Verified free vocational, digital, coding, or livelihood skill programme offered by an Indian foundation or CSR arm",
+      "tag": "FREE SKILL PROGRAM",
+      "headline": "School Students Ke Liye AI Education Program",
+      "body": "New Delhi Municipal Council (NDMC) ne school bacchon ke liye naya AI education aur digital literacy program shuru kiya hai.",
+      "person": "Delhi school students",
+      "supporter": "NDMC & Tech Partners",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "place": "New Delhi, Delhi",
+      "instagram_location_tag": "New Delhi, Delhi",
+      "accounts_to_tag": [
+        "@ndmc_official"
+      ],
+      "programme": "NDMC AI Education and Digital Literacy Initiative",
+      "facts": [
+        "NDMC ne school students ke liye artificial intelligence aur digital literacy training shuru ki hai.",
+        "Is program ka maksad young minds ko future-ready banana aur tech skills sikhana hai."
+      ],
+      "organization_handles": [],
+      "photo_credit": "Photo: NDMC / Representative",
+      "source": "ET Education",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMi8wFBVV95cUxNejJGcEd3cWliOUFGR0dZVjhJQ2NXY25uek5pOWJrR1ZtaEg0NGhaeV9FLU92RUx0WWI1dmlfSG1GblVlQnB5bEJOakZXdVplZG9JVVFxNTNOa2ttdlRVQUo5QVNIN2VnYkxyS0E5dnkzY050d1liOWxfWDRZOC0zN1BkZjZzSjBpYUQ0NEZ0NXRvejhCUVF6c3JZcjZwZjVjcTQ3d0pVQlBpenlLcUdGOWd0TW1hMlBZZnM5Zjh1NWdFT0lEUlN2ZW9kOXVlWnVpZU01WHJsVTU1R0RnLWh3MC1VVHd6b0pHM2Ixb2p2RjRlTDTSAfgBQVVfeXFMTkVDRmlEVG5TMUJfN05oQmxMYlNZMTBReWJzWVNlTHZMX1hENE1GWTFoM3AydnBaWTVMRC13dDFJaEV2cDZMeHdWcm9IM1pnRWhRTktfTFpRUnp5OGFYMzBYSDZKdXN5eDVkOTR5NjlqTEdHZHZLRFNHb041TmQ3TWRMSTJ1MVdVQXNLdUtQUU51NnhkbnZOS25vYjk3bFFMTEpsdlpUMGlrMWU2T095dXpOcFNQSW9Hd0NIa3JxQmdYQnJDeWE0R3hQeDNobUItQWQ0WTJrdTA4dDlrNnEyWEdEdmJnMWZNeG5ZWTFkc1UzV1piVnVmSTQ?oc=5"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "consent_check_required": true,
+      "hold_reason": "",
+      "caption": "Kya aapko lagta hai ki school ke dinon mein agar coding aur AI sikhne ko mil jaye, toh bachon ka future aur bright ho jayega? New Delhi, Delhi mein NDMC dwara shuru kiya gaya yeh naya AI education program school students ko digital literacy aur cutting-edge skills provide kar raha hai. Aapke school mein aise modern courses hone chahiye kya? Apne vichar comment mein share karein aur kisi student ko tag karein! #TheImpactStory #CSRIndia #AIEducation #DigitalLiteracy #NewDelhi #FutureReady #SkillIndia",
+      "files": [
+        "p2.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:Delhi, India, Khas Mahal 2, Red Fort.jpg)",
+          "id": "wm_103940793",
+          "url": "https://commons.wikimedia.org/wiki/File:Delhi,_India,_Khas_Mahal_2,_Red_Fort.jpg",
+          "representative": false
+        }
+      ]
+    }
+  ],
+  "afternoon_story": {
+    "id": "story_mid",
+    "time": "16:30",
+    "category": "sustainability_tip",
+    "story_kind": "tip",
+    "file": "story_mid.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/story_mid.png",
+    "headline": "Ghar Par Zero-Waste Kitchen Habits Apnaane Ke 3 Asaan Steps",
+    "options": [
+      "1. Kitchen waste se compost banayein",
+      "2. Single-use plastic bags ka use band karein",
+      "3. Water leakage ko turant fix karein"
+    ]
+  },
+  "reel_today": {
+    "time": "19:00",
+    "status": "planned",
+    "category": "corporate_csr_spotlight",
+    "voice_style": "direct_storytelling",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 24.3,
+    "engine": "automation/reel_renderer.py",
+    "layout_id": "editorial_v2_seamless_pip",
+    "segment": "PRO_PLANET",
+    "include_logo_outro": false,
+    "topic": "Community-Led Climate Adaptation Federation by NGOs in India",
+    "person": "Grassroots NGO leaders and climate workers",
+    "supporter": "National Climate Adaptation Federation",
+    "city": "New Delhi",
+    "state": "Delhi",
+    "instagram_location_tag": "New Delhi, Delhi",
+    "accounts_to_tag": [
+      "@the_hindu"
+    ],
+    "hook": "Climate change se ladne ke liye desh bhar ke NGOs ek saath aa gaye hain!",
+    "beats": {
+      "problem": "Badalte mausam aur extreme weather conditions ki wajah se gramin kisanon aur local communities ki ajeevika par bada khatra mandra raha tha.",
+      "turning_point": "Desh ke kai pramukh NGOs ne milkar ek nayi federation banayi hai jo climate adaptation aur sustainable farming par zameen par kaam kar rahi hai.",
+      "result": "Ab hazaron parivaron ko disaster resilience aur climate-smart farming ki training mil rahi hai jisse unka bhavishya surakshit ho raha hai.",
+      "question": "Kya aapke ilaake mein bhi climate awareness ke liye koi initiative chal raha hai?"
+    },
+    "facts": [
+      "Desh ke kai NGOs ne milkar climate change adaptation ke liye ek national federation banayi hai.",
+      "Yeh initiative extreme weather se nipatne ke liye local communities ko empower karta hai."
+    ],
+    "organization_handles": [],
+    "source": "The Hindu",
+    "source_urls": [
+      "https://news.google.com/rss/articles/CBMivwFBVV95cUxPU0VKdW1Lbk9lU3JXbGpsMHE3UFhyNVZ6ZnhfVi1CMTBXTGQ2bDJZNG5MVWo2M3RPanRzVm9LTkRtTnZIUlh5LVRsTXRsbGFiZzY3cEpldmhJWkRmQS1kRlV1Z1JIZHRtek92UWlXU3otV1hkclExcWZENml6MkFXVHhBN2pyVFpWWjRVUEZoNGJINFIzbHFNb2p1ZkdwSUl5dnJUZEp4TWMtTk5IeWdQUTJUZ2NvZlJHc1dVRFBDNNIBxgFBVV95cUxOTVlmcGc5TFV6cjc0aVdsOTNEeF9vWU1QZzQyZWt2MXJwQm1EZV81bktSTHllVG1CblI1Vzd2QWQ0UU1BRU1VY1FadzI2SUpPMXVBbXljRWxqaDA0M0ZDN0ZkazlYWGk2YVkzdlJoOVNVZTBJeUYybVI1VlNoMFN0SE1Vb19CZlBEYUxVUlBXRnVfczVNZ3lRRlRaMXZjMmpHSFo5eDJNcnRmQ2ZINlVqN1M3VzFmRmNVR2d6SjJ5YTFYcE1HUGc?oc=5"
+    ],
+    "media_origin": "wikimedia_real_photos",
+    "consent_check_required": false,
+    "hold_reason": "",
+    "voiceover": {
+      "voice": "Ahmed (k7nOSUCadIEwB6fdJmbw)",
+      "why": "Professional and authoritative tone suited for national environmental coalitions and policy shifts.",
+      "picked": "Picked take 1 of 2 (23.0 s, 65 timed words).",
+      "file": "media/2026-12-31/vo1_ahmed.mp3",
+      "script": "Climate change se ladne ke liye desh bhar ke NGOs ek saath aa gaye hain. Badalte mausam ki wajah se gramin kisanon ki ajeevika sankat mein thi. Tab kai NGOs ne milkar ek nayi federation banayi jo zameen par climate adaptation par kaam kar rahi hai. Isse hazaron parivaron ko climate-smart training mil rahi hai. Kya aapke ilaake mein bhi aisi koshish ho rahi hai?"
+    },
+    "music_bed_id": "celebrate_pulse",
+    "music": "Upbeat A-major celebratory rhythm + crisp piano chords (108 bpm)",
+    "footage": [
+      "Wikimedia Commons (File:Birds, People & Open Knowledge, A Community-led Avian Conservation Initiative DSC 6858.jpg)",
+      "Wikimedia Commons (File:Birds, People & Open Knowledge, A Community-led Avian Conservation Initiative DSC 6860.jpg)",
+      "Wikimedia Commons (File:Birds, People & Open Knowledge, A Community-led Avian Conservation Initiative DSC 6862.jpg)",
+      "Wikimedia Commons (File:Birds, People & Open Knowledge, A Community-led Avian Conservation Initiative DSC 6865.jpg)",
+      "Wikimedia Commons (File:Birds, People & Open Knowledge, A Community-led Avian Conservation Initiative DSC 6870.jpg)"
+    ],
+    "caption": "New Delhi, Delhi mein desh bhar ke NGOs ne milkar climate change adaptation ke liye ek shandar federation banayi hai. Badalte mausam aur extreme weather ke dauran yeh coalition gramin kisanon aur vulnerable communities ko zameen par zaroori sahayata aur training de rahi hai. Zameen par ho rahe is badlav ke baare mein aapka kya kehna hai? Neeche comment karke batayein! #TheImpactStory #CSRIndia #ClimateAction #NGOs #SustainableFuture #GreenIndia #NewDelhi"
+  },
+  "story": {
+    "time": "20:30",
+    "status": "planned",
+    "category": "reel_promo",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/story.png",
+    "what": "Reel cover framed cleanly on plain white Story card"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1350,
+      "slides": 5,
+      "type": "carousel"
+    },
+    "p2": {
+      "width": 1080,
+      "height": 1350,
+      "type": "image"
+    },
+    "story_mid": {
+      "width": 1080,
+      "height": 1920,
+      "kind": "tip"
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 24.3,
+      "video_duration_s": 24.3,
+      "audio_duration_s": 24.29,
+      "audio_sync_ok": true,
+      "size_mb": 4.77,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}

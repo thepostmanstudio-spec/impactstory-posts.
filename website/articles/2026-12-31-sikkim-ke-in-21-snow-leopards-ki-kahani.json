@@ -1,0 +1,54 @@
+{
+  "id": "2026-12-31-sikkim-ke-in-21-snow-leopards-ki-kahani",
+  "slug": "sikkim-ke-in-21-snow-leopards-ki-kahani",
+  "type": "web_article",
+  "published_date": "2026-12-31",
+  "featured": true,
+  "category_key": "CHANGEMAKERS",
+  "category_label": "CHANGEMAKERS",
+  "category_color": "#0F6B50",
+  "cta": "Share this story with someone building grassroots India.",
+  "headline": "Sikkim Ke In 21 Snow Leopards Ki Kahani",
+  "subheadline": "State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+  "city": "Gangtok",
+  "state": "Sikkim",
+  "location": "Gangtok, Sikkim",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
+  "photo_credit": "Photo: WWF-India / Mongabay",
+  "lead_paragraph": "In Gangtok, Sikkim, Local conservation committees and forest guards — supported by WWF-India — are demonstrating how focused grassroots execution creates measurable, lasting change. State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+  "key_highlights": [
+    "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain.",
+    "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye.",
+    "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+  ],
+  "sections": [
+    {
+      "heading": "The Reality on the Ground",
+      "body": "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain."
+    },
+    {
+      "heading": "How the Initiative Works",
+      "body": "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye."
+    },
+    {
+      "heading": "Verified Impact & Why It Matters",
+      "body": "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+    }
+  ],
+  "impact_metrics": [],
+  "primary_sources": [
+    {
+      "name": "Mongabay-India",
+      "url": "https://india.mongabay.com/2026/12/snow-leopard-conservation-in-sikkim-thrives-on-science-and-local-governance/"
+    }
+  ],
+  "tags": [
+    "Changemakers",
+    "Gangtok",
+    "Sikkim",
+    "WWF-India"
+  ],
+  "verified_independent_source": true
+}

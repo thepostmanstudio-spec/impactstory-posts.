@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-30T11:10:18Z",
+  "generated_at_utc": "2026-12-30T11:46:46Z",
   "site": {
     "name": "The Impact Story",
     "handle": "@theimpactstory",
@@ -83,6 +83,113 @@
     }
   ],
   "web_articles": [
+    {
+      "id": "2026-12-31-sikkim-ke-in-21-snow-leopards-ki-kahani",
+      "slug": "sikkim-ke-in-21-snow-leopards-ki-kahani",
+      "type": "web_article",
+      "published_date": "2026-12-31",
+      "featured": true,
+      "category_key": "CHANGEMAKERS",
+      "category_label": "CHANGEMAKERS",
+      "category_color": "#0F6B50",
+      "cta": "Share this story with someone building grassroots India.",
+      "headline": "Sikkim Ke In 21 Snow Leopards Ki Kahani",
+      "subheadline": "State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+      "city": "Gangtok",
+      "state": "Sikkim",
+      "location": "Gangtok, Sikkim",
+      "author": "Impact Story Editorial Desk",
+      "read_time_minutes": 2,
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
+      "photo_credit": "Photo: WWF-India / Mongabay",
+      "lead_paragraph": "In Gangtok, Sikkim, Local conservation committees and forest guards — supported by WWF-India — are demonstrating how focused grassroots execution creates measurable, lasting change. State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+      "key_highlights": [
+        "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain.",
+        "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye.",
+        "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+      ],
+      "sections": [
+        {
+          "heading": "The Reality on the Ground",
+          "body": "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain."
+        },
+        {
+          "heading": "How the Initiative Works",
+          "body": "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye."
+        },
+        {
+          "heading": "Verified Impact & Why It Matters",
+          "body": "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+        }
+      ],
+      "impact_metrics": [],
+      "primary_sources": [
+        {
+          "name": "Mongabay-India",
+          "url": "https://india.mongabay.com/2026/12/snow-leopard-conservation-in-sikkim-thrives-on-science-and-local-governance/"
+        }
+      ],
+      "tags": [
+        "Changemakers",
+        "Gangtok",
+        "Sikkim",
+        "WWF-India"
+      ],
+      "verified_independent_source": true
+    },
+    {
+      "id": "2026-12-31-school-students-ke-liye-ai-education-program",
+      "slug": "school-students-ke-liye-ai-education-program",
+      "type": "web_article",
+      "published_date": "2026-12-31",
+      "featured": false,
+      "category_key": "CHANGEMAKERS",
+      "category_label": "CHANGEMAKERS",
+      "category_color": "#0F6B50",
+      "cta": "Share this story with someone building grassroots India.",
+      "headline": "School Students Ke Liye AI Education Program",
+      "subheadline": "New Delhi Municipal Council (NDMC) ne school bacchon ke liye naya AI education aur digital literacy program shuru kiya hai.",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "location": "New Delhi, Delhi",
+      "author": "Impact Story Editorial Desk",
+      "read_time_minutes": 2,
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png",
+      "photo_credit": "Photo: NDMC / Representative",
+      "lead_paragraph": "In New Delhi, Delhi, Delhi school students — supported by NDMC & Tech Partners — are demonstrating how focused grassroots execution creates measurable, lasting change. New Delhi Municipal Council (NDMC) ne school bacchon ke liye naya AI education aur digital literacy program shuru kiya hai.",
+      "key_highlights": [
+        "NDMC ne school students ke liye artificial intelligence aur digital literacy training shuru ki hai.",
+        "Is program ka maksad young minds ko future-ready banana aur tech skills sikhana hai."
+      ],
+      "sections": [
+        {
+          "heading": "The Reality on the Ground",
+          "body": "NDMC ne school students ke liye artificial intelligence aur digital literacy training shuru ki hai."
+        },
+        {
+          "heading": "How the Initiative Works",
+          "body": "Is program ka maksad young minds ko future-ready banana aur tech skills sikhana hai."
+        },
+        {
+          "heading": "Verified Impact & Why It Matters",
+          "body": "Verified primary records from ET Education highlight consistent on-ground progress across New Delhi, Delhi."
+        }
+      ],
+      "impact_metrics": [],
+      "primary_sources": [
+        {
+          "name": "ET Education",
+          "url": "https://news.google.com/rss/articles/CBMi8wFBVV95cUxNejJGcEd3cWliOUFGR0dZVjhJQ2NXY25uek5pOWJrR1ZtaEg0NGhaeV9FLU92RUx0WWI1dmlfSG1GblVlQnB5bEJOakZXdVplZG9JVVFxNTNOa2ttdlRVQUo5QVNIN2VnYkxyS0E5dnkzY050d1liOWxfWDRZOC0zN1BkZjZzSjBpYUQ0NEZ0NXRvejhCUVF6c3JZcjZwZjVjcTQ3d0pVQlBpenlLcUdGOWd0TW1hMlBZZnM5Zjh1NWdFT0lEUlN2ZW9kOXVlWnVpZU01WHJsVTU1R0RnLWh3MC1VVHd6b0pHM2Ixb2p2RjRlTDTSAfgBQVVfeXFMTkVDRmlEVG5TMUJfN05oQmxMYlNZMTBReWJzWVNlTHZMX1hENE1GWTFoM3AydnBaWTVMRC13dDFJaEV2cDZMeHdWcm9IM1pnRWhRTktfTFpRUnp5OGFYMzBYSDZKdXN5eDVkOTR5NjlqTEdHZHZLRFNHb041TmQ3TWRMSTJ1MVdVQXNLdUtQUU51NnhkbnZOS25vYjk3bFFMTEpsdlpUMGlrMWU2T095dXpOcFNQSW9Hd0NIa3JxQmdYQnJDeWE0R3hQeDNobUItQWQ0WTJrdTA4dDlrNnEyWEdEdmJnMWZNeG5ZWTFkc1UzV1piVnVmSTQ?oc=5"
+        }
+      ],
+      "tags": [
+        "Changemakers",
+        "New Delhi",
+        "Delhi",
+        "NDMC & Tech Partners"
+      ],
+      "verified_independent_source": true
+    },
     {
       "id": "2026-12-30-kuppam-172-barren-acres-rural-india-science-hub",
       "slug": "kuppam-172-barren-acres-rural-india-science-hub",
@@ -600,6 +707,110 @@
     }
   ],
   "instagram_converted": [
+    {
+      "id": "ig-2026-12-31-p1",
+      "date": "2026-12-31",
+      "slot": "09:00",
+      "format": "carousel",
+      "layout_id": "",
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "headline": "Sikkim Ke In 21 Snow Leopards Ki Kahani",
+      "web_summary": "21 snow leopards! Sikkim ke pahaadon mein WWF-India aur State Forest Department ki community-led partnership ne wildlife conservation ki ek nayi misaal kayam ki hai. Gangtok, Sikkim ke in durgam ilaqon mein scientific monitoring se leopards ki population ab behad surakshit hai. Kya aapko pata hai ki local communities kaise wild animals ki raksha mein aage aa rahi hain? Apne vichar neeche comments mein bataiye!",
+      "full_web_copy": "21 snow leopards! Sikkim ke pahaadon mein WWF-India aur State Forest Department ki community-led partnership ne wildlife conservation ki ek nayi misaal kayam ki hai. Gangtok, Sikkim ke in durgam ilaqon mein scientific monitoring se leopards ki population ab behad surakshit hai. Kya aapko pata hai ki local communities kaise wild animals ki raksha mein aage aa rahi hain? Apne vichar neeche comments mein bataiye!",
+      "city": "Gangtok",
+      "state": "Sikkim",
+      "location": "Gangtok, Sikkim",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
+      "web_gallery": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s5.png"
+      ],
+      "video_url": "",
+      "source_name": "Mongabay-India",
+      "source_url": "https://india.mongabay.com/2026/12/snow-leopard-conservation-in-sikkim-thrives-on-science-and-local-governance/",
+      "photo_credit": "Photo: WWF-India / Mongabay",
+      "tags": [
+        "TheImpactStory",
+        "CSRIndia",
+        "SnowLeopard",
+        "SikkimWildlife",
+        "Conservation",
+        "WWFIndia"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
+    {
+      "id": "ig-2026-12-31-p2",
+      "date": "2026-12-31",
+      "slot": "13:00",
+      "format": "image",
+      "layout_id": "",
+      "category_key": "CHANGEMAKERS",
+      "category_label": "CHANGEMAKERS",
+      "category_color": "#0F6B50",
+      "headline": "School Students Ke Liye AI Education Program",
+      "web_summary": "Kya aapko lagta hai ki school ke dinon mein agar coding aur AI sikhne ko mil jaye, toh bachon ka future aur bright ho jayega? New Delhi, Delhi mein NDMC dwara shuru kiya gaya yeh naya AI education program school students ko digital literacy aur cutting-edge skills provide kar raha hai. Aapke school mein aise modern courses hone chahiye kya? Apne vichar comment mein share karein aur kisi student ko tag karein!",
+      "full_web_copy": "Kya aapko lagta hai ki school ke dinon mein agar coding aur AI sikhne ko mil jaye, toh bachon ka future aur bright ho jayega? New Delhi, Delhi mein NDMC dwara shuru kiya gaya yeh naya AI education program school students ko digital literacy aur cutting-edge skills provide kar raha hai. Aapke school mein aise modern courses hone chahiye kya? Apne vichar comment mein share karein aur kisi student ko tag karein!",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "location": "New Delhi, Delhi",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png",
+      "web_gallery": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png"
+      ],
+      "video_url": "",
+      "source_name": "ET Education",
+      "source_url": "https://news.google.com/rss/articles/CBMi8wFBVV95cUxNejJGcEd3cWliOUFGR0dZVjhJQ2NXY25uek5pOWJrR1ZtaEg0NGhaeV9FLU92RUx0WWI1dmlfSG1GblVlQnB5bEJOakZXdVplZG9JVVFxNTNOa2ttdlRVQUo5QVNIN2VnYkxyS0E5dnkzY050d1liOWxfWDRZOC0zN1BkZjZzSjBpYUQ0NEZ0NXRvejhCUVF6c3JZcjZwZjVjcTQ3d0pVQlBpenlLcUdGOWd0TW1hMlBZZnM5Zjh1NWdFT0lEUlN2ZW9kOXVlWnVpZU01WHJsVTU1R0RnLWh3MC1VVHd6b0pHM2Ixb2p2RjRlTDTSAfgBQVVfeXFMTkVDRmlEVG5TMUJfN05oQmxMYlNZMTBReWJzWVNlTHZMX1hENE1GWTFoM3AydnBaWTVMRC13dDFJaEV2cDZMeHdWcm9IM1pnRWhRTktfTFpRUnp5OGFYMzBYSDZKdXN5eDVkOTR5NjlqTEdHZHZLRFNHb041TmQ3TWRMSTJ1MVdVQXNLdUtQUU51NnhkbnZOS25vYjk3bFFMTEpsdlpUMGlrMWU2T095dXpOcFNQSW9Hd0NIa3JxQmdYQnJDeWE0R3hQeDNobUItQWQ0WTJrdTA4dDlrNnEyWEdEdmJnMWZNeG5ZWTFkc1UzV1piVnVmSTQ?oc=5",
+      "photo_credit": "Photo: NDMC / Representative",
+      "tags": [
+        "TheImpactStory",
+        "CSRIndia",
+        "AIEducation",
+        "DigitalLiteracy",
+        "NewDelhi",
+        "FutureReady"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
+    {
+      "id": "ig-2026-12-31-reel",
+      "date": "2026-12-31",
+      "slot": "19:00",
+      "format": "reel",
+      "layout_id": "editorial_v2_seamless_pip",
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "headline": "Climate change se ladne ke liye desh bhar ke NGOs ek saath aa gaye hain!",
+      "web_summary": "New Delhi, Delhi mein desh bhar ke NGOs ne milkar climate change adaptation ke liye ek shandar federation banayi hai. Badalte mausam aur extreme weather ke dauran yeh coalition gramin kisanon aur vulnerable communities ko zameen par zaroori sahayata aur training de rahi hai. Zameen par ho rahe is badlav ke baare mein aapka kya kehna hai? Neeche comment karke batayein!",
+      "full_web_copy": "New Delhi, Delhi mein desh bhar ke NGOs ne milkar climate change adaptation ke liye ek shandar federation banayi hai. Badalte mausam aur extreme weather ke dauran yeh coalition gramin kisanon aur vulnerable communities ko zameen par zaroori sahayata aur training de rahi hai. Zameen par ho rahe is badlav ke baare mein aapka kya kehna hai? Neeche comment karke batayein!",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "location": "New Delhi, Delhi",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/reel_cover.png",
+      "web_gallery": [],
+      "video_url": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/reel.mp4",
+      "source_name": "The Hindu",
+      "source_url": "https://news.google.com/rss/articles/CBMivwFBVV95cUxPU0VKdW1Lbk9lU3JXbGpsMHE3UFhyNVZ6ZnhfVi1CMTBXTGQ2bDJZNG5MVWo2M3RPanRzVm9LTkRtTnZIUlh5LVRsTXRsbGFiZzY3cEpldmhJWkRmQS1kRlV1Z1JIZHRtek92UWlXU3otV1hkclExcWZENml6MkFXVHhBN2pyVFpWWjRVUEZoNGJINFIzbHFNb2p1ZkdwSUl5dnJUZEp4TWMtTk5IeWdQUTJUZ2NvZlJHc1dVRFBDNNIBxgFBVV95cUxOTVlmcGc5TFV6cjc0aVdsOTNEeF9vWU1QZzQyZWt2MXJwQm1EZV81bktSTHllVG1CblI1Vzd2QWQ0UU1BRU1VY1FadzI2SUpPMXVBbXljRWxqaDA0M0ZDN0ZkazlYWGk2YVkzdlJoOVNVZTBJeUYybVI1VlNoMFN0SE1Vb19CZlBEYUxVUlBXRnVfczVNZ3lRRlRaMXZjMmpHSFo5eDJNcnRmQ2ZINlVqN1M3VzFmRmNVR2d6SjJ5YTFYcE1HUGc?oc=5",
+      "photo_credit": "The Hindu",
+      "tags": [
+        "TheImpactStory",
+        "CSRIndia",
+        "ClimateAction",
+        "NGOs",
+        "SustainableFuture",
+        "GreenIndia"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
     {
       "id": "ig-2026-12-30-p1",
       "date": "2026-12-30",

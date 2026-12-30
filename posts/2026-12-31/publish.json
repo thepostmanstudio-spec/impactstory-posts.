@@ -1,0 +1,131 @@
+{
+  "date": "2026-12-31",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST) and status is 'planned' (direct auto-release without manual approval).",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "before_after_transformation",
+      "type": "carousel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s5.png"
+      ],
+      "caption": "21 snow leopards! Sikkim ke pahaadon mein WWF-India aur State Forest Department ki community-led partnership ne wildlife conservation ki ek nayi misaal kayam ki hai. Gangtok, Sikkim ke in durgam ilaqon mein scientific monitoring se leopards ki population ab behad surakshit hai. Kya aapko pata hai ki local communities kaise wild animals ki raksha mein aage aa rahi hain? Apne vichar neeche comments mein bataiye! #TheImpactStory #CSRIndia #SnowLeopard #SikkimWildlife #Conservation #WWFIndia #GreenIndia",
+      "city": "Gangtok",
+      "state": "Sikkim",
+      "instagram_location_tag": "Gangtok, Sikkim",
+      "accounts_to_tag": [
+        "@wwf_india"
+      ],
+      "media_origin": "source_article",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "free_skill_program",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png"
+      ],
+      "caption": "Kya aapko lagta hai ki school ke dinon mein agar coding aur AI sikhne ko mil jaye, toh bachon ka future aur bright ho jayega? New Delhi, Delhi mein NDMC dwara shuru kiya gaya yeh naya AI education program school students ko digital literacy aur cutting-edge skills provide kar raha hai. Aapke school mein aise modern courses hone chahiye kya? Apne vichar comment mein share karein aur kisi student ko tag karein! #TheImpactStory #CSRIndia #AIEducation #DigitalLiteracy #NewDelhi #FutureReady #SkillIndia",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "instagram_location_tag": "New Delhi, Delhi",
+      "accounts_to_tag": [
+        "@ndmc_official"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned",
+      "consent_check_required": true,
+      "consent_approved": true
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "sustainability_tip",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "corporate_csr_spotlight",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "New Delhi, Delhi mein desh bhar ke NGOs ne milkar climate change adaptation ke liye ek shandar federation banayi hai. Badalte mausam aur extreme weather ke dauran yeh coalition gramin kisanon aur vulnerable communities ko zameen par zaroori sahayata aur training de rahi hai. Zameen par ho rahe is badlav ke baare mein aapka kya kehna hai? Neeche comment karke batayein! #TheImpactStory #CSRIndia #ClimateAction #NGOs #SustainableFuture #GreenIndia #NewDelhi",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "instagram_location_tag": "New Delhi, Delhi",
+      "accounts_to_tag": [
+        "@the_hindu"
+      ],
+      "media_origin": "wikimedia_real_photos",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    }
+  ]
+}
