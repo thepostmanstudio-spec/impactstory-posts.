@@ -889,17 +889,16 @@ class ComposioPublisher:
             print(f"[YouTube] Playlist attach skipped (non-fatal): {exc}")
 
     def _resolve_linkedin_author(self) -> str:
-        """Resolve LinkedIn author URN: locked Company Page org URN when configured, else authenticated member URN."""
-        if self.li_org_id:
-            return f"urn:li:organization:{self.li_org_id}"
-        info = self._exec_tool("LINKEDIN_GET_MY_INFO", {})
-        sub = str(info.get("sub") or info.get("id") or (info.get("data") or {}).get("sub") or "").strip()
-        if not sub:
-            raise MetaGraphError(f"Could not resolve LinkedIn author URN (set LOCKED_LINKEDIN_ORG_ID): {info}")
-        return sub if sub.startswith("urn:li:") else f"urn:li:person:{sub}"
+        """Strictly resolve LinkedIn Company Page organization URN (personal profile posting is disabled)."""
+        if not self.li_org_id:
+            raise MetaGraphError(
+                "PAGE LOCK: LOCKED_LINKEDIN_ORG_ID is not set. "
+                "Personal LinkedIn profile posting is disabled; configure Company Page org ID first."
+            )
+        return f"urn:li:organization:{self.li_org_id}"
 
     def publish_linkedin(self, item: dict[str, Any]) -> tuple[str, str]:
-        """Publish to LinkedIn (PDF Document Carousel for p1, single image for p2, native video for reel)."""
+        """Publish strictly to LinkedIn Company Page (PDF Document Carousel for p1, single image for p2, native video for reel)."""
         itype = str(item.get("type") or "")
         media: list[str] = list(item.get("media") or [])
         if itype == "story":
@@ -922,16 +921,22 @@ class ComposioPublisher:
             if not video_urn:
                 raise MetaGraphError(f"LinkedIn video upload did not return a video_urn: {up}")
             res = self._exec_tool(
-                "LINKEDIN_CREATE_VIDEO_POST",
+                "LINKEDIN_CREATE_LINKED_IN_POST",
                 {
-                    "video_urn": video_urn,
+                    "author": author_urn,
                     "commentary": commentary,
-                    "title": str(item.get("yt_title") or "The Impact Story").replace("#Shorts", "").strip()[:100],
+                    "content": {
+                        "media": {
+                            "id": video_urn,
+                            "title": str(item.get("yt_title") or "The Impact Story").replace("#Shorts", "").strip()[:100],
+                        }
+                    },
                     "visibility": "PUBLIC",
+                    "lifecycleState": "PUBLISHED",
                 },
                 timeout_s=180,
             )
-            pid = str(res.get("id") or res.get("post_urn") or video_urn)
+            pid = str(res.get("id") or res.get("post_urn") or res.get("urn") or video_urn)
             return pid, f"https://www.linkedin.com/feed/update/{pid}/"
 
         if itype == "carousel":
@@ -1606,6 +1611,12 @@ def run_publisher(
                         continue
                     if not active_toolkits.get("linkedin", False):
                         print(f"SKIPPED {handle} {item_id} on linkedin (Composio LinkedIn connection not active yet).")
+                        continue
+                    if not publisher.li_org_id:
+                        print(
+                            f"SKIPPED {handle} {item_id} on linkedin "
+                            "(LOCKED_LINKEDIN_ORG_ID not set — personal profile posting is disabled)."
+                        )
                         continue
                     pid, link = publisher.publish_linkedin(item)
                 elif net in ("x", "twitter"):
