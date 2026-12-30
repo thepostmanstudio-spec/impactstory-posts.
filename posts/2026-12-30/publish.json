@@ -174,7 +174,16 @@
       "caption": "",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned"
+      "status": "published",
+      "post_ids": {
+        "instagram": "18014329478783075",
+        "facebook": "994499183593741"
+      },
+      "permalinks": {
+        "instagram": "story (no permalink)",
+        "facebook": "story (no permalink)"
+      },
+      "published_at": "2026-12-30T21:01:16+05:30"
     }
   ],
   "style_version": "editorial_v2"
