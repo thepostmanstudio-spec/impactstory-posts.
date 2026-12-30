@@ -39,7 +39,7 @@ from automation.config import (
     POSTS_DIR,
 )
 from automation.impact_story_rules import run_pre_publish_qa_gate
-from automation.notify import send_failure_alert, send_notification
+from automation.notify import send_failure_alert, send_notification, send_post_status_alert
 from automation.telegram_alerts import (
     check_item_local_assets,
     extract_item_topic,
@@ -696,14 +696,11 @@ def run_publisher(
             and not min_slot
         )
         if alert_if_missing or force_item_id or is_morning_check:
-            send_notification(
-                f"@theimpactstory publisher: missing kit ({target_date.isoformat()})",
-                [
-                    f"No publish.json found at posts/{target_date.isoformat()}/publish.json.",
-                    "Daily Kit Builder may have failed or not run yet — check Actions logs.",
-                ],
-                level="warning",
-                include_run_url=True,
+            send_post_status_alert(
+                ok=False,
+                post_type="Schedule",
+                topic=target_date.isoformat(),
+                error=f"Missing posts/{target_date.isoformat()}/publish.json",
             )
         return False
 
@@ -711,7 +708,7 @@ def run_publisher(
         doc = json.loads(pub_file.read_text(encoding="utf-8"))
     except Exception as exc:
         send_failure_alert(
-            f"@theimpactstory publisher FAILED ({target_date.isoformat()})",
+            f"publish.json ({target_date.isoformat()})",
             exc,
             [f"Stage: reading posts/{target_date.isoformat()}/publish.json"],
         )
@@ -724,7 +721,7 @@ def run_publisher(
         validate_impactstory_only_doc(doc, str(pub_file))
     except MetaGraphError as err:
         send_failure_alert(
-            f"@theimpactstory publisher BLOCKED ({target_date.isoformat()})",
+            f"Page lock ({target_date.isoformat()})",
             err,
             ["Stage: @theimpactstory page_lock validation"],
         )
@@ -754,7 +751,7 @@ def run_publisher(
         except Exception as exc:
             due_desc = ", ".join(f"{it['id']} ({it.get('slot', '?')})" for it in due_items)
             send_failure_alert(
-                f"@theimpactstory publisher AUTH/LOCK FAILED ({target_date.isoformat()} {now_ist.strftime('%H:%M IST')})",
+                f"Auth/lock ({due_desc})",
                 exc,
                 [
                     f"Due item(s): {due_desc}",
@@ -766,9 +763,7 @@ def run_publisher(
 
     changed = False
     had_errors = False
-    published_count = 0
-    failed_count = 0
-    summary_lines: list[str] = []
+    item_alerts: list[dict[str, Any]] = []
     date_dir = POSTS_DIR / target_date.isoformat()
     handle = f"@{LOCKED_IG_USERNAME}"
 
@@ -776,43 +771,44 @@ def run_publisher(
         item_id = item["id"]
         slot_str = str(item.get("slot") or "?")
         item_type = str(item.get("type") or "post")
-        topic = extract_item_topic(item)
+        topic = extract_item_topic(item, max_chars=65)
         urls = list(item.get("media", []))
         if item.get("cover"):
             urls.append(item["cover"])
 
         # 0. Safety & Ethics Gates (owner policy: proceed directly to release without manual approval holds)
         if item.get("ai_generated") is True and not item.get("editorial_carousel"):
-            msg = f"🚫 BLOCKED {item_id} ({slot_str} IST {item_type}): AI-generated images presented as real are disabled."
+            msg = f"BLOCKED {item_id} ({slot_str} IST {item_type}): AI-generated media disabled."
             print(msg)
-            summary_lines.append(msg)
             item["status"] = "hold"
             item["hold_reason"] = "Blocked: AI-generated media disabled."
             changed = True
+            item_alerts.append({"ok": False, "post_type": item_type, "topic": topic, "error": "AI-generated media disabled"})
             continue
 
         if item.get("is_repost") is True:
-            msg = f"🚫 BLOCKED {item_id} ({slot_str} IST {item_type}): reposted reels are disabled."
+            msg = f"BLOCKED {item_id} ({slot_str} IST {item_type}): reposted reels disabled."
             print(msg)
-            summary_lines.append(msg)
             item["status"] = "hold"
             item["hold_reason"] = "Blocked: reposted reels disabled."
             changed = True
+            item_alerts.append({"ok": False, "post_type": item_type, "topic": topic, "error": "Reposted reels disabled"})
             continue
 
         # 1. Verify local image/video assets exist in posts/ before calling external APIs
         missing_local = check_item_local_assets(item, date_dir=date_dir)
         if missing_local:
-            msg = (
-                f"🚨 MISSING ASSET in posts/ for {item_id} ({slot_str} IST {item_type} — {topic}): "
-                f"{', '.join(missing_local)}"
-            )
+            msg = f"MISSING ASSET for {item_id} ({slot_str} IST {item_type} — {topic}): {', '.join(missing_local)}"
             print(msg)
-            summary_lines.append(msg)
             item["last_error"] = {"missing_assets": missing_local}
             changed = True
             had_errors = True
-            failed_count += 1
+            item_alerts.append({
+                "ok": False,
+                "post_type": item_type,
+                "topic": topic,
+                "error": f"Missing file: {missing_local[0]}",
+            })
             continue
 
         # 1b. Run Pre-Publish QA Gate on @theimpactstory editorial carousels/posters when local PNGs exist
@@ -843,48 +839,47 @@ def run_publisher(
                     }
                     changed = True
                     if not qa_res.passed:
-                        msg = (
-                            f"🛑 QA GATE BLOCKED {item_id} ({slot_str} IST {item_type} — {topic}): "
-                            f"{'; '.join(qa_res.issues[:4])}"
-                        )
-                        print(msg)
-                        summary_lines.append(msg)
+                        issue_txt = "; ".join(qa_res.issues[:2])
+                        print(f"QA GATE BLOCKED {item_id} ({slot_str} IST {item_type} — {topic}): {issue_txt}")
                         item["status"] = "hold"
                         item["hold_reason"] = "Blocked by Pre-Publish QA Gate: " + "; ".join(qa_res.issues[:4])
                         item["last_error"] = {"qa_gate_failed": qa_res.issues}
                         had_errors = True
-                        failed_count += 1
+                        item_alerts.append({
+                            "ok": False,
+                            "post_type": item_type,
+                            "topic": topic,
+                            "error": f"QA gate: {issue_txt}",
+                        })
                         continue
 
         # 2. Verify public raw GitHub URLs are reachable (HTTP 200)
         missing = check_media_urls(urls)
         if missing:
-            msg = (
-                f"❌ SKIPPED {item_id} ({slot_str} IST {item_type} — {topic}): "
-                f"unreachable media URL(s): {', '.join(missing)}"
-            )
-            print(msg)
-            summary_lines.append(msg)
+            print(f"SKIPPED {item_id} ({slot_str} IST {item_type} — {topic}): unreachable media: {', '.join(missing)}")
             item["last_error"] = {"unreachable_media": missing}
             changed = True
             had_errors = True
-            failed_count += 1
+            item_alerts.append({
+                "ok": False,
+                "post_type": item_type,
+                "topic": topic,
+                "error": "Unreachable media URL",
+            })
             continue
 
         if dry_run:
-            msg = (
-                f"🧪 [DRY-RUN] Would publish {item_id} ({slot_str} IST {item_type} — {topic}) "
+            print(
+                f"[DRY-RUN] Would publish {item_id} ({slot_str} IST {item_type} — {topic}) "
                 f"to {item['networks']} using {len(urls)} verified media file(s)."
             )
-            print(msg)
-            summary_lines.append(msg)
             continue
 
         assert publisher is not None
         post_ids: dict[str, str] = dict(item.get("post_ids") or {})
         permalinks: dict[str, str] = dict(item.get("permalinks") or {})
         errors: dict[str, str] = {}
-        cap_summary = summarize_caption(str(item.get("caption") or ""))
+        newly_published: dict[str, str] = {}
 
         for net in item.get("networks", []):
             if net in post_ids:
@@ -898,58 +893,58 @@ def run_publisher(
                     continue
                 post_ids[net] = pid
                 permalinks[net] = link
+                newly_published[net] = link
                 changed = True
-                published_count += 1
-                conf_line = (
-                    f"✅ Published {handle} {item_id} ({slot_str} IST {item_type} — {topic}) on {net}\n"
-                    f"🔗 Link: {link}"
-                )
-                if cap_summary:
-                    conf_line += f"\n📝 Caption summary: {cap_summary}"
-                summary_lines.append(conf_line)
+                print(f"Published {handle} {item_id} ({slot_str} IST {item_type}) on {net}: {link}")
             except Exception as exc:
                 errors[net] = str(exc)
                 had_errors = True
-                failed_count += 1
-                summary_lines.append(
-                    f"❌ FAILED {handle} {item_id} ({slot_str} IST {item_type} — {topic}) on {net}: {exc}"
-                )
+                print(f"FAILED {handle} {item_id} ({slot_str} IST {item_type}) on {net}: {exc}")
 
         item["post_ids"] = post_ids
         item["permalinks"] = permalinks
         if errors:
             item["last_error"] = errors
             changed = True
+            err_summary = "; ".join(f"{net}: {err}" for net, err in errors.items())
+            item_alerts.append({
+                "ok": False,
+                "post_type": item_type,
+                "topic": topic,
+                "error": err_summary,
+            })
         else:
             item.pop("last_error", None)
             item["status"] = "published"
             item["published_at"] = dt.datetime.now(IST).isoformat(timespec="seconds")
             changed = True
+            ig_link = str(permalinks.get("instagram") or "")
+            fb_link = str(permalinks.get("facebook") or "")
+            primary_link = (
+                ig_link
+                if ig_link.startswith("http")
+                else (fb_link if fb_link.startswith("http") else (ig_link or fb_link or "Live"))
+            )
+            item_alerts.append({
+                "ok": True,
+                "post_type": item_type,
+                "topic": topic,
+                "link": primary_link,
+            })
 
     if changed and not dry_run:
         pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
-    if summary_lines:
-        ts_label = f"{target_date.isoformat()} {now_ist.strftime('%H:%M IST')}"
-        if dry_run:
-            title = f"🧪 [DRY-RUN] {handle} publisher ({ts_label})"
-            level = "info"
-        elif had_errors and published_count > 0:
-            title = f"{handle} publisher partial failure ({ts_label})"
-            level = "warning"
-        elif had_errors:
-            title = f"{handle} publisher ERROR ({ts_label})"
-            level = "error"
-        else:
-            title = f"{handle} Post Published ({ts_label})"
-            level = "success"
-
-        send_notification(
-            title,
-            summary_lines,
-            level=level,
-            include_run_url=had_errors,
-        )
+    # Send strictly ONE concise 1-line Telegram alert per published/failed post
+    if not dry_run:
+        for alert in item_alerts:
+            send_post_status_alert(
+                ok=bool(alert["ok"]),
+                post_type=str(alert["post_type"]),
+                topic=str(alert["topic"]),
+                link=str(alert.get("link") or ""),
+                error=str(alert.get("error") or ""),
+            )
 
     if had_errors and not dry_run:
         err = MetaGraphError(

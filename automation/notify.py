@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import requests
@@ -105,6 +106,9 @@ def _send_single_telegram_chunk(
         "text": text,
         "disable_web_page_preview": disable_web_page_preview,
     }
+    thread_id = os.getenv("TELEGRAM_THREAD_ID", "").strip()
+    if thread_id.isdigit():
+        payload["message_thread_id"] = int(thread_id)
     if reply_to_message_id is not None:
         payload["reply_to_message_id"] = reply_to_message_id
         payload["allow_sending_without_reply"] = True
@@ -565,16 +569,91 @@ def send_notification(
             print(f"[notify] Discord send failed: {exc}")
 
 
+def format_post_status_line(
+    *,
+    ok: bool,
+    post_type: str,
+    topic: str,
+    link: str = "",
+    error: str = "",
+) -> str:
+    """Format a strict one-line Telegram status alert: `[BRAND] ✅ Type | Topic | Link`."""
+    icon = "✅" if ok else "❌"
+    type_label = (post_type or "post").strip().capitalize()
+    clean_topic = re.sub(r"\s+", " ", (topic or type_label).strip())
+    if len(clean_topic) > 65:
+        clean_topic = clean_topic[:64].rstrip(" ,;:-|—-") + "…"
+
+    if ok:
+        clean_link = re.sub(r"\s+", " ", (link or "").strip())
+        if not clean_link or "no permalink" in clean_link.lower():
+            clean_link = "Live"
+        body = f"{icon} {type_label} | {clean_topic} | {clean_link}"
+    else:
+        clean_err = re.sub(r"\s+", " ", (error or "Publish failed").strip())
+        if len(clean_err) > 100:
+            clean_err = clean_err[:99].rstrip(" ,;:-") + "…"
+        body = f"{icon} {type_label} | {clean_topic} | FAILED: {clean_err}"
+    return ensure_telegram_prefix(body)
+
+
+def send_post_status_alert(
+    *,
+    ok: bool,
+    post_type: str,
+    topic: str,
+    link: str = "",
+    error: str = "",
+) -> bool:
+    """Send a strict one-line Telegram post done/fail alert (plus stdout + GitHub Step Summary)."""
+    line = format_post_status_line(
+        ok=ok,
+        post_type=post_type,
+        topic=topic,
+        link=link,
+        error=error,
+    )
+    print(line)
+
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        try:
+            with Path(summary_path).open("a", encoding="utf-8") as fh:
+                fh.write(f"- {line}\n")
+        except Exception:
+            pass
+
+    return send_telegram_message(line, disable_web_page_preview=True)
+
+
 def send_failure_alert(
     title: str,
     error: Exception | str,
     context_lines: list[str] | None = None,
 ) -> None:
-    """Send an immediate high-visibility failure alert (Telegram + Step Summary + stdout)."""
+    """Send a concise one-line failure alert to Telegram (full details in stdout + Step Summary)."""
     err_type = type(error).__name__ if isinstance(error, Exception) else "Error"
     err_msg = str(error).strip() or err_type
-    if len(err_msg) > 800:
-        err_msg = err_msg[:797] + "..."
     lines = list(context_lines or [])
     lines.append(f"Error ({err_type}): {err_msg}")
-    send_notification(title, lines, level="error", include_run_url=True)
+    run_url = github_run_url()
+    if run_url:
+        lines.append(f"Logs: {run_url}")
+
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        try:
+            with Path(summary_path).open("a", encoding="utf-8") as fh:
+                fh.write(f"## {ensure_telegram_prefix(title)}\n\n")
+                for ln in lines:
+                    fh.write(f"- {ln}\n")
+                fh.write("\n")
+        except Exception:
+            pass
+
+    send_post_status_alert(
+        ok=False,
+        post_type="Post",
+        topic=title,
+        error=err_msg,
+    )

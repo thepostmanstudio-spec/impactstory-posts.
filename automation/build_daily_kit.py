@@ -1242,36 +1242,15 @@ def build_daily_kit(
         # 12. Write POST_GUIDE.md
         _write_post_guide(target_date, plan, pub_doc, vo, bed_label, qc_summary, out_dir / "POST_GUIDE.md")
 
-        # 13. Notify owner for review before 08:30 IST (including any child consent / missing real media holds)
+        # 13. Log kit summary to stdout (Telegram stays strictly 1-line post done/fail alerts)
         if send_alerts:
             guide_url = blob_github_url(f"posts/{d_str}/POST_GUIDE.md")
-            p1_fmt = f"Carousel ({len(p1_paths)} slides)" if p1_type == "carousel" else "Poster 1080x1350"
-            lines = [
-                f"Day: {target_date.strftime('%A')} · 5 slots (Hinglish · Real Story Media Only)",
-                f"{p1_bp.slot} {p1_bp.title} ({p1_fmt}) [{p1_status}] — {plan.feed_post.city}, {plan.feed_post.state}: {plan.feed_post.headline.replace('*', '')}",
-                f"{p2_bp.slot} {p2_bp.title} [{p2_status}] — {plan.midday_card.city}, {plan.midday_card.state}: {plan.midday_card.headline.replace('*', '')}",
-                f"{mid_story_bp.slot} {mid_story_bp.title} [planned]: {plan.afternoon_story.headline.replace('*', '')}",
-                f"{reel_bp.slot} {reel_bp.title} ({reel_qc['duration_s']} s) [{reel_status}] — {plan.reel.city}, {plan.reel.state}: {plan.reel.topic}",
-                f"{reel_story_bp.slot} {reel_story_bp.title} [{story_status}]: NEW REEL card",
-            ]
-            for it in pub_doc["items"]:
-                if it.get("consent_check_required"):
-                    lines.append(f"🚨 CHILD CONSENT CHECK REQUIRED on `{it['id']}` ({it['slot']}) — auto-held until you approve consent!")
-                elif it.get("status") == "hold":
-                    lines.append(f"⚠️ `{it['id']}` ({it['slot']}) auto-held: {it.get('hold_reason', 'needs review')}")
-            if plan.feed_post.single_source_warning:
-                lines.append("⚠️ Single-source warning on 09:00 post — review before 08:30 IST.")
-            lines.append(f"Review guide (Location Tags + Accounts to Tag): {guide_url}")
-            send_notification(
-                f"Daily 5-slot kit ready for @theimpactstory ({d_str}) — review by 08:30 IST",
-                lines,
-                level="warning" if any(it.get("status") == "hold" for it in pub_doc["items"]) else "success",
-            )
+            print(f"[THEIMPACTSTORY] Daily 5-slot kit ready for {d_str}: {guide_url}")
         return out_dir
     except Exception as exc:
         if send_alerts:
             send_failure_alert(
-                f"Daily kit build FAILED for @theimpactstory ({d_str})",
+                f"Daily kit build ({d_str} · {stage})",
                 exc,
                 [
                     f"Series: {target_date.strftime('%A')} · {style.name}",

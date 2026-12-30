@@ -1,9 +1,6 @@
-name: Daily Scheduled Posts Reminder (08:30 IST)
+name: Daily Scheduled Posts Reminder (Manual Only)
 
 on:
-  schedule:
-    # 08:30 IST daily (03:00 UTC) — sends upcoming scheduled posts reminder + missing posts/ asset check
-    - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
       date:

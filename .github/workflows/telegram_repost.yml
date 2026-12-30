@@ -1,10 +1,6 @@
-name: Telegram Bot — @theimpactstory (Updates & Notifications Only)
+name: Telegram Bot — @theimpactstory (Manual Only)
 
 on:
-  schedule:
-    # Poll every 10 minutes (plus auto-dispatched by hourly_publish.yml) for lightweight @theimpactstory
-    # status commands (/status, /upcoming, /slots, /hold, /resume, /help). Zero Gemini / image gen calls.
-    - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       message:
