@@ -17,7 +17,9 @@
       "networks": [
         "instagram",
         "facebook",
-        "youtube"
+        "youtube",
+        "linkedin",
+        "x"
       ],
       "media": [
         "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
@@ -27,6 +29,8 @@
         "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s5.png"
       ],
       "caption": "21 snow leopards! Sikkim ke pahaadon mein WWF-India aur State Forest Department ki community-led partnership ne wildlife conservation ki ek nayi misaal kayam ki hai. Gangtok, Sikkim ke in durgam ilaqon mein scientific monitoring se leopards ki population ab behad surakshit hai. Kya aapko pata hai ki local communities kaise wild animals ki raksha mein aage aa rahi hain? Apne vichar neeche comments mein bataiye! #TheImpactStory #CSRIndia #SnowLeopard #SikkimWildlife #Conservation #WWFIndia #GreenIndia",
+      "linkedin_caption": "21 Snow Leopards Recorded in Sikkim Through Community-Led Conservation.\n\nIn the high-altitude terrain of Gangtok, Sikkim, a scientific partnership between WWF-India and the State Forest Department shows what happens when local mountain communities lead wildlife protection on the ground.\n\nSwipe through the slides below for the full impact breakdown.\n\nHow can corporate ESG and conservation grants scale community-led biodiversity models across India?\n\n#TheImpactStory #CSRIndia #ESGIndia #WildlifeConservation #Sikkim #Sustainability",
+      "x_caption": "21 snow leopards protected in Gangtok, Sikkim! 🐾\n\nLocal communities + @wwf_india + Sikkim Forest Dept prove grassroots conservation works.\n\n#TheImpactStory #CSRIndia #Sikkim",
       "city": "Gangtok",
       "state": "Sikkim",
       "instagram_location_tag": "Gangtok, Sikkim",
@@ -47,12 +51,16 @@
       "networks": [
         "instagram",
         "facebook",
-        "youtube"
+        "youtube",
+        "linkedin",
+        "x"
       ],
       "media": [
         "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png"
       ],
       "caption": "Kya aapko lagta hai ki school ke dinon mein agar coding aur AI sikhne ko mil jaye, toh bachon ka future aur bright ho jayega? New Delhi, Delhi mein NDMC dwara shuru kiya gaya yeh naya AI education program school students ko digital literacy aur cutting-edge skills provide kar raha hai. Aapke school mein aise modern courses hone chahiye kya? Apne vichar comment mein share karein aur kisi student ko tag karein! #TheImpactStory #CSRIndia #AIEducation #DigitalLiteracy #NewDelhi #FutureReady #SkillIndia",
+      "linkedin_caption": "Bringing AI & Digital Literacy Directly to Public School Classrooms in New Delhi.\n\nThe New Delhi Municipal Council (NDMC) has launched a dedicated AI education program equipping school students with foundational coding, digital literacy, and future-ready skills.\n\nPublic-sector education initiatives like this create strong opportunities for corporate CSR tech partnerships to bridge India's digital divide.\n\n#TheImpactStory #CSRIndia #SkillIndia #AIEducation #DigitalLiteracy #SocialImpact",
+      "x_caption": "AI & coding in public schools! 💻\n\nNDMC launches an AI education program for students in New Delhi, building future-ready digital skills early.\n\n#TheImpactStory #CSRIndia #SkillIndia",
       "city": "New Delhi",
       "state": "Delhi",
       "instagram_location_tag": "New Delhi, Delhi",
@@ -93,7 +101,9 @@
       "networks": [
         "instagram",
         "facebook",
-        "youtube"
+        "youtube",
+        "linkedin",
+        "x"
       ],
       "media": [
         "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/reel.mp4"
@@ -103,6 +113,8 @@
       "share_to_feed": true,
       "caption": "New Delhi, Delhi mein desh bhar ke NGOs ne milkar climate change adaptation ke liye ek shandar federation banayi hai. Badalte mausam aur extreme weather ke dauran yeh coalition gramin kisanon aur vulnerable communities ko zameen par zaroori sahayata aur training de rahi hai. Zameen par ho rahe is badlav ke baare mein aapka kya kehna hai? Neeche comment karke batayein! #TheImpactStory #CSRIndia #ClimateAction #NGOs #SustainableFuture #GreenIndia #NewDelhi",
       "yt_title": "Indian NGOs Unite for Climate Change Adaptation & Rural Farmers #Shorts",
+      "linkedin_caption": "Indian NGOs Form National Federation for Climate Change Adaptation.\n\nLaunched in New Delhi, this coalition brings grassroots organizations together to equip rural farmers and vulnerable communities with practical training and resilience support against extreme weather.\n\nCollaborative NGO federations are becoming critical execution partners for corporate CSR and ESG climate-adaptation funds.\n\n#TheImpactStory #CSRIndia #ClimateAction #ESGIndia #RuralResilience #SocialImpact",
+      "x_caption": "Indian NGOs unite in New Delhi to launch a national Climate Change Adaptation Federation — backing rural farmers & vulnerable communities on the ground. 🌱\n\n#TheImpactStory #CSRIndia #ClimateAction",
       "city": "New Delhi",
       "state": "Delhi",
       "instagram_location_tag": "New Delhi, Delhi",

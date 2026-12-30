@@ -33,10 +33,17 @@ import requests
 
 from automation.config import (
     IST,
+    LOCKED_FB_COMPOSIO_ACCOUNT,
     LOCKED_FB_PAGE_ID,
     LOCKED_IG_COMPOSIO_ACCOUNT,
     LOCKED_IG_USER_ID,
     LOCKED_IG_USERNAME,
+    LOCKED_LINKEDIN_COMPANY_SLUG,
+    LOCKED_LINKEDIN_COMPOSIO_ACCOUNT,
+    LOCKED_LINKEDIN_ORG_ID,
+    LOCKED_X_COMPOSIO_ACCOUNT,
+    LOCKED_X_HANDLE,
+    LOCKED_X_USER_ID,
     LOCKED_YT_CATEGORY_ID,
     LOCKED_YT_CHANNEL_ID,
     LOCKED_YT_COMPOSIO_ACCOUNT,
@@ -219,6 +226,72 @@ def format_youtube_community_text(item: dict[str, Any]) -> str:
     return raw_caption[:9900].strip()
 
 
+def format_linkedin_post(item: dict[str, Any]) -> str:
+    """Build crisp professional English CSR/ESG LinkedIn commentary (<=2,900 chars)."""
+    explicit = str(item.get("linkedin_caption") or "").strip()
+    if explicit:
+        text = explicit
+    else:
+        raw_caption = str(item.get("caption") or "").strip()
+        body_no_tags = re.sub(r"(?:^|\s)#[A-Za-z0-9_]+", "", raw_caption).strip()
+        city = str(item.get("city") or "").strip()
+        state = str(item.get("state") or "").strip()
+        loc = f"{city}, {state}" if (city and state) else (city or state or "India")
+        seg = str(item.get("segment") or item.get("category") or "CSR IMPACT").replace("_", " ").title()
+        headline = str(item.get("yt_title") or "").replace("#Shorts", "").strip()
+        header = f"{headline} — {loc}" if headline else f"{seg} Spotlight | {loc}"
+        itype = str(item.get("type") or "")
+        format_note = (
+            "Swipe through the document slides below for the verified on-ground breakdown."
+            if itype == "carousel"
+            else ("Watch this short ground impact highlight below." if itype == "reel" else "Verified on-ground impact snapshot:")
+        )
+        text = (
+            f"{header}\n\n"
+            f"{format_note}\n\n"
+            f"{body_no_tags}\n\n"
+            "Real people. Real impact. Real India.\n"
+            "Follow The Impact Story for daily verified CSR, ESG, and grassroots changemaker stories across India."
+        )
+    if "#TheImpactStory" not in text:
+        text = f"{text}\n\n#TheImpactStory #CSRIndia #SocialImpact #ESGIndia"
+    return re.sub(r"\n{3,}", "\n\n", text).strip()[:2900]
+
+
+def format_x_post(item: dict[str, Any]) -> str:
+    """Build punchy <280-char X (Twitter) post with hook, verified number, city/state, and #TheImpactStory #CSRIndia."""
+    explicit = str(item.get("x_caption") or "").strip()
+    if explicit and len(explicit) <= 280:
+        return explicit
+
+    raw_caption = str(item.get("caption") or "").strip()
+    body_no_tags = re.sub(r"(?:^|\s)#[A-Za-z0-9_]+", "", raw_caption).strip()
+    city = str(item.get("city") or "").strip()
+    state = str(item.get("state") or "").strip()
+    loc = f"📍 {city}, {state}" if (city and state) else (f"📍 {city or state}" if (city or state) else "")
+    tags_tail = "#TheImpactStory #CSRIndia"
+
+    # Prefer explicit yt_title (without #Shorts) or first 1-2 crisp sentences of caption
+    hook = str(item.get("yt_title") or "").replace("#Shorts", "").strip()
+    if not hook:
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", body_no_tags) if s.strip()]
+        hook = sentences[0] if sentences else body_no_tags
+        if len(sentences) > 1 and len(hook) < 90:
+            cand = f"{hook} {sentences[1]}"
+            if len(cand) <= 185:
+                hook = cand
+
+    parts = [hook]
+    if loc and city.lower() not in hook.lower():
+        parts.append(loc)
+    suffix = f"\n\n{tags_tail}"
+    body = "\n".join(p for p in parts if p).strip()
+    max_body = 278 - len(suffix)
+    if len(body) > max_body:
+        body = body[: max_body - 1].rsplit(" ", 1)[0].rstrip(" ,.;:-") + "…"
+    return f"{body}{suffix}"[:280]
+
+
 class ComposioPublisher:
     """Publishes strictly to @theimpactstory (Instagram + FB Page + YouTube) via Composio Connect MCP."""
 
@@ -266,8 +339,13 @@ class ComposioPublisher:
         self.ig_user_id = LOCKED_IG_USER_ID
         self.ig_username = LOCKED_IG_USERNAME.lower()
         self.ig_account = resolved_account
+        self.fb_account = LOCKED_FB_COMPOSIO_ACCOUNT
         self.yt_channel_id = LOCKED_YT_CHANNEL_ID
         self.yt_account = resolved_yt_account
+        self.li_account = LOCKED_LINKEDIN_COMPOSIO_ACCOUNT
+        self.li_org_id = LOCKED_LINKEDIN_ORG_ID
+        self.x_account = LOCKED_X_COMPOSIO_ACCOUNT
+        self._active_toolkits_cache: dict[str, bool] | None = None
         self.session = requests.Session()
         self.session.headers.update(
             {
@@ -278,6 +356,34 @@ class ComposioPublisher:
             }
         )
         self._req_id = 0
+
+    def get_active_toolkits(self) -> dict[str, bool]:
+        """Return live Composio connection status for instagram, facebook, youtube, linkedin, twitter."""
+        if self._active_toolkits_cache is not None:
+            return dict(self._active_toolkits_cache)
+        status = {"instagram": False, "facebook": False, "youtube": False, "linkedin": False, "twitter": False}
+        try:
+            res = self._mcp_call(
+                "COMPOSIO_SEARCH_TOOLS",
+                {
+                    "queries": [
+                        {"use_case": "instagram get user info"},
+                        {"use_case": "facebook list managed pages"},
+                        {"use_case": "youtube upload video"},
+                        {"use_case": "linkedin create post"},
+                        {"use_case": "twitter create post"},
+                    ]
+                },
+                timeout_s=60,
+            )
+            for entry in (res.get("data") or {}).get("toolkit_connection_statuses") or []:
+                tk = str(entry.get("toolkit") or "").lower()
+                if tk in status:
+                    status[tk] = bool(entry.get("has_active_connection"))
+        except Exception as exc:
+            print(f"[Composio] Warning: could not query toolkit statuses: {exc}")
+        self._active_toolkits_cache = status
+        return dict(status)
 
     def _mcp_call(self, tool_name: str, arguments: dict[str, Any], timeout_s: int = 120) -> dict[str, Any]:
         self._req_id += 1
@@ -336,8 +442,14 @@ class ComposioPublisher:
         tool_entry: dict[str, Any] = {"tool_slug": tool_slug, "arguments": arguments}
         if self.ig_account and tool_slug.startswith("INSTAGRAM_"):
             tool_entry["account"] = self.ig_account
+        elif self.fb_account and tool_slug.startswith("FACEBOOK_"):
+            tool_entry["account"] = self.fb_account
         elif self.yt_account and tool_slug.startswith("YOUTUBE_"):
             tool_entry["account"] = self.yt_account
+        elif self.li_account and tool_slug.startswith("LINKEDIN_"):
+            tool_entry["account"] = self.li_account
+        elif self.x_account and tool_slug.startswith("TWITTER_"):
+            tool_entry["account"] = self.x_account
         payload = self._mcp_call(
             "COMPOSIO_MULTI_EXECUTE_TOOL",
             {
@@ -672,6 +784,7 @@ class ComposioPublisher:
                 timeout_s=240,
             )
             vid = str(out["id"])
+            self._maybe_add_yt_to_playlist(vid, item)
             return vid, f"https://www.youtube.com/shorts/{vid}"
 
         if itype in ("image", "carousel"):
@@ -750,6 +863,256 @@ class ComposioPublisher:
             return "skipped", "story (not applicable on YouTube)"
 
         raise MetaGraphError(f"Unsupported YouTube item type: {itype}")
+
+    def _maybe_add_yt_to_playlist(self, video_id: str, item: dict[str, Any]) -> None:
+        """Best-effort add uploaded YouTube Short to the matching category playlist (never fails publish)."""
+        seg = str(item.get("segment") or item.get("category") or "").upper()
+        keyword_map = {
+            "CHANGEMAKERS": "changemakers",
+            "PRO_PLANET": "pro planet",
+            "CSR_IMPACT": "csr impact",
+            "GROUND_REPORT": "ground",
+            "EXPLAINER": "explainer",
+            "IMPACT_CRAFT": "craft",
+        }
+        target_kw = next((kw for k, kw in keyword_map.items() if k in seg), "changemakers")
+        try:
+            pl_res = self._exec_tool("YOUTUBE_LIST_USER_PLAYLISTS", {"part": "snippet", "maxResults": 25})
+            for pl in pl_res.get("items") or []:
+                title = str((pl.get("snippet") or {}).get("title") or "").lower()
+                pl_id = str(pl.get("id") or "").strip()
+                if pl_id and target_kw in title:
+                    self._exec_tool("YOUTUBE_ADD_VIDEO_TO_PLAYLIST", {"playlistId": pl_id, "videoId": video_id})
+                    print(f"[YouTube] Added Short {video_id} to playlist '{title}' ({pl_id}).")
+                    return
+        except Exception as exc:
+            print(f"[YouTube] Playlist attach skipped (non-fatal): {exc}")
+
+    def _resolve_linkedin_author(self) -> str:
+        """Resolve LinkedIn author URN: locked Company Page org URN when configured, else authenticated member URN."""
+        if self.li_org_id:
+            return f"urn:li:organization:{self.li_org_id}"
+        info = self._exec_tool("LINKEDIN_GET_MY_INFO", {})
+        sub = str(info.get("sub") or info.get("id") or (info.get("data") or {}).get("sub") or "").strip()
+        if not sub:
+            raise MetaGraphError(f"Could not resolve LinkedIn author URN (set LOCKED_LINKEDIN_ORG_ID): {info}")
+        return sub if sub.startswith("urn:li:") else f"urn:li:person:{sub}"
+
+    def publish_linkedin(self, item: dict[str, Any]) -> tuple[str, str]:
+        """Publish to LinkedIn (PDF Document Carousel for p1, single image for p2, native video for reel)."""
+        itype = str(item.get("type") or "")
+        media: list[str] = list(item.get("media") or [])
+        if itype == "story":
+            return "skipped", "story (not applicable on LinkedIn)"
+        if not media:
+            raise MetaGraphError(f"No media URLs provided for LinkedIn {itype} item {item.get('id')}.")
+
+        commentary = format_linkedin_post(item)
+        author_urn = self._resolve_linkedin_author()
+
+        if itype == "reel":
+            up = self._exec_tool("LINKEDIN_UPLOAD_VIDEO", {"video_url": media[0]}, timeout_s=240)
+            video_urn = str(
+                up.get("video_urn")
+                or up.get("asset")
+                or up.get("id")
+                or (up.get("data") or {}).get("video_urn")
+                or ""
+            ).strip()
+            if not video_urn:
+                raise MetaGraphError(f"LinkedIn video upload did not return a video_urn: {up}")
+            res = self._exec_tool(
+                "LINKEDIN_CREATE_VIDEO_POST",
+                {
+                    "video_urn": video_urn,
+                    "commentary": commentary,
+                    "title": str(item.get("yt_title") or "The Impact Story").replace("#Shorts", "").strip()[:100],
+                    "visibility": "PUBLIC",
+                },
+                timeout_s=180,
+            )
+            pid = str(res.get("id") or res.get("post_urn") or video_urn)
+            return pid, f"https://www.linkedin.com/feed/update/{pid}/"
+
+        if itype == "carousel":
+            # Auto-combine p1_s1..sN.png into a single PDF document carousel inside workbench for max LinkedIn reach
+            cfg = {
+                "image_urls": media[:10],
+                "author": author_urn,
+                "commentary": commentary,
+                "account": self.li_account or None,
+            }
+            code = (
+                "import json, urllib.request\n"
+                "from PIL import Image\n"
+                f"cfg = {json.dumps(cfg, ensure_ascii=False)}\n"
+                "imgs = []\n"
+                "for idx, url in enumerate(cfg['image_urls']):\n"
+                "    p = f'/tmp/li_slide_{idx+1}.png'\n"
+                "    req = urllib.request.Request(url, headers={'User-Agent': 'TheImpactStoryPublisher/1.0'})\n"
+                "    with urllib.request.urlopen(req, timeout=60) as r, open(p, 'wb') as f:\n"
+                "        f.write(r.read())\n"
+                "    imgs.append(Image.open(p).convert('RGB'))\n"
+                "pdf_path = '/tmp/impactstory_carousel.pdf'\n"
+                "imgs[0].save(pdf_path, 'PDF', save_all=True, append_images=imgs[1:], resolution=150.0)\n"
+                "up, up_err = upload_local_file(pdf_path)\n"
+                "kw = {'account': cfg['account']} if cfg.get('account') else {}\n"
+                "doc_urn = ''\n"
+                "if not up_err and (up or {}).get('s3key'):\n"
+                "    dres, derr = run_composio_tool('LINKEDIN_UPLOAD_DOCUMENT', {'file': {'name': 'theimpactstory_carousel.pdf', 'mimetype': 'application/pdf', 's3key': up['s3key']}}, **kw)\n"
+                "    if not derr:\n"
+                "        dd = (dres or {}).get('data') or dres or {}\n"
+                "        doc_urn = str(dd.get('document') or dd.get('document_urn') or dd.get('id') or '').strip()\n"
+                "post_args = {'author': cfg['author'], 'commentary': cfg['commentary'], 'visibility': 'PUBLIC', 'lifecycleState': 'PUBLISHED'}\n"
+                "if doc_urn:\n"
+                "    post_args['content'] = {'media': {'id': doc_urn, 'title': 'The Impact Story Carousel'}}\n"
+                "else:\n"
+                "    post_args['images'] = cfg['image_urls']\n"
+                "pres, perr = run_composio_tool('LINKEDIN_CREATE_LINKED_IN_POST', post_args, **kw)\n"
+                "if perr and doc_urn:\n"
+                "    # Fallback cleanly to native multi-image post if document content field is rejected\n"
+                "    post_args.pop('content', None)\n"
+                "    post_args['images'] = cfg['image_urls']\n"
+                "    pres, perr = run_composio_tool('LINKEDIN_CREATE_LINKED_IN_POST', post_args, **kw)\n"
+                "if perr:\n"
+                "    print('JSON_RESULT:' + json.dumps({'ok': False, 'error': str(perr)}))\n"
+                "else:\n"
+                "    pd = (pres or {}).get('data') or pres or {}\n"
+                "    pid = str(pd.get('id') or pd.get('post_id') or pd.get('urn') or 'published')\n"
+                "    print('JSON_RESULT:' + json.dumps({'ok': True, 'id': pid}))\n"
+            )
+            out = self._run_workbench(
+                code,
+                thought="Combine carousel slides into PDF and publish LinkedIn Document Carousel",
+                step="linkedin_publish_carousel",
+                timeout_s=240,
+            )
+            pid = str(out["id"])
+            return pid, f"https://www.linkedin.com/feed/update/{pid}/"
+
+        if itype == "image":
+            res = self._exec_tool(
+                "LINKEDIN_CREATE_LINKED_IN_POST",
+                {
+                    "author": author_urn,
+                    "commentary": commentary,
+                    "images": [media[0]],
+                    "visibility": "PUBLIC",
+                    "lifecycleState": "PUBLISHED",
+                },
+                timeout_s=180,
+            )
+            pid = str(res.get("id") or res.get("post_id") or res.get("urn") or "published")
+            return pid, f"https://www.linkedin.com/feed/update/{pid}/"
+
+        raise MetaGraphError(f"Unsupported LinkedIn item type: {itype}")
+
+    def publish_x(self, item: dict[str, Any]) -> tuple[str, str]:
+        """Publish to X / Twitter (up to 4 images for carousel/image, native vertical video for reel)."""
+        itype = str(item.get("type") or "")
+        media: list[str] = list(item.get("media") or [])
+        if itype == "story":
+            return "skipped", "story (not applicable on X)"
+        if not media:
+            raise MetaGraphError(f"No media URLs provided for X {itype} item {item.get('id')}.")
+
+        x_text = format_x_post(item)
+        cfg = {
+            "itype": itype,
+            "media_urls": media[:4] if itype in ("image", "carousel") else media[:1],
+            "text": x_text,
+            "account": self.x_account or None,
+        }
+        code = (
+            "import base64, json, mimetypes, os, time, urllib.request\n"
+            f"cfg = {json.dumps(cfg, ensure_ascii=False)}\n"
+            "kw = {'account': cfg['account']} if cfg.get('account') else {}\n"
+            "media_ids = []\n"
+            "err_msg = ''\n"
+            "if cfg['itype'] in ('image', 'carousel'):\n"
+            "    for idx, url in enumerate(cfg['media_urls']):\n"
+            "        ext = os.path.splitext(url.split('?')[0])[1].lower() or '.png'\n"
+            "        fname = f'x_img_{idx+1}{ext}'\n"
+            "        lp = f'/tmp/{fname}'\n"
+            "        req = urllib.request.Request(url, headers={'User-Agent': 'TheImpactStoryPublisher/1.0'})\n"
+            "        with urllib.request.urlopen(req, timeout=60) as r, open(lp, 'wb') as f:\n"
+            "            f.write(r.read())\n"
+            "        up, uerr = upload_local_file(lp)\n"
+            "        if uerr or not (up or {}).get('s3key'):\n"
+            "            err_msg = f'upload_local_file[{idx}] failed: {uerr or up}'\n"
+            "            break\n"
+            "        mime = mimetypes.guess_type(fname)[0] or 'image/png'\n"
+            "        mres, merr = run_composio_tool('TWITTER_UPLOAD_MEDIA', {'media': {'name': fname, 'mimetype': mime, 's3key': up['s3key']}, 'media_category': 'tweet_image', 'media_type': mime}, **kw)\n"
+            "        if merr:\n"
+            "            err_msg = f'TWITTER_UPLOAD_MEDIA[{idx}] failed: {merr}'\n"
+            "            break\n"
+            "        md = (mres or {}).get('data') or mres or {}\n"
+            "        mid = str(md.get('id') or md.get('media_id_string') or md.get('media_id') or (md.get('data') or {}).get('id') or '').strip()\n"
+            "        if not mid:\n"
+            "            err_msg = f'No media_id returned[{idx}]: {str(mres)[:300]}'\n"
+            "            break\n"
+            "        media_ids.append(mid)\n"
+            "elif cfg['itype'] == 'reel':\n"
+            "    lp = '/tmp/x_reel.mp4'\n"
+            "    req = urllib.request.Request(cfg['media_urls'][0], headers={'User-Agent': 'TheImpactStoryPublisher/1.0'})\n"
+            "    with urllib.request.urlopen(req, timeout=120) as r, open(lp, 'wb') as f:\n"
+            "        f.write(r.read())\n"
+            "    raw_bytes = open(lp, 'rb').read()\n"
+            "    ires, ierr = run_composio_tool('TWITTER_INITIALIZE_MEDIA_UPLOAD', {'media_type': 'video/mp4', 'media_category': 'tweet_video', 'total_bytes': len(raw_bytes)}, **kw)\n"
+            "    if ierr:\n"
+            "        err_msg = f'TWITTER_INITIALIZE_MEDIA_UPLOAD failed: {ierr}'\n"
+            "    else:\n"
+            "        id_obj = (ires or {}).get('data') or ires or {}\n"
+            "        mid = str(id_obj.get('id') or id_obj.get('media_id_string') or (id_obj.get('data') or {}).get('id') or '').strip()\n"
+            "        chunk_size = 2 * 1024 * 1024\n"
+            "        for seg_idx, off in enumerate(range(0, len(raw_bytes), chunk_size)):\n"
+            "            b64 = base64.b64encode(raw_bytes[off:off+chunk_size]).decode('ascii')\n"
+            "            _, aerr = run_composio_tool('TWITTER_APPEND_MEDIA_UPLOAD', {'id': mid, 'media': b64, 'segment_index': seg_idx}, **kw)\n"
+            "            if aerr:\n"
+            "                err_msg = f'TWITTER_APPEND_MEDIA_UPLOAD[{seg_idx}] failed: {aerr}'\n"
+            "                break\n"
+            "        if not err_msg:\n"
+            "            _, ferr = proxy_execute('POST', f'/2/media/upload/{mid}/finalize', 'twitter')\n"
+            "            if ferr:\n"
+            "                err_msg = f'X finalize failed: {ferr}'\n"
+            "            else:\n"
+            "                for _ in range(15):\n"
+            "                    sres, _ = run_composio_tool('TWITTER_GET_MEDIA_UPLOAD_STATUS', {'media_id': mid}, **kw)\n"
+            "                    st = str((((sres or {}).get('data') or {}).get('processing_info') or {}).get('state') or '').lower()\n"
+            "                    if st in ('', 'succeeded'):\n"
+            "                        break\n"
+            "                    if st == 'failed':\n"
+            "                        err_msg = f'X video processing failed: {sres}'\n"
+            "                        break\n"
+            "                    time.sleep(3)\n"
+            "                if not err_msg:\n"
+            "                    media_ids.append(mid)\n"
+            "if err_msg:\n"
+            "    print('JSON_RESULT:' + json.dumps({'ok': False, 'error': err_msg}))\n"
+            "else:\n"
+            "    pargs = {'text': cfg['text']}\n"
+            "    if media_ids:\n"
+            "        pargs['media_media_ids'] = media_ids\n"
+            "    pres, perr = run_composio_tool('TWITTER_CREATION_OF_A_POST', pargs, **kw)\n"
+            "    if perr:\n"
+            "        print('JSON_RESULT:' + json.dumps({'ok': False, 'error': str(perr)}))\n"
+            "    else:\n"
+            "        pd = (pres or {}).get('data') or pres or {}\n"
+            "        tid = str(pd.get('id') or (pd.get('data') or {}).get('id') or '').strip()\n"
+            "        if not tid:\n"
+            "            print('JSON_RESULT:' + json.dumps({'ok': False, 'error': f'No tweet id returned: {str(pres)[:350]}'}))\n"
+            "        else:\n"
+            "            print('JSON_RESULT:' + json.dumps({'ok': True, 'id': tid}))\n"
+        )
+        out = self._run_workbench(
+            code,
+            thought="Upload media and publish X post via Composio Twitter tools",
+            step=f"x_publish_{itype}",
+            timeout_s=240,
+        )
+        tid = str(out["id"])
+        handle_clean = LOCKED_X_HANDLE.lstrip("@")
+        return tid, f"https://x.com/{handle_clean}/status/{tid}"
 
 
 class MetaPublisher:
@@ -1188,7 +1551,8 @@ def run_publisher(
                 f"[DRY-RUN] Would publish {item_id} ({slot_str} IST {item_type} — {topic}) "
                 f"to {item['networks']} using {len(urls)} verified media file(s)."
             )
-            if "youtube" in (item.get("networks") or []):
+            nets = set(item.get("networks") or [])
+            if "youtube" in nets:
                 if item_type == "reel":
                     yt_title, yt_desc, yt_tags = format_youtube_short_metadata(item)
                     print(
@@ -1201,9 +1565,20 @@ def run_publisher(
                         f"          [YT Community] {len(item.get('media') or [])} image(s), "
                         f"text={len(yt_comm)} chars"
                     )
+            if "linkedin" in nets and item_type != "story":
+                li_text = format_linkedin_post(item)
+                li_fmt = "PDF Document Carousel" if item_type == "carousel" else ("Native Video" if item_type == "reel" else "Single Image")
+                print(f"          [LinkedIn] {li_fmt}, text={len(li_text)} chars")
+            if ("x" in nets or "twitter" in nets) and item_type != "story":
+                x_text = format_x_post(item)
+                x_fmt = f"{min(4, len(item.get('media') or []))} Image(s)" if item_type in ("image", "carousel") else "Native Video"
+                print(f"          [X] {x_fmt}, text={len(x_text)}/280 chars: {x_text.splitlines()[0][:70]!r}")
             continue
 
         assert publisher is not None
+        active_toolkits = (
+            publisher.get_active_toolkits() if isinstance(publisher, ComposioPublisher) else {}
+        )
         post_ids: dict[str, str] = dict(item.get("post_ids") or {})
         permalinks: dict[str, str] = dict(item.get("permalinks") or {})
         errors: dict[str, str] = {}
@@ -1221,7 +1596,26 @@ def run_publisher(
                     if not isinstance(publisher, ComposioPublisher):
                         print(f"SKIPPED {handle} {item_id} on youtube (requires Composio backend).")
                         continue
+                    if active_toolkits and not active_toolkits.get("youtube", True):
+                        print(f"SKIPPED {handle} {item_id} on youtube (Composio YouTube connection not active).")
+                        continue
                     pid, link = publisher.publish_youtube(item)
+                elif net == "linkedin":
+                    if not isinstance(publisher, ComposioPublisher):
+                        print(f"SKIPPED {handle} {item_id} on linkedin (requires Composio backend).")
+                        continue
+                    if not active_toolkits.get("linkedin", False):
+                        print(f"SKIPPED {handle} {item_id} on linkedin (Composio LinkedIn connection not active yet).")
+                        continue
+                    pid, link = publisher.publish_linkedin(item)
+                elif net in ("x", "twitter"):
+                    if not isinstance(publisher, ComposioPublisher):
+                        print(f"SKIPPED {handle} {item_id} on {net} (requires Composio backend).")
+                        continue
+                    if not active_toolkits.get("twitter", False):
+                        print(f"SKIPPED {handle} {item_id} on {net} (Composio X connection not active yet).")
+                        continue
+                    pid, link = publisher.publish_x(item)
                 else:
                     continue
                 post_ids[net] = pid
@@ -1251,17 +1645,9 @@ def run_publisher(
             item["status"] = "published"
             item["published_at"] = dt.datetime.now(IST).isoformat(timespec="seconds")
             changed = True
-            ig_link = str(permalinks.get("instagram") or "")
-            fb_link = str(permalinks.get("facebook") or "")
-            yt_link = str(permalinks.get("youtube") or "")
-            primary_link = (
-                ig_link
-                if ig_link.startswith("http")
-                else (
-                    fb_link
-                    if fb_link.startswith("http")
-                    else (yt_link if yt_link.startswith("http") else (ig_link or fb_link or yt_link or "Live"))
-                )
+            primary_link = next(
+                (str(permalinks.get(k) or "") for k in ("instagram", "facebook", "youtube", "linkedin", "x", "twitter") if str(permalinks.get(k) or "").startswith("http")),
+                str(permalinks.get("instagram") or permalinks.get("facebook") or "Live"),
             )
             item_alerts.append({
                 "ok": True,
@@ -1272,6 +1658,14 @@ def run_publisher(
 
     if changed and not dry_run:
         pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        # Keep website/feed.json synced with newly published permalinks/items (non-fatal)
+        try:
+            from automation.web_publisher import rebuild_website_feed
+
+            feed_path = rebuild_website_feed()
+            print(f"[publish] Synced website feed -> {feed_path}")
+        except Exception as web_exc:
+            print(f"[publish] Website feed sync warning (non-fatal): {web_exc}")
 
     # Send strictly ONE concise 1-line Telegram alert per published/failed post
     if not dry_run:
@@ -1297,7 +1691,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Auto-publish due @theimpactstory items from publish.json")
     parser.add_argument("--date", help="Date YYYY-MM-DD (default: today IST)")
     parser.add_argument("--dry-run", action="store_true", help="Check schedule, page_lock, and media URLs without posting")
-    parser.add_argument("--check-auth", action="store_true", help="Verify live IG + FB + YT lock via configured backend and exit")
+    parser.add_argument("--check-auth", action="store_true", help="Verify live IG + FB + YT + LinkedIn + X lock via configured backend and exit")
     parser.add_argument("--backend", choices=["auto", "composio", "meta"], default="auto", help="Publishing backend")
     parser.add_argument("--item", help="Force-publish a single item id (e.g. p1, reel, story)")
     parser.add_argument("--ignore-clock", action="store_true", help="Publish all 'planned' items regardless of IST clock")
@@ -1307,16 +1701,19 @@ def main() -> None:
         if args.check_auth:
             pub = create_publisher(args.backend)
             pub.verify_page_lock()
-            yt_note = ""
+            extra = ""
             if isinstance(pub, ComposioPublisher):
-                yt_live = pub.verify_yt_channel_lock()
-                yt_note = (
-                    f" and YouTube {LOCKED_YT_HANDLE} ({LOCKED_YT_CHANNEL_ID}, "
-                    f"{'live-verified' if yt_live else 'account-locked; read quota skipped'})"
+                tk = pub.get_active_toolkits()
+                yt_live = pub.verify_yt_channel_lock() if tk.get("youtube") else False
+                extra = (
+                    f" | YouTube {LOCKED_YT_HANDLE} ({LOCKED_YT_CHANNEL_ID}): "
+                    f"{'ACTIVE (live-verified)' if yt_live else ('ACTIVE (account-locked; read quota skipped)' if tk.get('youtube') else 'NOT CONNECTED')}"
+                    f" | LinkedIn ({LOCKED_LINKEDIN_COMPANY_SLUG}): {'ACTIVE' if tk.get('linkedin') else 'NOT CONNECTED'}"
+                    f" | X ({LOCKED_X_HANDLE}): {'ACTIVE' if tk.get('twitter') else 'NOT CONNECTED'}"
                 )
             print(
                 f"OK ({type(pub).__name__}): verified IG @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID}), "
-                f"FB Page The Impact Story ({LOCKED_FB_PAGE_ID}){yt_note}."
+                f"FB Page The Impact Story ({LOCKED_FB_PAGE_ID}){extra}"
             )
             return
 
