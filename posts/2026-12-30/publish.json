@@ -142,12 +142,21 @@
       "media_origin": "primary_org_and_chess_photos",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned",
+      "status": "published",
       "consent_check_required": false,
       "consent_approved": true,
       "segment": "CHANGEMAKERS",
       "audio_sync_ok": true,
-      "layout_id": "floating_cinema_pip"
+      "layout_id": "floating_cinema_pip",
+      "post_ids": {
+        "instagram": "17932884609444361",
+        "facebook": "1443038074572940"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/reel/Dhkw-e6KjSq/",
+        "facebook": "https://www.facebook.com/reel/1443038074572940/"
+      },
+      "published_at": "2026-12-30T19:02:02+05:30"
     },
     {
       "id": "story",
