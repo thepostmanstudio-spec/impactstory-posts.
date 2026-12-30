@@ -4,7 +4,8 @@
   "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST) and status is 'planned' (direct auto-release without manual approval).",
   "page_lock": {
     "instagram_user_id": "30356690913932651",
-    "facebook_page_id": "1537359822783407"
+    "facebook_page_id": "1537359822783407",
+    "youtube_channel_id": "UCp-V4j8HiY2Tos6LEvotAgw"
   },
   "items": [
     {
@@ -15,7 +16,8 @@
       "type": "carousel",
       "networks": [
         "instagram",
-        "facebook"
+        "facebook",
+        "youtube"
       ],
       "media": [
         "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
@@ -44,7 +46,8 @@
       "type": "image",
       "networks": [
         "instagram",
-        "facebook"
+        "facebook",
+        "youtube"
       ],
       "media": [
         "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png"
@@ -89,7 +92,8 @@
       "type": "reel",
       "networks": [
         "instagram",
-        "facebook"
+        "facebook",
+        "youtube"
       ],
       "media": [
         "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/reel.mp4"
@@ -98,6 +102,7 @@
       "cover_offset_ms": 1000,
       "share_to_feed": true,
       "caption": "New Delhi, Delhi mein desh bhar ke NGOs ne milkar climate change adaptation ke liye ek shandar federation banayi hai. Badalte mausam aur extreme weather ke dauran yeh coalition gramin kisanon aur vulnerable communities ko zameen par zaroori sahayata aur training de rahi hai. Zameen par ho rahe is badlav ke baare mein aapka kya kehna hai? Neeche comment karke batayein! #TheImpactStory #CSRIndia #ClimateAction #NGOs #SustainableFuture #GreenIndia #NewDelhi",
+      "yt_title": "Indian NGOs Unite for Climate Change Adaptation & Rural Farmers #Shorts",
       "city": "New Delhi",
       "state": "Delhi",
       "instagram_location_tag": "New Delhi, Delhi",

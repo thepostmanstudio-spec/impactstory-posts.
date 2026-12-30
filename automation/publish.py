@@ -24,6 +24,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import time
 from pathlib import Path
 from typing import Any
@@ -36,6 +37,10 @@ from automation.config import (
     LOCKED_IG_COMPOSIO_ACCOUNT,
     LOCKED_IG_USER_ID,
     LOCKED_IG_USERNAME,
+    LOCKED_YT_CATEGORY_ID,
+    LOCKED_YT_CHANNEL_ID,
+    LOCKED_YT_COMPOSIO_ACCOUNT,
+    LOCKED_YT_HANDLE,
     POSTS_DIR,
 )
 from automation.impact_story_rules import run_pre_publish_qa_gate
@@ -91,6 +96,11 @@ def validate_impactstory_only_doc(doc: dict[str, Any], source_label: str = "publ
             f"PAGE LOCK MISMATCH in {source_label}: expected IG={LOCKED_IG_USER_ID}, "
             f"FB={LOCKED_FB_PAGE_ID}, got {lock}"
         )
+    yt_lock_id = str(lock.get("youtube_channel_id") or "").strip()
+    if yt_lock_id and yt_lock_id != LOCKED_YT_CHANNEL_ID:
+        raise MetaGraphError(
+            f"PAGE LOCK MISMATCH in {source_label}: expected YT={LOCKED_YT_CHANNEL_ID}, got {yt_lock_id!r}"
+        )
 
     for key in ("handle", "account", "page_key", "brand", "ig_username"):
         _assert_impactstory_identifier(doc.get(key), key, source_label)
@@ -107,10 +117,110 @@ def validate_impactstory_only_doc(doc: dict[str, Any], source_label: str = "publ
                 f"PAGE LOCK VIOLATION in {item_label}: instagram_user_id={item_ig_uid!r} "
                 f"does not match locked @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID})."
             )
+        item_yt_cid = str(item.get("youtube_channel_id") or "").strip()
+        if item_yt_cid and item_yt_cid != LOCKED_YT_CHANNEL_ID:
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION in {item_label}: youtube_channel_id={item_yt_cid!r} "
+                f"does not match locked {LOCKED_YT_HANDLE} ({LOCKED_YT_CHANNEL_ID})."
+            )
+
+
+def _sanitize_yt_text(text: str) -> str:
+    """Remove characters rejected by YouTube Data API v3 (< and >) and clean spacing."""
+    cleaned = (text or "").replace("<", "").replace(">", "")
+    return re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+
+
+def _truncate_utf8(text: str, max_bytes: int) -> str:
+    encoded = text.encode("utf-8")
+    if len(encoded) <= max_bytes:
+        return text
+    return encoded[:max_bytes].decode("utf-8", errors="ignore").rstrip()
+
+
+def format_youtube_short_metadata(item: dict[str, Any]) -> tuple[str, str, list[str]]:
+    """Build YouTube-native Shorts title (<=100 chars, #Shorts), description (<=4800B), and tags (<=450 chars)."""
+    raw_caption = _sanitize_yt_text(str(item.get("caption") or ""))
+    # Extract hashtags from caption before building clean body
+    found_hashtags = re.findall(r"#([A-Za-z0-9_]+)", raw_caption)
+    body_no_tags = re.sub(r"(?:^|\s)#[A-Za-z0-9_]+", "", raw_caption).strip()
+    body_no_tags = re.sub(r"\n{3,}", "\n\n", body_no_tags)
+
+    # 1. Title: prefer explicit yt_title, else first sentence/line of caption
+    raw_title = _sanitize_yt_text(str(item.get("yt_title") or ""))
+    if not raw_title:
+        first_line = next((ln.strip() for ln in body_no_tags.splitlines() if ln.strip()), "")
+        first_sentence = re.split(r"(?<=[.!?])\s+", first_line, maxsplit=1)[0].strip() if first_line else ""
+        raw_title = first_sentence or first_line or "Real India Impact Story"
+    raw_title = re.sub(r"\s*#shorts\b", "", raw_title, flags=re.IGNORECASE).strip(" -|—:;")
+    suffix = " #Shorts"
+    max_base = 100 - len(suffix)
+    if len(raw_title) > max_base:
+        raw_title = raw_title[: max_base - 1].rsplit(" ", 1)[0].rstrip(" ,.;:-") + "…"
+    title = f"{raw_title}{suffix}"
+
+    # 2. Description: YouTube-friendly story + follow CTA + top 3 hashtags (YouTube shows first 3 above title)
+    city = str(item.get("city") or "").strip()
+    state = str(item.get("state") or "").strip()
+    loc_line = f"📍 {city}, {state}\n\n" if (city and state) else ""
+    footer = (
+        "\n\nReal people. Real impact. Real India.\n"
+        f"Subscribe to {LOCKED_YT_HANDLE} for daily verified stories of India's changemakers, NGOs & CSR impact.\n\n"
+        "#TheImpactStory #CSRIndia #Shorts"
+    )
+    description = _truncate_utf8(_sanitize_yt_text(f"{loc_line}{body_no_tags}{footer}"), 4800)
+
+    # 3. Tags: YouTube caps combined tag string at 500 chars; keep clean & <=450 chars
+    base_tags = [
+        "The Impact Story",
+        "CSR India",
+        "India Changemakers",
+        "Social Impact India",
+        "Positive News India",
+        "Shorts",
+    ]
+    extra_tags: list[str] = []
+    for t in item.get("yt_tags") or []:
+        if isinstance(t, str) and t.strip():
+            extra_tags.append(t.strip())
+    if city:
+        extra_tags.append(city)
+    if state and state != city:
+        extra_tags.append(state)
+    for ht in found_hashtags:
+        if ht.lower() not in ("theimpactstory", "csrindia", "shorts"):
+            extra_tags.append(ht)
+
+    tags: list[str] = []
+    seen_low: set[str] = set()
+    total_chars = 0
+    for tag in base_tags + extra_tags:
+        clean_tag = _sanitize_yt_text(tag).lstrip("#").strip()
+        if not clean_tag or clean_tag.lower() in seen_low:
+            continue
+        add_len = len(clean_tag) + (1 if tags else 0)
+        if total_chars + add_len > 450:
+            break
+        tags.append(clean_tag)
+        seen_low.add(clean_tag.lower())
+        total_chars += add_len
+
+    return title, description, tags
+
+
+def format_youtube_community_text(item: dict[str, Any]) -> str:
+    """Build YouTube Community post text (<=10,000 chars) adapted from the daily story."""
+    raw_caption = _sanitize_yt_text(str(item.get("yt_community_text") or item.get("caption") or ""))
+    # Replace IG-only wording if any
+    raw_caption = re.sub(r"\blink in bio\b", "pinned details", raw_caption, flags=re.IGNORECASE)
+    raw_caption = re.sub(r"\bDM us\b", "comment below", raw_caption, flags=re.IGNORECASE)
+    if "#TheImpactStory" not in raw_caption:
+        raw_caption = f"{raw_caption}\n\n#TheImpactStory #CSRIndia".strip()
+    return raw_caption[:9900].strip()
 
 
 class ComposioPublisher:
-    """Publishes strictly to @theimpactstory (Instagram + FB Page) via Composio Connect MCP."""
+    """Publishes strictly to @theimpactstory (Instagram + FB Page + YouTube) via Composio Connect MCP."""
 
     def __init__(
         self,
@@ -120,6 +230,8 @@ class ComposioPublisher:
         ig_user_id: str | None = None,
         ig_username: str | None = None,
         ig_account: str | None = None,
+        yt_channel_id: str | None = None,
+        yt_account: str | None = None,
     ):
         if not consumer_key:
             raise MetaGraphError("Missing COMPOSIO_CONSUMER_KEY environment variable.")
@@ -139,10 +251,23 @@ class ComposioPublisher:
                 f"PAGE LOCK VIOLATION: refused Composio account {resolved_account!r}. "
                 f"This project is strictly locked to @{LOCKED_IG_USERNAME} only."
             )
+        target_yt_cid = LOCKED_YT_CHANNEL_ID if yt_channel_id is None else yt_channel_id.strip()
+        if target_yt_cid != LOCKED_YT_CHANNEL_ID:
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION: refused YouTube channel {target_yt_cid!r}. "
+                f"This project is strictly locked to {LOCKED_YT_HANDLE} ({LOCKED_YT_CHANNEL_ID}) only."
+            )
+        resolved_yt_account = (yt_account or "").strip() or LOCKED_YT_COMPOSIO_ACCOUNT
+        if any(tok in resolved_yt_account.lower() for tok in ("gatha", "culturegatha")):
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION: refused YouTube Composio account {resolved_yt_account!r}."
+            )
         self.mcp_url = mcp_url
         self.ig_user_id = LOCKED_IG_USER_ID
         self.ig_username = LOCKED_IG_USERNAME.lower()
         self.ig_account = resolved_account
+        self.yt_channel_id = LOCKED_YT_CHANNEL_ID
+        self.yt_account = resolved_yt_account
         self.session = requests.Session()
         self.session.headers.update(
             {
@@ -211,6 +336,8 @@ class ComposioPublisher:
         tool_entry: dict[str, Any] = {"tool_slug": tool_slug, "arguments": arguments}
         if self.ig_account and tool_slug.startswith("INSTAGRAM_"):
             tool_entry["account"] = self.ig_account
+        elif self.yt_account and tool_slug.startswith("YOUTUBE_"):
+            tool_entry["account"] = self.yt_account
         payload = self._mcp_call(
             "COMPOSIO_MULTI_EXECUTE_TOOL",
             {
@@ -230,6 +357,33 @@ class ComposioPublisher:
                 f"Composio {tool_slug} execution error: {resp.get('error') or resp.get('data') or resp}"
             )
         return resp.get("data") or {}
+
+    def _run_workbench(self, code: str, thought: str, step: str, timeout_s: int = 240) -> dict[str, Any]:
+        """Run a short Python snippet in Composio Remote Workbench (used for file-uploadable YouTube tools)."""
+        payload = self._mcp_call(
+            "COMPOSIO_REMOTE_WORKBENCH",
+            {
+                "thought": thought,
+                "current_step": step,
+                "code_to_execute": code,
+            },
+            timeout_s=timeout_s,
+        )
+        if not payload.get("successful", False):
+            raise MetaGraphError(f"Composio workbench failed ({step}): {payload.get('error') or payload}")
+        data = payload.get("data") or {}
+        stdout = str(data.get("stdout") or "")
+        stderr = str(data.get("stderr") or "")
+        wb_err = str(data.get("error") or "")
+        for line in reversed(stdout.splitlines()):
+            if line.startswith("JSON_RESULT:"):
+                parsed = json.loads(line[len("JSON_RESULT:"):].strip())
+                if not parsed.get("ok"):
+                    raise MetaGraphError(f"YouTube workbench error ({step}): {parsed.get('error') or parsed}")
+                return parsed
+        raise MetaGraphError(
+            f"Composio workbench returned no JSON_RESULT ({step}): err={wb_err} stderr={stderr[:400]} stdout={stdout[-400:]}"
+        )
 
     def verify_ig_page_lock(self) -> None:
         """Hard safety check: confirm Composio Instagram connection resolves to the expected IG account."""
@@ -251,6 +405,34 @@ class ComposioPublisher:
         username = str(ig_info.get("username", "")).strip().lower()
         if username != self.ig_username:
             raise MetaGraphError(f"PAGE LOCK VIOLATION: expected IG @{self.ig_username}, got @{username}")
+
+    def verify_yt_channel_lock(self) -> bool:
+        """Verify Composio YouTube account resolves to LOCKED_YT_CHANNEL_ID (tolerates read-only quotaExceeded)."""
+        try:
+            res = self._exec_tool("YOUTUBE_LIST_CHANNELS", {"mine": True, "part": "snippet"})
+        except MetaGraphError as exc:
+            msg = str(exc)
+            if "quotaExceeded" in msg or "exceeded your" in msg.lower():
+                print(
+                    f"[YouTube] Read-only channel check skipped due to shared YouTube API quota "
+                    f"(account hard-locked to {self.yt_account} / {self.yt_channel_id})."
+                )
+                return False
+            raise
+        items = res.get("items") or []
+        if not items:
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION: no YouTube channel found on account {self.yt_account!r} "
+                f"(expected {self.yt_channel_id})."
+            )
+        matched = [ch for ch in items if str(ch.get("id")) == self.yt_channel_id]
+        if not matched:
+            found = [(ch.get("id"), (ch.get("snippet") or {}).get("title")) for ch in items]
+            raise MetaGraphError(
+                f"PAGE LOCK VIOLATION: expected YouTube channel {self.yt_channel_id} ({LOCKED_YT_HANDLE}), "
+                f"got {found}"
+            )
+        return True
 
     def verify_page_lock(self) -> None:
         """Hard safety check: confirm Composio connections resolve to @theimpactstory and FB Page 1537359822783407."""
@@ -435,6 +617,139 @@ class ComposioPublisher:
             return sid, "story (no permalink)"
 
         raise MetaGraphError(f"Unsupported Facebook item type: {itype}")
+
+    def publish_youtube(self, item: dict[str, Any]) -> tuple[str, str]:
+        """Publish YouTube Shorts (from reel.mp4) or YouTube Community Posts (from p1/p2 images) via Composio."""
+        itype = str(item.get("type") or "")
+        media: list[str] = list(item.get("media") or [])
+        if not media:
+            raise MetaGraphError(f"No media URLs provided for YouTube {itype} item {item.get('id')}.")
+
+        if itype == "reel":
+            title, description, tags = format_youtube_short_metadata(item)
+            cfg = {
+                "video_url": media[0],
+                "title": title,
+                "description": description,
+                "tags": tags,
+                "category_id": LOCKED_YT_CATEGORY_ID,
+                "account": self.yt_account,
+            }
+            code = (
+                "import json, urllib.request\n"
+                f"cfg = {json.dumps(cfg, ensure_ascii=False)}\n"
+                "local_path = '/tmp/impactstory_short.mp4'\n"
+                "req = urllib.request.Request(cfg['video_url'], headers={'User-Agent': 'TheImpactStoryPublisher/1.0'})\n"
+                "with urllib.request.urlopen(req, timeout=120) as r, open(local_path, 'wb') as f:\n"
+                "    f.write(r.read())\n"
+                "up, up_err = upload_local_file(local_path)\n"
+                "if up_err or not (up or {}).get('s3key'):\n"
+                "    print('JSON_RESULT:' + json.dumps({'ok': False, 'error': f'upload_local_file failed: {up_err or up}'}))\n"
+                "else:\n"
+                "    args = {\n"
+                "        'title': cfg['title'],\n"
+                "        'description': cfg['description'],\n"
+                "        'tags': cfg['tags'],\n"
+                "        'categoryId': cfg['category_id'],\n"
+                "        'privacyStatus': 'public',\n"
+                "        'videoFile': {'name': 'short.mp4', 'mimetype': 'video/mp4', 's3key': up['s3key']},\n"
+                "    }\n"
+                "    res, err = run_composio_tool('YOUTUBE_MULTIPART_UPLOAD_VIDEO', args, account=cfg['account'])\n"
+                "    if err:\n"
+                "        print('JSON_RESULT:' + json.dumps({'ok': False, 'error': str(err)}))\n"
+                "    else:\n"
+                "        d = (res or {}).get('data') or res or {}\n"
+                "        vid = d.get('id') or d.get('video_id') or (d.get('response_data') or {}).get('id') or ''\n"
+                "        if not vid:\n"
+                "            print('JSON_RESULT:' + json.dumps({'ok': False, 'error': f'No video id in response: {str(res)[:400]}'}))\n"
+                "        else:\n"
+                "            print('JSON_RESULT:' + json.dumps({'ok': True, 'id': str(vid)}))\n"
+            )
+            out = self._run_workbench(
+                code,
+                thought="Download Reel MP4 and publish YouTube Short via YOUTUBE_MULTIPART_UPLOAD_VIDEO",
+                step="youtube_upload_short",
+                timeout_s=240,
+            )
+            vid = str(out["id"])
+            return vid, f"https://www.youtube.com/shorts/{vid}"
+
+        if itype in ("image", "carousel"):
+            text_display = format_youtube_community_text(item)
+            # YouTube Community image posts accept 1..10 images (aspect ratio 2:5 to 5:2; 4:5 = 0.8 fits cleanly)
+            cfg = {
+                "image_urls": media[:10],
+                "channel_id": self.yt_channel_id,
+                "text_display": text_display,
+                "account": self.yt_account,
+            }
+            code = (
+                "import json, mimetypes, os, urllib.request\n"
+                f"cfg = {json.dumps(cfg, ensure_ascii=False)}\n"
+                "tokens = []\n"
+                "err_msg = ''\n"
+                "for idx, url in enumerate(cfg['image_urls']):\n"
+                "    ext = os.path.splitext(url.split('?')[0])[1].lower() or '.png'\n"
+                "    if ext not in ('.png', '.jpg', '.jpeg', '.webp', '.gif'):\n"
+                "        ext = '.png'\n"
+                "    fname = f'community_{idx + 1}{ext}'\n"
+                "    local_path = f'/tmp/{fname}'\n"
+                "    req = urllib.request.Request(url, headers={'User-Agent': 'TheImpactStoryPublisher/1.0'})\n"
+                "    with urllib.request.urlopen(req, timeout=60) as r, open(local_path, 'wb') as f:\n"
+                "        f.write(r.read())\n"
+                "    up, up_err = upload_local_file(local_path)\n"
+                "    if up_err or not (up or {}).get('s3key'):\n"
+                "        err_msg = f'upload_local_file[{idx}] failed: {up_err or up}'\n"
+                "        break\n"
+                "    mime = mimetypes.guess_type(fname)[0] or 'image/png'\n"
+                "    img_res, img_err = run_composio_tool(\n"
+                "        'YOUTUBE_UPLOAD_POST_IMAGE',\n"
+                "        {'channelId': cfg['channel_id'], 'file': {'name': fname, 'mimetype': mime, 's3key': up['s3key']}},\n"
+                "        account=cfg['account'],\n"
+                "    )\n"
+                "    if img_err:\n"
+                "        err_msg = f'YOUTUBE_UPLOAD_POST_IMAGE[{idx}] failed: {img_err}'\n"
+                "        break\n"
+                "    d = (img_res or {}).get('data') or img_res or {}\n"
+                "    tok = d.get('imageUploadToken') or d.get('uploadToken') or (d.get('response_data') or {}).get('imageUploadToken') or ''\n"
+                "    if not tok:\n"
+                "        err_msg = f'No imageUploadToken in response[{idx}]: {str(img_res)[:350]}'\n"
+                "        break\n"
+                "    tokens.append(str(tok))\n"
+                "if err_msg:\n"
+                "    print('JSON_RESULT:' + json.dumps({'ok': False, 'error': err_msg}))\n"
+                "else:\n"
+                "    post_args = {\n"
+                "        'part': 'snippet,attachments',\n"
+                "        'body': {\n"
+                "            'snippet': {'channelId': cfg['channel_id'], 'textDisplay': cfg['text_display']},\n"
+                "            'attachments': {'imageAttachments': [{'uploadToken': t} for t in tokens]},\n"
+                "        },\n"
+                "    }\n"
+                "    res, err = run_composio_tool('YOUTUBE_CREATE_POST', post_args, account=cfg['account'])\n"
+                "    if err:\n"
+                "        print('JSON_RESULT:' + json.dumps({'ok': False, 'error': str(err)}))\n"
+                "    else:\n"
+                "        d = (res or {}).get('data') or res or {}\n"
+                "        pid = d.get('id') or d.get('post_id') or (d.get('response_data') or {}).get('id') or ''\n"
+                "        if not pid:\n"
+                "            print('JSON_RESULT:' + json.dumps({'ok': False, 'error': f'No post id in response: {str(res)[:400]}'}))\n"
+                "        else:\n"
+                "            print('JSON_RESULT:' + json.dumps({'ok': True, 'id': str(pid)}))\n"
+            )
+            out = self._run_workbench(
+                code,
+                thought="Upload images and publish YouTube Community post via YOUTUBE_UPLOAD_POST_IMAGE + YOUTUBE_CREATE_POST",
+                step="youtube_create_community_post",
+                timeout_s=240,
+            )
+            pid = str(out["id"])
+            return pid, f"https://www.youtube.com/post/{pid}"
+
+        if itype == "story":
+            return "skipped", "story (not applicable on YouTube)"
+
+        raise MetaGraphError(f"Unsupported YouTube item type: {itype}")
 
 
 class MetaPublisher:
@@ -873,6 +1188,19 @@ def run_publisher(
                 f"[DRY-RUN] Would publish {item_id} ({slot_str} IST {item_type} — {topic}) "
                 f"to {item['networks']} using {len(urls)} verified media file(s)."
             )
+            if "youtube" in (item.get("networks") or []):
+                if item_type == "reel":
+                    yt_title, yt_desc, yt_tags = format_youtube_short_metadata(item)
+                    print(
+                        f"          [YT Short] title={yt_title!r} ({len(yt_title)}/100 chars), "
+                        f"tags={len(yt_tags)}, desc={len(yt_desc.encode('utf-8'))}B"
+                    )
+                elif item_type in ("image", "carousel"):
+                    yt_comm = format_youtube_community_text(item)
+                    print(
+                        f"          [YT Community] {len(item.get('media') or [])} image(s), "
+                        f"text={len(yt_comm)} chars"
+                    )
             continue
 
         assert publisher is not None
@@ -889,6 +1217,11 @@ def run_publisher(
                     pid, link = publisher.publish_instagram(item)
                 elif net == "facebook":
                     pid, link = publisher.publish_facebook(item)
+                elif net == "youtube":
+                    if not isinstance(publisher, ComposioPublisher):
+                        print(f"SKIPPED {handle} {item_id} on youtube (requires Composio backend).")
+                        continue
+                    pid, link = publisher.publish_youtube(item)
                 else:
                     continue
                 post_ids[net] = pid
@@ -920,10 +1253,15 @@ def run_publisher(
             changed = True
             ig_link = str(permalinks.get("instagram") or "")
             fb_link = str(permalinks.get("facebook") or "")
+            yt_link = str(permalinks.get("youtube") or "")
             primary_link = (
                 ig_link
                 if ig_link.startswith("http")
-                else (fb_link if fb_link.startswith("http") else (ig_link or fb_link or "Live"))
+                else (
+                    fb_link
+                    if fb_link.startswith("http")
+                    else (yt_link if yt_link.startswith("http") else (ig_link or fb_link or yt_link or "Live"))
+                )
             )
             item_alerts.append({
                 "ok": True,
@@ -959,7 +1297,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Auto-publish due @theimpactstory items from publish.json")
     parser.add_argument("--date", help="Date YYYY-MM-DD (default: today IST)")
     parser.add_argument("--dry-run", action="store_true", help="Check schedule, page_lock, and media URLs without posting")
-    parser.add_argument("--check-auth", action="store_true", help="Verify live IG + FB page lock via configured backend and exit")
+    parser.add_argument("--check-auth", action="store_true", help="Verify live IG + FB + YT lock via configured backend and exit")
     parser.add_argument("--backend", choices=["auto", "composio", "meta"], default="auto", help="Publishing backend")
     parser.add_argument("--item", help="Force-publish a single item id (e.g. p1, reel, story)")
     parser.add_argument("--ignore-clock", action="store_true", help="Publish all 'planned' items regardless of IST clock")
@@ -969,9 +1307,16 @@ def main() -> None:
         if args.check_auth:
             pub = create_publisher(args.backend)
             pub.verify_page_lock()
+            yt_note = ""
+            if isinstance(pub, ComposioPublisher):
+                yt_live = pub.verify_yt_channel_lock()
+                yt_note = (
+                    f" and YouTube {LOCKED_YT_HANDLE} ({LOCKED_YT_CHANNEL_ID}, "
+                    f"{'live-verified' if yt_live else 'account-locked; read quota skipped'})"
+                )
             print(
-                f"OK ({type(pub).__name__}): verified IG @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID}) "
-                f"and FB Page The Impact Story ({LOCKED_FB_PAGE_ID})."
+                f"OK ({type(pub).__name__}): verified IG @{LOCKED_IG_USERNAME} ({LOCKED_IG_USER_ID}), "
+                f"FB Page The Impact Story ({LOCKED_FB_PAGE_ID}){yt_note}."
             )
             return
 

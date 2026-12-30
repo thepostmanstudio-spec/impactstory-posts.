@@ -26,11 +26,18 @@ REPO_BRANCH = os.getenv("IMPACTSTORY_BRANCH", "main")
 # Hard page lock from README.md (owner rule: NEVER publish to any other page/account)
 LOCKED_IG_USER_ID = "30356690913932651"
 LOCKED_FB_PAGE_ID = "1537359822783407"
+LOCKED_YT_CHANNEL_ID = "UCp-V4j8HiY2Tos6LEvotAgw"
+LOCKED_YT_HANDLE = "@theimpactstory"
+LOCKED_YT_CATEGORY_ID = "22"
 LOCKED_IG_USERNAME = "theimpactstory"
 LOCKED_FB_PAGE_NAME = "The Impact Story"
 LOCKED_IG_COMPOSIO_ACCOUNT = (
     os.getenv("COMPOSIO_IG_ACCOUNT_ID_IMPACT", "instagram_furred-loined").strip()
     or "instagram_furred-loined"
+)
+LOCKED_YT_COMPOSIO_ACCOUNT = (
+    os.getenv("COMPOSIO_YT_ACCOUNT_ID_IMPACT", "youtube_built-nam").strip()
+    or "youtube_built-nam"
 )
 
 
