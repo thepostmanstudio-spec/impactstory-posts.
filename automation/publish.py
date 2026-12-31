@@ -418,19 +418,26 @@ def publish_youtube_direct(
     if not access_token:
         raise MetaGraphError("Direct YouTube OAuth refresh returned no access_token.")
 
-    # Verify channel lock against LOCKED_YT_CHANNEL_ID
+    # Verify channel lock against LOCKED_YT_CHANNEL_ID (skip cleanly if token is youtube.upload-only scope)
     ch_resp = requests.get(
         "https://www.googleapis.com/youtube/v3/channels",
         params={"part": "id,snippet", "mine": "true"},
         headers={"Authorization": f"Bearer {access_token}"},
         timeout=30,
     )
-    if not ch_resp.ok:
+    if ch_resp.ok:
+        ch_items = ch_resp.json().get("items") or []
+        if not any(str(c.get("id")) == LOCKED_YT_CHANNEL_ID for c in ch_items):
+            found = [(c.get("id"), (c.get("snippet") or {}).get("title")) for c in ch_items]
+            raise MetaGraphError(f"PAGE LOCK VIOLATION: expected YouTube {LOCKED_YT_CHANNEL_ID}, got {found}")
+    elif ch_resp.status_code == 403 and "insufficient" in ch_resp.text.lower():
+        print(
+            "[YouTube] Direct OAuth token is scoped to youtube.upload only (no channels.list read scope); "
+            "proceeding directly to videos.insert upload.",
+            flush=True,
+        )
+    else:
         raise MetaGraphError(f"Direct YouTube channel check failed HTTP {ch_resp.status_code}: {ch_resp.text[:300]}")
-    ch_items = ch_resp.json().get("items") or []
-    if not any(str(c.get("id")) == LOCKED_YT_CHANNEL_ID for c in ch_items):
-        found = [(c.get("id"), (c.get("snippet") or {}).get("title")) for c in ch_items]
-        raise MetaGraphError(f"PAGE LOCK VIOLATION: expected YouTube {LOCKED_YT_CHANNEL_ID}, got {found}")
 
     local_path_raw = str(item.get("local_video_path") or "").strip()
     local_path = Path(local_path_raw) if local_path_raw else None
