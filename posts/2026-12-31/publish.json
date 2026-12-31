@@ -40,7 +40,26 @@
       "media_origin": "source_article",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned"
+      "status": "planned",
+      "qa_gate": {
+        "passed": true,
+        "segment": "GROUND_REPORT",
+        "ocr_engine": "tesseract-ocr",
+        "issues": []
+      },
+      "post_ids": {
+        "instagram": "17891603166503715",
+        "facebook": "1537359822783407_122115955719569746",
+        "linkedin": "make_p1_1798687921"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/p/DhmRIcyjXUK/",
+        "facebook": "https://www.facebook.com/1537359822783407_122115955719569746",
+        "linkedin": "https://www.linkedin.com/company/theimpactstory/"
+      },
+      "last_error": {
+        "youtube": "YouTube workbench error (youtube_create_community_post): YOUTUBE_UPLOAD_POST_IMAGE[0] failed: {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"Method not found.\",\n    \"errors\": [\n      {\n        \"message\": \"Method not found.\",\n        \"domain\": \"global\",\n        \"reason\": \"notFound\"\n      }\n    ],\n    \"status\": \"NOT_FOUND\"\n  }\n}\n [x-request-id: de4d817e-dd52-42f8-972f-2bd3f204176a]"
+      }
     },
     {
       "id": "p2",
