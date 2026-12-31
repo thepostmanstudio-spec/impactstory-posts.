@@ -470,15 +470,26 @@ class ComposioPublisher:
             raise MetaGraphError(f"Composio MCP error on {tool_name}: {envelope['error']}")
 
         result = envelope.get("result") or {}
-        if result.get("isError"):
-            raise MetaGraphError(f"Composio tool error on {tool_name}: {result}")
-
         texts = [
             c.get("text", "")
             for c in result.get("content", [])
             if isinstance(c, dict) and c.get("type") == "text"
         ]
         joined = "".join(texts).strip()
+        if result.get("isError"):
+            detail = joined or str(result)
+            try:
+                parsed_err = json.loads(joined)
+                res_list = (parsed_err.get("data") or {}).get("results") or []
+                if res_list and isinstance(res_list[0], dict):
+                    first_err = res_list[0].get("error") or (res_list[0].get("response") or {}).get("error")
+                    if first_err:
+                        detail = str(first_err)
+                elif parsed_err.get("error"):
+                    detail = str(parsed_err["error"])
+            except Exception:
+                pass
+            raise MetaGraphError(detail)
         if not joined:
             return {}
         try:

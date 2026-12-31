@@ -36,8 +36,8 @@ LOCKED_X_USER_ID = os.getenv("LOCKED_X_USER_ID", "").strip()
 LOCKED_IG_USERNAME = "theimpactstory"
 LOCKED_FB_PAGE_NAME = "The Impact Story"
 LOCKED_IG_COMPOSIO_ACCOUNT = (
-    os.getenv("COMPOSIO_IG_ACCOUNT_ID_IMPACT", "instagram_furred-loined").strip()
-    or "instagram_furred-loined"
+    os.getenv("COMPOSIO_IG_ACCOUNT_ID_IMPACT", "theimpactstory").strip()
+    or "theimpactstory"
 )
 LOCKED_FB_COMPOSIO_ACCOUNT = (
     os.getenv("COMPOSIO_FB_ACCOUNT_ID_IMPACT", "facebook_seege-cork").strip()
