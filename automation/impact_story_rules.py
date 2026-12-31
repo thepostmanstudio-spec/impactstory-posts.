@@ -571,15 +571,16 @@ def _check_canvas_and_ui_clear_zones(image_path: Path) -> tuple[int, int, bool, 
 
 
 def _run_gemini_vision_qa(image_path: Path, expected_text: str) -> tuple[str, bool, list[str]]:
-    """Optional Gemini Vision visual QA for warped glyphs, garbled text, and extra limbs/faces."""
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-    if not api_key:
+    """Optional Gemini Vision visual QA for warped glyphs, garbled text, and extra limbs/faces (Paid -> Free fallback)."""
+    from automation.gemini_client import has_any_gemini_key, run_with_gemini_keys
+
+    if not has_any_gemini_key():
         return "not_configured (local OCR + deterministic checks active)", True, []
     try:
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=api_key, http_options={"timeout": 35_000})
+        img_bytes = image_path.read_bytes()
         prompt = (
             "You are a strict Pre-Publish QA Gate for @theimpactstory Instagram carousels.\n"
             "Inspect this 1080x1350 slide image for:\n"
@@ -589,13 +590,18 @@ def _run_gemini_vision_qa(image_path: Path, expected_text: str) -> tuple[str, bo
             f"Expected text on slide:\n{expected_text}\n\n"
             'Respond in strict JSON only: {"passed": true/false, "issues": ["..."]}'
         )
-        resp = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=[
-                types.Part.from_bytes(data=image_path.read_bytes(), mime_type="image/png"),
-                prompt,
-            ],
-        )
+
+        def _invoke(api_key: str, _tier: str):
+            client = genai.Client(api_key=api_key, http_options={"timeout": 35_000})
+            return client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=[
+                    types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
+                    prompt,
+                ],
+            )
+
+        resp = run_with_gemini_keys(_invoke, context="vision_qa")
         raw = (getattr(resp, "text", "") or "").strip()
         m = re.search(r"\{.*\}", raw, flags=re.S)
         if not m:

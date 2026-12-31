@@ -561,12 +561,19 @@ def research_daily_kit(
     recent_topics: list[str],
     model: str | None = None,
 ) -> DailyKitPlan:
-    """Research tomorrow's varied 5-slot kit via live RSS briefings + Gemini Interactions API."""
+    """Research tomorrow's varied 5-slot kit via live RSS briefings + Gemini Interactions API (Paid -> Free key fallback)."""
     from google import genai  # imported lazily so offline/test runs work without API key
+    from automation.gemini_client import (
+        get_gemini_key_chain,
+        is_gemini_credit_or_quota_error,
+        mark_paid_key_exhausted,
+    )
 
-    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        raise RuntimeError("Missing GEMINI_API_KEY environment variable.")
+    key_chain = get_gemini_key_chain()
+    if not key_chain:
+        raise RuntimeError(
+            "Missing Gemini API key: set GEMINI_API_KEY (billed) and/or GEMINI_API_KEY_FREE (free fallback)."
+        )
 
     style = get_series_for_date(target_date)
     p1_bp = get_slot_blueprint(target_date, "p1")
@@ -575,15 +582,18 @@ def research_daily_kit(
     reel_bp = get_slot_blueprint(target_date, "reel")
 
     primary_model = (model or os.getenv("GEMINI_MODEL") or "gemini-helium").strip() or "gemini-helium"
-    fallback_models = [primary_model, "gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+    fallback_models = [
+        primary_model,
+        "gemini-4-hydrogen",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+    ]
     models_to_try = list(dict.fromkeys(fallback_models))
 
     use_search_tool = os.getenv("GEMINI_USE_SEARCH_TOOL", "").strip().lower() in ("1", "true", "yes")
     live_briefs = _fetch_live_csr_briefs(target_date, style)
-    client = genai.Client(
-        api_key=api_key,
-        http_options={"timeout": 90_000, "retry_options": {"attempts": 2, "max_delay": 3.0}},
-    )
 
     if p1_bp.media_type == "carousel" and p1_bp.target_slides == 6:
         p1_format_note = "with EXACTLY 5 `carousel_slides` (Cover + 5 brand wins = 6 slides total; tag 5 distinct brands!)"
@@ -612,33 +622,59 @@ def research_daily_kit(
     )
 
     last_err: Exception | None = None
-    for chosen_model in models_to_try:
-        call_t0 = time.monotonic()
-        print(f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] API START gemini model={chosen_model} (timeout=90s)", flush=True)
-        try:
-            kwargs: dict = {
-                "model": chosen_model,
-                "system_instruction": _build_system_prompt(target_date, style, recent_topics),
-                "input": user_prompt,
-                "response_format": {
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": DailyKitPlan.model_json_schema(),
-                },
-                "timeout": 90.0,
-            }
-            if use_search_tool:
-                kwargs["tools"] = [{"type": "google_search"}, {"type": "url_context"}]
-            interaction = client.interactions.create(**kwargs)
-            raw_json = interaction.output_text
-            print(f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] API END gemini model={chosen_model} in {time.monotonic() - call_t0:.2f}s", flush=True)
-            if not raw_json:
-                raise RuntimeError(f"Gemini ({chosen_model}) returned empty output.")
-            print(f"Researched daily kit successfully using model={chosen_model}", flush=True)
-            return DailyKitPlan.model_validate_json(raw_json)
-        except Exception as exc:
-            print(f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] Model {chosen_model} failed in {time.monotonic() - call_t0:.2f}s ({type(exc).__name__}: {exc}); trying next fallback...", flush=True)
-            last_err = exc
+    system_instruction = _build_system_prompt(target_date, style, recent_topics)
+    schema = DailyKitPlan.model_json_schema()
+
+    for key_idx, (tier, api_key) in enumerate(key_chain):
+        client = genai.Client(
+            api_key=api_key,
+            http_options={"timeout": 90_000, "retry_options": {"attempts": 2, "max_delay": 3.0}},
+        )
+        has_next_key = key_idx + 1 < len(key_chain)
+        for chosen_model in models_to_try:
+            call_t0 = time.monotonic()
+            print(
+                f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] "
+                f"API START gemini key={tier} model={chosen_model} (timeout=90s)",
+                flush=True,
+            )
+            try:
+                kwargs: dict = {
+                    "model": chosen_model,
+                    "system_instruction": system_instruction,
+                    "input": user_prompt,
+                    "response_format": {
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": schema,
+                    },
+                    "timeout": 90.0,
+                }
+                if use_search_tool:
+                    kwargs["tools"] = [{"type": "google_search"}, {"type": "url_context"}]
+                interaction = client.interactions.create(**kwargs)
+                raw_json = interaction.output_text
+                print(
+                    f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] "
+                    f"API END gemini key={tier} model={chosen_model} in {time.monotonic() - call_t0:.2f}s",
+                    flush=True,
+                )
+                if not raw_json:
+                    raise RuntimeError(f"Gemini ({tier}/{chosen_model}) returned empty output.")
+                print(f"Researched daily kit successfully using key={tier} model={chosen_model}", flush=True)
+                return DailyKitPlan.model_validate_json(raw_json)
+            except Exception as exc:
+                print(
+                    f"[research {dt.datetime.now(dt.timezone.utc).strftime('%H:%M:%SZ')}] "
+                    f"key={tier} model={chosen_model} failed in {time.monotonic() - call_t0:.2f}s "
+                    f"({type(exc).__name__}: {exc}); trying next...",
+                    flush=True,
+                )
+                last_err = exc
+                if tier == "paid" and is_gemini_credit_or_quota_error(exc):
+                    mark_paid_key_exhausted(str(exc))
+                    if has_next_key:
+                        break  # Immediately switch to GEMINI_API_KEY_FREE without wasting more 402 calls
 
     raise RuntimeError(f"All Gemini models failed while researching daily kit: {last_err}") from last_err
 

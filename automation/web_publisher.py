@@ -134,14 +134,14 @@ def _generate_longform_with_gemini(
     source_name: str,
     source_urls: list[str],
 ) -> dict[str, Any] | None:
-    """Generate a rich, original web-native long-form editorial article via Gemini (when GEMINI_API_KEY is set)."""
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-    if not api_key:
+    """Generate a rich, original web-native long-form editorial article via Gemini (Paid -> Free key fallback)."""
+    from automation.gemini_client import has_any_gemini_key, run_with_gemini_keys
+
+    if not has_any_gemini_key():
         return None
     try:
         from google import genai
 
-        client = genai.Client(api_key=api_key, http_options={"timeout": 45_000})
         model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
         facts_blob = "\n".join(f"- {f}" for f in facts if f)
         prompt = (
@@ -173,7 +173,12 @@ def _generate_longform_with_gemini(
             '  "tags": ["Tag1", "Tag2", "Tag3", "Tag4"]\n'
             "}"
         )
-        resp = client.models.generate_content(model=model, contents=prompt)
+
+        def _invoke(api_key: str, _tier: str):
+            client = genai.Client(api_key=api_key, http_options={"timeout": 45_000})
+            return client.models.generate_content(model=model, contents=prompt)
+
+        resp = run_with_gemini_keys(_invoke, context="web_publisher")
         raw = (getattr(resp, "text", "") or "").strip()
         m = re.search(r"\{.*\}", raw, flags=re.S)
         if not m:

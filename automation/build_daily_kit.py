@@ -186,28 +186,33 @@ def _detect_identifiable_children(
     if matched_kws:
         reasons.append(f"Story mentions children/minors ({', '.join(matched_kws[:3])}).")
 
-    # Optional visual verification on actual story photo(s) when GEMINI_API_KEY is available
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
-    if api_key and image_paths and not reasons:
+    # Optional visual verification on actual story photo(s) when any Gemini API key is available
+    from automation.gemini_client import has_any_gemini_key, run_with_gemini_keys
+
+    if has_any_gemini_key() and image_paths and not reasons:
         try:
             from google import genai
             from google.genai import types
 
-            client = genai.Client(api_key=api_key, http_options={"timeout": 30_000})
             for img_p in image_paths[:2]:
                 if not img_p.exists():
                     continue
                 img_bytes = img_p.read_bytes()
-                resp = client.models.generate_content(
-                    model="gemini-2.5-flash",
-                    contents=[
-                        types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg"),
-                        (
-                            "Does this photograph show any identifiable human child or minor (under 18) "
-                            "whose face is visible? Reply ONLY with YES or NO."
-                        ),
-                    ],
-                )
+
+                def _check_img(api_key: str, _tier: str, _b: bytes = img_bytes):
+                    client = genai.Client(api_key=api_key, http_options={"timeout": 30_000})
+                    return client.models.generate_content(
+                        model="gemini-2.5-flash",
+                        contents=[
+                            types.Part.from_bytes(data=_b, mime_type="image/jpeg"),
+                            (
+                                "Does this photograph show any identifiable human child or minor (under 18) "
+                                "whose face is visible? Reply ONLY with YES or NO."
+                            ),
+                        ],
+                    )
+
+                resp = run_with_gemini_keys(_check_img, context="child_check")
                 ans = (getattr(resp, "text", "") or "").strip().upper()
                 if ans.startswith("YES"):
                     reasons.append(f"Visual check detected identifiable child face in {img_p.name}.")
