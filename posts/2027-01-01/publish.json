@@ -115,7 +115,13 @@
       "media_origin": "wikimedia_real_photos",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned"
+      "status": "planned",
+      "post_ids": {
+        "youtube": "VoCAdB-l_pE"
+      },
+      "permalinks": {
+        "youtube": "https://www.youtube.com/shorts/VoCAdB-l_pE"
+      }
     },
     {
       "id": "story",

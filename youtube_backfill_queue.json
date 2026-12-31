@@ -4,11 +4,11 @@
   "youtube_channel_id": "UCp-V4j8HiY2Tos6LEvotAgw",
   "youtube_handle": "@theimpactstory",
   "policy": "Manual/explicit batch backfill only — never bulk-upload automatically.",
-  "updated_at_ist": "2027-01-01T01:02:36+05:30",
+  "updated_at_ist": "2027-01-01T01:10:48+05:30",
   "summary": {
-    "total": 16,
+    "total": 17,
     "pending": 16,
-    "uploaded": 0
+    "uploaded": 1
   },
   "reels": [
     {
@@ -516,6 +516,38 @@
       "youtube_video_id": "",
       "youtube_url": "",
       "uploaded_at": ""
+    },
+    {
+      "queue_id": "2027-01-01:reel",
+      "intended_date": "2027-01-01",
+      "item_id": "reel",
+      "file_path": "posts/2027-01-01/reel.mp4",
+      "raw_url": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/reel.mp4",
+      "size_mb": 5.29,
+      "title": "Coimbatore ke is pond ko mil rahi hai nayi zindagi! #Shorts",
+      "description": "📍 Coimbatore, Tamil Nadu\n\nCoimbatore, Tamil Nadu ke Urumandampalayam pond ko ab CSR initiative ke support se phir se restore kiya ja raha hai (source: The Hindu, 30 Dec 2026). Jab local residents aur CSR teams haath milate hain, tab aas-paas ki water bodies ko nayi zindagi milti hai — jaise @paanifoundation aur @bhumiorg jaise groups alag-alag shehron mein dikha rahe hain. Aapke shehar mein kaunsa pond sabse pehle restore hona chahiye?\n\nReal people. Real impact. Real India.\nSubscribe to @theimpactstory for daily verified stories of India's changemakers, NGOs & CSR impact.\n\n#TheImpactStory #CSRIndia #Shorts",
+      "tags": [
+        "The Impact Story",
+        "CSR India",
+        "India Changemakers",
+        "Social Impact India",
+        "Positive News India",
+        "Shorts",
+        "Coimbatore",
+        "Tamil Nadu",
+        "TamilNadu",
+        "WaterConservation",
+        "PondRestoration",
+        "GrassrootsImpact"
+      ],
+      "caption": "Coimbatore, Tamil Nadu ke Urumandampalayam pond ko ab CSR initiative ke support se phir se restore kiya ja raha hai (source: The Hindu, 30 Dec 2026). Jab local residents aur CSR teams haath milate hain, tab aas-paas ki water bodies ko nayi zindagi milti hai — jaise @paanifoundation aur @bhumiorg jaise groups alag-alag shehron mein dikha rahe hain. Aapke shehar mein kaunsa pond sabse pehle restore hona chahiye? #TheImpactStory #CSRIndia #Coimbatore #TamilNadu #WaterConservation #PondRestoration #GrassrootsImpact",
+      "city": "Coimbatore",
+      "state": "Tamil Nadu",
+      "segment": "ngo_grassroots_collab",
+      "status": "uploaded",
+      "youtube_video_id": "VoCAdB-l_pE",
+      "youtube_url": "https://www.youtube.com/shorts/VoCAdB-l_pE",
+      "uploaded_at": "2027-01-01T01:10:48+05:30"
     }
   ]
 }
