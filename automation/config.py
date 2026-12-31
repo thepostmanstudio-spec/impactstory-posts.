@@ -31,8 +31,8 @@ LOCKED_YT_HANDLE = "@theimpactstory"
 LOCKED_YT_CATEGORY_ID = "22"
 LOCKED_LINKEDIN_COMPANY_SLUG = "theimpactstory"
 LOCKED_LINKEDIN_ORG_ID = os.getenv("LOCKED_LINKEDIN_ORG_ID", "").strip()
-LOCKED_X_HANDLE = os.getenv("LOCKED_X_HANDLE", "@theimpactstory").strip() or "@theimpactstory"
-LOCKED_X_USER_ID = os.getenv("LOCKED_X_USER_ID", "").strip()
+LOCKED_X_HANDLE = os.getenv("LOCKED_X_HANDLE", "@impactstoryin").strip() or "@impactstoryin"
+LOCKED_X_USER_ID = os.getenv("LOCKED_X_USER_ID", "2138251563416326144").strip() or "2138251563416326144"
 LOCKED_IG_USERNAME = "theimpactstory"
 LOCKED_FB_PAGE_NAME = "The Impact Story"
 LOCKED_IG_COMPOSIO_ACCOUNT = (
@@ -51,7 +51,10 @@ LOCKED_LINKEDIN_COMPOSIO_ACCOUNT = (
     os.getenv("COMPOSIO_LINKEDIN_ACCOUNT_ID_IMPACT", "linkedin_ich-peen").strip()
     or "linkedin_ich-peen"
 )
-LOCKED_X_COMPOSIO_ACCOUNT = os.getenv("COMPOSIO_X_ACCOUNT_ID_IMPACT", "").strip()
+LOCKED_X_COMPOSIO_ACCOUNT = (
+    os.getenv("COMPOSIO_X_ACCOUNT_ID_IMPACT", "twitter_awner-ebb").strip()
+    or "twitter_awner-ebb"
+)
 
 
 @dataclass(frozen=True)
