@@ -44,6 +44,214 @@ class VoiceoverResult:
     picked_note: str
 
 
+class PixabayClient:
+    """Rate-limit-safe Pixabay Photos & Videos client with multi-key rotation and 3-4s pacing."""
+
+    PHOTO_BASE = "https://pixabay.com/api/"
+    VIDEO_BASE = "https://pixabay.com/api/videos/"
+
+    @classmethod
+    def _load_keys(cls, api_key: str | None = None) -> list[str]:
+        raw = api_key or os.getenv("PIXABAY_API_KEYS", "") or os.getenv("PIXABAY_API_KEY", "")
+        keys = [k.strip() for k in re.split(r"[\s,;]+", raw) if k.strip()]
+        return list(dict.fromkeys(keys))
+
+    @classmethod
+    def has_configured_keys(cls) -> bool:
+        return bool(cls._load_keys())
+
+    def __init__(
+        self,
+        api_key: str | None = None,
+        excluded_ids: set[str] | None = None,
+        min_delay_sec: float | None = None,
+    ):
+        self.api_keys = self._load_keys(api_key)
+        self._key_idx = 0
+        self.excluded_ids = set(excluded_ids or set())
+        self.min_delay_sec = (
+            float(min_delay_sec)
+            if min_delay_sec is not None
+            else float(os.getenv("PIXABAY_MIN_DELAY_SEC", "3.5"))
+        )
+        self._last_req_ts = 0.0
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": USER_AGENT})
+
+    def _ensure_key(self) -> None:
+        if not self.api_keys:
+            raise RuntimeError("Missing PIXABAY_API_KEY / PIXABAY_API_KEYS environment variable.")
+
+    def _next_key(self) -> str:
+        key = self.api_keys[self._key_idx % len(self.api_keys)]
+        self._key_idx += 1
+        return key
+
+    def _paced_get(
+        self,
+        url: str,
+        params: dict[str, Any],
+        timeout: float = 25.0,
+        deadline: float | None = None,
+    ) -> requests.Response | None:
+        self._ensure_key()
+        attempts = max(2, len(self.api_keys))
+        for _ in range(attempts):
+            if deadline is not None and time.monotonic() >= deadline:
+                return None
+            now = time.monotonic()
+            wait = self.min_delay_sec - (now - self._last_req_ts)
+            if self._last_req_ts > 0 and wait > 0:
+                if deadline is not None:
+                    wait = min(wait, max(0.0, deadline - now))
+                if wait > 0:
+                    time.sleep(wait)
+            req_timeout = timeout if deadline is None else max(3.0, min(timeout, deadline - time.monotonic()))
+            req_params = {**params, "key": self._next_key()}
+            self._last_req_ts = time.monotonic()
+            try:
+                resp = self.session.get(url, params=req_params, timeout=req_timeout)
+            except Exception:
+                continue
+            if resp.status_code == 429:
+                retry_after = float(resp.headers.get("Retry-After") or max(4.0, self.min_delay_sec))
+                sleep_s = min(retry_after, 10.0)
+                if deadline is not None:
+                    sleep_s = min(sleep_s, max(0.0, deadline - time.monotonic()))
+                if sleep_s > 0:
+                    time.sleep(sleep_s)
+                continue
+            if resp.ok:
+                return resp
+        return None
+
+    def fetch_photo(
+        self,
+        queries: list[str],
+        dest_dir: Path,
+        filename: str = "post_photo.jpg",
+        deadline: float | None = None,
+    ) -> DownloadedMedia:
+        self._ensure_key()
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        for q in queries + ["india community smiling", "india nature sunrise"]:
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            resp = self._paced_get(
+                self.PHOTO_BASE,
+                {
+                    "q": q[:100],
+                    "image_type": "photo",
+                    "orientation": "vertical",
+                    "safesearch": "true",
+                    "per_page": 12,
+                },
+                timeout=25.0,
+                deadline=deadline,
+            )
+            if not resp:
+                continue
+            for hit in resp.json().get("hits", []):
+                if deadline is not None and time.monotonic() >= deadline:
+                    break
+                pid = f"pb_{hit.get('id', '')}"
+                if not hit.get("id") or pid in self.excluded_ids:
+                    continue
+                if int(hit.get("imageWidth") or 0) < 900 or int(hit.get("imageHeight") or 0) < 900:
+                    continue
+                img_url = hit.get("largeImageURL") or hit.get("webformatURL")
+                if not img_url:
+                    continue
+                out = dest_dir / filename
+                dl_timeout = 30.0 if deadline is None else max(3.0, min(30.0, deadline - time.monotonic()))
+                r = self.session.get(img_url, timeout=dl_timeout)
+                if r.ok and len(r.content) > 20_000:
+                    out.write_bytes(r.content)
+                    self.excluded_ids.add(pid)
+                    author = hit.get("user", "Pixabay")
+                    return DownloadedMedia(
+                        path=out,
+                        is_photo=True,
+                        source_id=pid,
+                        source_label=f"Pixabay {pid} ({author})",
+                        source_url=hit.get("pageURL", "https://pixabay.com/"),
+                        is_representative=True,
+                    )
+        raise RuntimeError(f"Could not find a suitable Pixabay photo for queries: {queries}")
+
+    def fetch_reel_clips(self, queries: list[str], dest_dir: Path, count: int = 6) -> list[DownloadedMedia]:
+        """Fetch real Pixabay HD videos with 3-4s pacing (falling back to Pixabay photos if needed)."""
+        self._ensure_key()
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        results: list[DownloadedMedia] = []
+        search_pool = list(queries) + [
+            "india village sunrise",
+            "indian students smiling",
+            "india city skyline",
+            "india nature green",
+        ]
+        for idx, q in enumerate(search_pool):
+            if len(results) >= count:
+                break
+            found = self._try_fetch_video(q, dest_dir, idx)
+            if found:
+                results.append(found)
+                continue
+            try:
+                ph = self.fetch_photo([q], dest_dir, filename=f"pb_ph_{idx:02d}.jpg")
+                results.append(ph)
+            except Exception:
+                continue
+        if not results:
+            raise RuntimeError("Failed to fetch any Pixabay video clips or photos for Reel.")
+        return results
+
+    def _try_fetch_video(self, query: str, dest_dir: Path, idx: int) -> DownloadedMedia | None:
+        resp = self._paced_get(
+            self.VIDEO_BASE,
+            {"q": query[:100], "safesearch": "true", "per_page": 10},
+            timeout=25.0,
+        )
+        if not resp:
+            return None
+        for hit in resp.json().get("hits", []):
+            vid_id = f"pbv_{hit.get('id', '')}"
+            if not hit.get("id") or vid_id in self.excluded_ids:
+                continue
+            if int(hit.get("duration") or 0) < 3:
+                continue
+            videos = hit.get("videos") or {}
+            candidates = [
+                v for k in ("large", "medium", "small")
+                if isinstance((v := videos.get(k)), dict) and v.get("url") and int(v.get("width") or 0) >= 720
+            ]
+            if not candidates:
+                continue
+            candidates.sort(key=lambda v: abs(int(v.get("height") or 0) - 1080))
+            url = candidates[0].get("url")
+            if not url:
+                continue
+            out = dest_dir / f"pb_{idx:02d}_{hit.get('id')}.mp4"
+            r = self.session.get(url, timeout=60, stream=True)
+            if not r.ok:
+                continue
+            with out.open("wb") as fh:
+                for chunk in r.iter_content(chunk_size=131072):
+                    if chunk:
+                        fh.write(chunk)
+            if out.stat().st_size > 100_000:
+                self.excluded_ids.add(vid_id)
+                return DownloadedMedia(
+                    path=out,
+                    is_photo=False,
+                    source_id=vid_id,
+                    source_label=f"Pixabay video {vid_id} ({query})",
+                    source_url=hit.get("pageURL", "https://pixabay.com/videos/"),
+                    is_representative=True,
+                )
+        return None
+
+
 class PexelsClient:
     BASE = "https://api.pexels.com"
 
@@ -54,6 +262,12 @@ class PexelsClient:
         self.session.headers.update({"User-Agent": USER_AGENT})
         if self.api_key:
             self.session.headers["Authorization"] = self.api_key
+        self._pixabay: PixabayClient | None = None
+
+    def _get_pixabay(self) -> PixabayClient | None:
+        if self._pixabay is None and PixabayClient.has_configured_keys():
+            self._pixabay = PixabayClient(excluded_ids=self.excluded_ids)
+        return self._pixabay
 
     def _ensure_key(self) -> None:
         if not self.api_key:
@@ -66,6 +280,12 @@ class PexelsClient:
         filename: str = "post_photo.jpg",
         deadline: float | None = None,
     ) -> DownloadedMedia:
+        if not self.api_key:
+            pb = self._get_pixabay()
+            if pb is not None:
+                res = pb.fetch_photo(queries, dest_dir, filename=filename, deadline=deadline)
+                self.excluded_ids.update(pb.excluded_ids)
+                return res
         self._ensure_key()
         dest_dir.mkdir(parents=True, exist_ok=True)
         for q in queries + ["india community smiling", "india nature sunrise"]:
@@ -105,10 +325,21 @@ class PexelsClient:
                         source_url=photo.get("url", f"https://www.pexels.com/photo/{pid}/"),
                         is_representative=True,
                     )
+        pb = self._get_pixabay()
+        if pb is not None:
+            res = pb.fetch_photo(queries, dest_dir, filename=filename, deadline=deadline)
+            self.excluded_ids.update(pb.excluded_ids)
+            return res
         raise RuntimeError(f"Could not find a suitable Pexels photo for queries: {queries}")
 
     def fetch_reel_clips(self, queries: list[str], dest_dir: Path, count: int = 6) -> list[DownloadedMedia]:
-        """Fetch real Pexels HD videos (falling back to Pexels photos with Ken Burns if needed)."""
+        """Fetch real Pexels HD videos (falling back to Pixabay or Pexels photos with Ken Burns if needed)."""
+        if not self.api_key:
+            pb = self._get_pixabay()
+            if pb is not None:
+                res = pb.fetch_reel_clips(queries, dest_dir, count=count)
+                self.excluded_ids.update(pb.excluded_ids)
+                return res
         self._ensure_key()
         dest_dir.mkdir(parents=True, exist_ok=True)
         results: list[DownloadedMedia] = []
@@ -137,6 +368,11 @@ class PexelsClient:
                 continue
 
         if not results:
+            pb = self._get_pixabay()
+            if pb is not None:
+                res = pb.fetch_reel_clips(queries, dest_dir, count=count)
+                self.excluded_ids.update(pb.excluded_ids)
+                return res
             raise RuntimeError("Failed to fetch any Pexels video clips or photos for Reel.")
         return results
 

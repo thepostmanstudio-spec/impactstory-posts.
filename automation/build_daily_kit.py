@@ -144,7 +144,11 @@ def _fetch_real_story_photo(
     # Resilient fallback when source article CDN blocks automated fetches (e.g. Cloudflare 403)
     queries = [q.strip() for q in (fallback_queries or []) if q and q.strip()]
     if queries:
-        if os.getenv("PEXELS_API_KEY", "").strip():
+        if (
+            os.getenv("PEXELS_API_KEY", "").strip()
+            or os.getenv("PIXABAY_API_KEY", "").strip()
+            or os.getenv("PIXABAY_API_KEYS", "").strip()
+        ):
             try:
                 px = PexelsClient(excluded_ids=excluded_ids)
                 media = px.fetch_photo(queries, dest_dir, filename=f"{slot_id}_photo.jpg")
@@ -823,7 +827,11 @@ def build_daily_kit(
                     f"{plan.reel.person} India",
                     *list(getattr(plan.reel, "broll_queries", []) or []),
                 ]
-                if os.getenv("PEXELS_API_KEY", "").strip():
+                if (
+                    os.getenv("PEXELS_API_KEY", "").strip()
+                    or os.getenv("PIXABAY_API_KEY", "").strip()
+                    or os.getenv("PIXABAY_API_KEYS", "").strip()
+                ):
                     try:
                         px = PexelsClient(excluded_ids=history["media_ids"])
                         reel_clips.extend(px.fetch_reel_clips(reel_fallback_qs, reel_dir, count=5))
