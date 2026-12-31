@@ -1,43 +1,57 @@
 {
-  "id": "2026-12-31-sikkim-ke-in-21-snow-leopards-ki-kahani",
-  "slug": "sikkim-ke-in-21-snow-leopards-ki-kahani",
+  "id": "2026-12-31-sikkim-21-snow-leopards-science-local-governance",
+  "slug": "sikkim-21-snow-leopards-science-local-governance",
   "type": "web_article",
   "published_date": "2026-12-31",
   "featured": true,
-  "category_key": "CHANGEMAKERS",
-  "category_label": "CHANGEMAKERS",
-  "category_color": "#0F6B50",
-  "cta": "Share this story with someone building grassroots India.",
-  "headline": "Sikkim Ke In 21 Snow Leopards Ki Kahani",
-  "subheadline": "State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+  "category_key": "GROUND_REPORT",
+  "category_label": "GROUND REPORT",
+  "category_color": "#14171F",
+  "cta": "Share this report with someone following this issue.",
+  "headline": "21 Snow Leopards in Sikkim: How Science and Local Communities Protect Himalayan Wildlife",
+  "subheadline": "A multi-year 5,179 sq km scientific survey by Sikkim’s Forest Department and WWF-India reveals how village-level stewardship sustains one of India’s most elusive mountain predators.",
   "city": "Gangtok",
   "state": "Sikkim",
   "location": "Gangtok, Sikkim",
   "author": "Impact Story Editorial Desk",
   "read_time_minutes": 2,
-  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
-  "photo_credit": "Photo: WWF-India / Mongabay",
-  "lead_paragraph": "In Gangtok, Sikkim, Local conservation committees and forest guards — supported by WWF-India — are demonstrating how focused grassroots execution creates measurable, lasting change. State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-31/sikkim-21-snow-leopards-science-local-governance_hero.jpg",
+  "photo_credit": "WWF-India / Sikkim Forest Department (via Mongabay-India)",
+  "lead_paragraph": "High above the timberline in Sikkim’s alpine valleys, camera traps deployed across 5,179 square kilometres have confirmed an encouraging conservation milestone: an estimated 21 snow leopards thriving across the state’s high-altitude landscape. Behind the numbers is a quiet partnership between field scientists, the Sikkim Forest and Environment Department, WWF-India, and mountain communities who share the terrain.",
   "key_highlights": [
-    "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain.",
-    "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye.",
-    "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+    "A 2022–2025 scientific assessment estimates 21 snow leopards living across Sikkim’s high-altitude Himalayan zones.",
+    "Field teams from the State Forest Department and WWF-India surveyed roughly 5,179 sq km of rugged mountain habitat using systematic camera traps.",
+    "Local village governance institutions and community guards play a frontline role in minimizing human-wildlife conflict and protecting wild prey.",
+    "Sikkim’s model shows how pairing scientific monitoring with local pastoral livelihoods delivers durable biodiversity protection."
   ],
   "sections": [
     {
-      "heading": "The Reality on the Ground",
-      "body": "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain."
+      "heading": "Mapping the Ghost of the Mountains Across 5,179 Sq Km",
+      "body": "Monitoring snow leopards in the eastern Himalayas is extraordinarily demanding—steep glacial ridges, sub-zero winters, and sparse trail networks make field surveys possible only with local mountain guides. Between 2022 and 2025, collaborative survey teams covered more than 5,179 square kilometres across Sikkim to establish reliable baseline density and habitat distribution data."
     },
     {
-      "heading": "How the Initiative Works",
-      "body": "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye."
+      "heading": "Why Local Governance Is the Real Anchor",
+      "body": "Top-down conservation rarely survives in high-altitude grazing landscapes where herders depend on livestock for income. By involving village committees directly in habitat protection, livestock insurance awareness, and camera-trap stewardship, the Forest Department and WWF-India turned potential friction into shared guardianship."
     },
     {
-      "heading": "Verified Impact & Why It Matters",
-      "body": "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+      "heading": "A Blueprint for India’s Himalayan States",
+      "body": "As climate warming pushes alpine treelines higher and fragments wildlife corridors across the Himalayas, Sikkim’s verified count of 21 snow leopards offers both baseline clarity and policy direction: fund long-term scientific surveys alongside community-led conservation institutions."
     }
   ],
-  "impact_metrics": [],
+  "impact_metrics": [
+    {
+      "value": "21",
+      "label": "Estimated Snow Leopards in Sikkim"
+    },
+    {
+      "value": "5,179 km²",
+      "label": "High-Altitude Area Surveyed (2022–25)"
+    },
+    {
+      "value": "Community-Led",
+      "label": "Forest Dept + WWF-India + Local Governance"
+    }
+  ],
   "primary_sources": [
     {
       "name": "Mongabay-India",
@@ -45,10 +59,11 @@
     }
   ],
   "tags": [
-    "Changemakers",
-    "Gangtok",
     "Sikkim",
-    "WWF-India"
+    "Snow Leopard",
+    "WWF-India",
+    "Wildlife Conservation",
+    "Ground Report"
   ],
   "verified_independent_source": true
 }

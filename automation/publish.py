@@ -558,11 +558,20 @@ class ComposioPublisher:
 
     def verify_ig_page_lock(self) -> None:
         """Hard safety check: confirm Composio Instagram connection resolves to the expected IG account."""
-        query_id = self.ig_user_id if (self.ig_user_id and self.ig_user_id != "me") else "me"
-        ig_info = self._exec_tool(
-            "INSTAGRAM_GET_USER_INFO",
-            {"ig_user_id": query_id, "fields": "id,username,name"},
-        )
+        try:
+            # Meta/Composio recommends 'me' for querying the authenticated Business/Creator account;
+            # direct numeric ID lookups can fail with 400 Unsupported get request.
+            ig_info = self._exec_tool(
+                "INSTAGRAM_GET_USER_INFO",
+                {"ig_user_id": "me", "fields": "id,username,name"},
+            )
+        except MetaGraphError:
+            if not self.ig_user_id or self.ig_user_id == "me":
+                raise
+            ig_info = self._exec_tool(
+                "INSTAGRAM_GET_USER_INFO",
+                {"ig_user_id": self.ig_user_id, "fields": "id,username,name"},
+            )
         resolved_id = str(ig_info.get("id") or "").strip()
         if self.ig_user_id and self.ig_user_id != "me":
             if resolved_id != self.ig_user_id:
@@ -847,76 +856,9 @@ class ComposioPublisher:
             return vid, f"https://www.youtube.com/shorts/{vid}"
 
         if itype in ("image", "carousel"):
-            text_display = format_youtube_community_text(item)
-            # YouTube Community image posts accept 1..10 images (aspect ratio 2:5 to 5:2; 4:5 = 0.8 fits cleanly)
-            cfg = {
-                "image_urls": media[:10],
-                "channel_id": self.yt_channel_id,
-                "text_display": text_display,
-                "account": self.yt_account,
-            }
-            code = (
-                "import json, mimetypes, os, urllib.request\n"
-                f"cfg = {json.dumps(cfg, ensure_ascii=False)}\n"
-                "tokens = []\n"
-                "err_msg = ''\n"
-                "for idx, url in enumerate(cfg['image_urls']):\n"
-                "    ext = os.path.splitext(url.split('?')[0])[1].lower() or '.png'\n"
-                "    if ext not in ('.png', '.jpg', '.jpeg', '.webp', '.gif'):\n"
-                "        ext = '.png'\n"
-                "    fname = f'community_{idx + 1}{ext}'\n"
-                "    local_path = f'/tmp/{fname}'\n"
-                "    req = urllib.request.Request(url, headers={'User-Agent': 'TheImpactStoryPublisher/1.0'})\n"
-                "    with urllib.request.urlopen(req, timeout=60) as r, open(local_path, 'wb') as f:\n"
-                "        f.write(r.read())\n"
-                "    up, up_err = upload_local_file(local_path)\n"
-                "    if up_err or not (up or {}).get('s3key'):\n"
-                "        err_msg = f'upload_local_file[{idx}] failed: {up_err or up}'\n"
-                "        break\n"
-                "    mime = mimetypes.guess_type(fname)[0] or 'image/png'\n"
-                "    img_res, img_err = run_composio_tool(\n"
-                "        'YOUTUBE_UPLOAD_POST_IMAGE',\n"
-                "        {'channelId': cfg['channel_id'], 'file': {'name': fname, 'mimetype': mime, 's3key': up['s3key']}},\n"
-                "        account=cfg['account'],\n"
-                "    )\n"
-                "    if img_err:\n"
-                "        err_msg = f'YOUTUBE_UPLOAD_POST_IMAGE[{idx}] failed: {img_err}'\n"
-                "        break\n"
-                "    d = (img_res or {}).get('data') or img_res or {}\n"
-                "    tok = d.get('imageUploadToken') or d.get('uploadToken') or (d.get('response_data') or {}).get('imageUploadToken') or ''\n"
-                "    if not tok:\n"
-                "        err_msg = f'No imageUploadToken in response[{idx}]: {str(img_res)[:350]}'\n"
-                "        break\n"
-                "    tokens.append(str(tok))\n"
-                "if err_msg:\n"
-                "    print('JSON_RESULT:' + json.dumps({'ok': False, 'error': err_msg}))\n"
-                "else:\n"
-                "    post_args = {\n"
-                "        'part': 'snippet,attachments',\n"
-                "        'body': {\n"
-                "            'snippet': {'channelId': cfg['channel_id'], 'textDisplay': cfg['text_display']},\n"
-                "            'attachments': {'imageAttachments': [{'uploadToken': t} for t in tokens]},\n"
-                "        },\n"
-                "    }\n"
-                "    res, err = run_composio_tool('YOUTUBE_CREATE_POST', post_args, account=cfg['account'])\n"
-                "    if err:\n"
-                "        print('JSON_RESULT:' + json.dumps({'ok': False, 'error': str(err)}))\n"
-                "    else:\n"
-                "        d = (res or {}).get('data') or res or {}\n"
-                "        pid = d.get('id') or d.get('post_id') or (d.get('response_data') or {}).get('id') or ''\n"
-                "        if not pid:\n"
-                "            print('JSON_RESULT:' + json.dumps({'ok': False, 'error': f'No post id in response: {str(res)[:400]}'}))\n"
-                "        else:\n"
-                "            print('JSON_RESULT:' + json.dumps({'ok': True, 'id': str(pid)}))\n"
-            )
-            out = self._run_workbench(
-                code,
-                thought="Upload images and publish YouTube Community post via YOUTUBE_UPLOAD_POST_IMAGE + YOUTUBE_CREATE_POST",
-                step="youtube_create_community_post",
-                timeout_s=240,
-            )
-            pid = str(out["id"])
-            return pid, f"https://www.youtube.com/post/{pid}"
+            # Google's public YouTube Data API v3 does not expose Community image posts
+            # (YOUTUBE_UPLOAD_POST_IMAGE returns HTTP 404 Method not found). Keep YouTube strictly for Shorts (reels).
+            return "skipped", "image/carousel (YouTube Shorts-only via Data API v3)"
 
         if itype == "story":
             return "skipped", "story (not applicable on YouTube)"

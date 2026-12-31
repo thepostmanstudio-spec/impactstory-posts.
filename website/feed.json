@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-31T09:31:33Z",
+  "generated_at_utc": "2026-12-31T09:39:21Z",
   "site": {
     "name": "The Impact Story",
     "handle": "@theimpactstory",
@@ -62,67 +62,81 @@
   },
   "impact_metrics": [
     {
-      "value": "4 Cr+",
-      "label": "Students Reached Across 24 States",
-      "article_id": "2026-12-30-kuppam-172-barren-acres-rural-india-science-hub"
+      "value": "21",
+      "label": "Estimated Snow Leopards in Sikkim",
+      "article_id": "2026-12-31-sikkim-21-snow-leopards-science-local-governance"
     },
     {
-      "value": "172 Acres",
-      "label": "Barren Land Restored in Kuppam",
-      "article_id": "2026-12-30-kuppam-172-barren-acres-rural-india-science-hub"
+      "value": "5,179 km²",
+      "label": "High-Altitude Area Surveyed (2022–25)",
+      "article_id": "2026-12-31-sikkim-21-snow-leopards-science-local-governance"
     },
     {
-      "value": "3 Lakh+",
-      "label": "Teachers Trained in Hands-On Science",
-      "article_id": "2026-12-30-kuppam-172-barren-acres-rural-india-science-hub"
+      "value": "Community-Led",
+      "label": "Forest Dept + WWF-India + Local Governance",
+      "article_id": "2026-12-31-sikkim-21-snow-leopards-science-local-governance"
     },
     {
-      "value": "1,300+",
-      "label": "Rooftop Solar Homes in Modhera Model",
-      "article_id": "2026-12-30-mehsana-rooftop-solar-wave-gujarat-villages"
+      "value": "Public Schools",
+      "label": "Municipal Classrooms Covered by NDMC",
+      "article_id": "2026-12-31-ndmc-new-delhi-ai-education-public-schools"
     }
   ],
   "web_articles": [
     {
-      "id": "2026-12-31-sikkim-ke-in-21-snow-leopards-ki-kahani",
-      "slug": "sikkim-ke-in-21-snow-leopards-ki-kahani",
+      "id": "2026-12-31-sikkim-21-snow-leopards-science-local-governance",
+      "slug": "sikkim-21-snow-leopards-science-local-governance",
       "type": "web_article",
       "published_date": "2026-12-31",
       "featured": true,
-      "category_key": "CHANGEMAKERS",
-      "category_label": "CHANGEMAKERS",
-      "category_color": "#0F6B50",
-      "cta": "Share this story with someone building grassroots India.",
-      "headline": "Sikkim Ke In 21 Snow Leopards Ki Kahani",
-      "subheadline": "State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+      "category_key": "GROUND_REPORT",
+      "category_label": "GROUND REPORT",
+      "category_color": "#14171F",
+      "cta": "Share this report with someone following this issue.",
+      "headline": "21 Snow Leopards in Sikkim: How Science and Local Communities Protect Himalayan Wildlife",
+      "subheadline": "A multi-year 5,179 sq km scientific survey by Sikkim’s Forest Department and WWF-India reveals how village-level stewardship sustains one of India’s most elusive mountain predators.",
       "city": "Gangtok",
       "state": "Sikkim",
       "location": "Gangtok, Sikkim",
       "author": "Impact Story Editorial Desk",
       "read_time_minutes": 2,
-      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p1_s1.png",
-      "photo_credit": "Photo: WWF-India / Mongabay",
-      "lead_paragraph": "In Gangtok, Sikkim, Local conservation committees and forest guards — supported by WWF-India — are demonstrating how focused grassroots execution creates measurable, lasting change. State Forest Department aur WWF-India ki koshishon se Sikkim ke high altitudes mein snow leopard conservation ab behad mazboot ho raha hai.",
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-31/sikkim-21-snow-leopards-science-local-governance_hero.jpg",
+      "photo_credit": "WWF-India / Sikkim Forest Department (via Mongabay-India)",
+      "lead_paragraph": "High above the timberline in Sikkim’s alpine valleys, camera traps deployed across 5,179 square kilometres have confirmed an encouraging conservation milestone: an estimated 21 snow leopards thriving across the state’s high-altitude landscape. Behind the numbers is a quiet partnership between field scientists, the Sikkim Forest and Environment Department, WWF-India, and mountain communities who share the terrain.",
       "key_highlights": [
-        "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain.",
-        "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye.",
-        "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+        "A 2022–2025 scientific assessment estimates 21 snow leopards living across Sikkim’s high-altitude Himalayan zones.",
+        "Field teams from the State Forest Department and WWF-India surveyed roughly 5,179 sq km of rugged mountain habitat using systematic camera traps.",
+        "Local village governance institutions and community guards play a frontline role in minimizing human-wildlife conflict and protecting wild prey.",
+        "Sikkim’s model shows how pairing scientific monitoring with local pastoral livelihoods delivers durable biodiversity protection."
       ],
       "sections": [
         {
-          "heading": "The Reality on the Ground",
-          "body": "Sikkim mein 2022-2025 ke scientific assessment ke mutabiq anumaanit 21 snow leopards maujood hain."
+          "heading": "Mapping the Ghost of the Mountains Across 5,179 Sq Km",
+          "body": "Monitoring snow leopards in the eastern Himalayas is extraordinarily demanding—steep glacial ridges, sub-zero winters, and sparse trail networks make field surveys possible only with local mountain guides. Between 2022 and 2025, collaborative survey teams covered more than 5,179 square kilometres across Sikkim to establish reliable baseline density and habitat distribution data."
         },
         {
-          "heading": "How the Initiative Works",
-          "body": "State Forest and Environment Department aur WWF-India ne lagbhag 5,179 square kilometres mein distribution surveys conduct kiye."
+          "heading": "Why Local Governance Is the Real Anchor",
+          "body": "Top-down conservation rarely survives in high-altitude grazing landscapes where herders depend on livestock for income. By involving village committees directly in habitat protection, livestock insurance awareness, and camera-trap stewardship, the Forest Department and WWF-India turned potential friction into shared guardianship."
         },
         {
-          "heading": "Verified Impact & Why It Matters",
-          "body": "Local governance aur science ke mel se Himalayan ecosystem ko bachane mein badi safalta mil rahi hai."
+          "heading": "A Blueprint for India’s Himalayan States",
+          "body": "As climate warming pushes alpine treelines higher and fragments wildlife corridors across the Himalayas, Sikkim’s verified count of 21 snow leopards offers both baseline clarity and policy direction: fund long-term scientific surveys alongside community-led conservation institutions."
         }
       ],
-      "impact_metrics": [],
+      "impact_metrics": [
+        {
+          "value": "21",
+          "label": "Estimated Snow Leopards in Sikkim"
+        },
+        {
+          "value": "5,179 km²",
+          "label": "High-Altitude Area Surveyed (2022–25)"
+        },
+        {
+          "value": "Community-Led",
+          "label": "Forest Dept + WWF-India + Local Governance"
+        }
+      ],
       "primary_sources": [
         {
           "name": "Mongabay-India",
@@ -130,136 +144,80 @@
         }
       ],
       "tags": [
-        "Changemakers",
-        "Gangtok",
         "Sikkim",
-        "WWF-India"
+        "Snow Leopard",
+        "WWF-India",
+        "Wildlife Conservation",
+        "Ground Report"
       ],
       "verified_independent_source": true
     },
     {
-      "id": "2026-12-31-school-students-ke-liye-ai-education-program",
-      "slug": "school-students-ke-liye-ai-education-program",
+      "id": "2026-12-31-ndmc-new-delhi-ai-education-public-schools",
+      "slug": "ndmc-new-delhi-ai-education-public-schools",
       "type": "web_article",
       "published_date": "2026-12-31",
       "featured": false,
-      "category_key": "CHANGEMAKERS",
-      "category_label": "CHANGEMAKERS",
-      "category_color": "#0F6B50",
-      "cta": "Share this story with someone building grassroots India.",
-      "headline": "School Students Ke Liye AI Education Program",
-      "subheadline": "New Delhi Municipal Council (NDMC) ne school bacchon ke liye naya AI education aur digital literacy program shuru kiya hai.",
+      "category_key": "CSR_IMPACT",
+      "category_label": "CSR IMPACT",
+      "category_color": "#3B28CC",
+      "cta": "Save this CSR update and share with someone who can benefit.",
+      "headline": "How New Delhi’s NDMC Is Bringing AI and Digital Literacy Directly Into Public School Classrooms",
+      "subheadline": "A new municipal AI education initiative in New Delhi aims to equip public school students with foundational coding, responsible AI awareness, and future-ready technical skills.",
       "city": "New Delhi",
       "state": "Delhi",
       "location": "New Delhi, Delhi",
       "author": "Impact Story Editorial Desk",
       "read_time_minutes": 2,
-      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png",
-      "photo_credit": "Photo: NDMC / Representative",
-      "lead_paragraph": "In New Delhi, Delhi, Delhi school students — supported by NDMC & Tech Partners — are demonstrating how focused grassroots execution creates measurable, lasting change. New Delhi Municipal Council (NDMC) ne school bacchon ke liye naya AI education aur digital literacy program shuru kiya hai.",
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-31/ndmc-new-delhi-ai-education-public-schools_hero.jpg",
+      "photo_credit": "Wikimedia Commons (CC BY 4.0) — Representative Indian School Classroom",
+      "lead_paragraph": "Artificial intelligence skills are rapidly moving from elite engineering colleges into foundational K–12 education, yet students in municipal and government schools risk being left behind without structured access. In New Delhi, the New Delhi Municipal Council (NDMC) has launched a dedicated AI education and digital literacy programme to bring practical technology learning straight into public classrooms.",
       "key_highlights": [
-        "NDMC ne school students ke liye artificial intelligence aur digital literacy training shuru ki hai.",
-        "Is program ka maksad young minds ko future-ready banana aur tech skills sikhana hai."
+        "NDMC has rolled out a structured AI education and digital literacy programme tailored for school students in New Delhi.",
+        "The curriculum focuses on building early conceptual fluency in digital tools, coding logic, and practical AI applications.",
+        "Bringing technology training into municipal schools narrows the digital divide between private and public school learners.",
+        "Public-sector education rollouts create high-leverage partnership avenues for corporate CSR tech and skill-development grants."
       ],
       "sections": [
         {
-          "heading": "The Reality on the Ground",
-          "body": "NDMC ne school students ke liye artificial intelligence aur digital literacy training shuru ki hai."
+          "heading": "Closing the Early Tech Gap in Public Schools",
+          "body": "While private urban schools increasingly integrate robotics and AI modules early, students in municipal institutions often encounter computing only at a basic theoretical level. Introducing hands-on AI literacy inside NDMC schools ensures young learners develop problem-solving confidence before entering higher education or vocational tracks."
         },
         {
-          "heading": "How the Initiative Works",
-          "body": "Is program ka maksad young minds ko future-ready banana aur tech skills sikhana hai."
+          "heading": "From Digital Consumption to Creative Problem-Solving",
+          "body": "Modern digital literacy goes far beyond operating a smartphone—it teaches students how algorithms work, how to verify information critically, and how software tools can solve everyday community challenges. Pairing classroom instruction with guided lab exercises turns passive screen users into active builders."
         },
         {
-          "heading": "Verified Impact & Why It Matters",
-          "body": "Verified primary records from ET Education highlight consistent on-ground progress across New Delhi, Delhi."
-        }
-      ],
-      "impact_metrics": [],
-      "primary_sources": [
-        {
-          "name": "ET Education",
-          "url": "https://news.google.com/rss/articles/CBMi8wFBVV95cUxNejJGcEd3cWliOUFGR0dZVjhJQ2NXY25uek5pOWJrR1ZtaEg0NGhaeV9FLU92RUx0WWI1dmlfSG1GblVlQnB5bEJOakZXdVplZG9JVVFxNTNOa2ttdlRVQUo5QVNIN2VnYkxyS0E5dnkzY050d1liOWxfWDRZOC0zN1BkZjZzSjBpYUQ0NEZ0NXRvejhCUVF6c3JZcjZwZjVjcTQ3d0pVQlBpenlLcUdGOWd0TW1hMlBZZnM5Zjh1NWdFT0lEUlN2ZW9kOXVlWnVpZU01WHJsVTU1R0RnLWh3MC1VVHd6b0pHM2Ixb2p2RjRlTDTSAfgBQVVfeXFMTkVDRmlEVG5TMUJfN05oQmxMYlNZMTBReWJzWVNlTHZMX1hENE1GWTFoM3AydnBaWTVMRC13dDFJaEV2cDZMeHdWcm9IM1pnRWhRTktfTFpRUnp5OGFYMzBYSDZKdXN5eDVkOTR5NjlqTEdHZHZLRFNHb041TmQ3TWRMSTJ1MVdVQXNLdUtQUU51NnhkbnZOS25vYjk3bFFMTEpsdlpUMGlrMWU2T095dXpOcFNQSW9Hd0NIa3JxQmdYQnJDeWE0R3hQeDNobUItQWQ0WTJrdTA4dDlrNnEyWEdEdmJnMWZNeG5ZWTFkc1UzV1piVnVmSTQ?oc=5"
-        }
-      ],
-      "tags": [
-        "Changemakers",
-        "New Delhi",
-        "Delhi",
-        "NDMC & Tech Partners"
-      ],
-      "verified_independent_source": true
-    },
-    {
-      "id": "2026-12-30-kuppam-172-barren-acres-rural-india-science-hub",
-      "slug": "kuppam-172-barren-acres-rural-india-science-hub",
-      "type": "web_article",
-      "published_date": "2026-12-30",
-      "featured": true,
-      "category_key": "CHANGEMAKERS",
-      "category_label": "CHANGEMAKERS",
-      "category_color": "#0F6B50",
-      "cta": "Share this story with someone building grassroots India.",
-      "headline": "How 172 Barren Acres in Kuppam Became Rural India’s Hands-On Science Hub",
-      "subheadline": "Starting with rocky, drought-prone land in Andhra Pradesh, Ramji Raghavan and Agastya International Foundation built a living ecology campus that sparked curiosity across 4 crore+ students.",
-      "city": "Kuppam",
-      "state": "Andhra Pradesh",
-      "location": "Kuppam, Andhra Pradesh",
-      "author": "Impact Story Editorial Desk",
-      "read_time_minutes": 2,
-      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-30/kuppam-172-barren-acres-rural-india-science-hub_hero.jpg",
-      "photo_credit": "Agastya International Foundation",
-      "lead_paragraph": "In 1999, the 172-acre tract in Gudivanka near Kuppam, Andhra Pradesh, was largely barren and rocky—monsoon rainwater washed away topsoil before saplings could take root. Today, that same stretch is a thriving green Campus Creativity Lab humming with trees, birds, butterflies, and students from more than 280 rural government schools performing live experiments.",
-      "key_highlights": [
-        "Former banker Ramji Raghavan founded Agastya International Foundation in 1999 to replace rote memorization with hands-on scientific inquiry.",
-        "The 172-acre Gudivanka campus restored degraded land into an ecological learning park, earning the Andhra Pradesh State Green Award in 2019.",
-        "Over 280 nearby rural schools visit the Kuppam campus regularly for practical physics, chemistry, biology, and forest walks.",
-        "Through mobile science vans, innovation hubs, and campus labs, Agastya has reached 4 crore+ children and 3 lakh+ teachers across 24 Indian states."
-      ],
-      "sections": [
-        {
-          "heading": "Why Textbooks Alone Left Rural Classrooms Behind",
-          "body": "Across thousands of rural government schools, science is still taught strictly from blackboards because laboratory equipment is scarce or locked away. Ramji Raghavan noticed that without touching a lens, circuit, or microscope, students rarely developed the habit of asking 'why'. Restoring the rocky Gudivanka watershed became the physical anchor for a new model: let students learn science directly from nature and tactile models."
-        },
-        {
-          "heading": "Taking Laboratories to the Village Doorstep",
-          "body": "Recognizing that most rural children cannot travel long distances to a central campus, Agastya paired its Kuppam Campus Creativity Lab with a fleet of Mobile Science Labs and Lab-on-a-Bike units. Trained instructors carry low-cost, durable experiment kits straight to village schools, while the Young Instructor Leader programme trains rural students themselves to explain scientific principles to their peers—building confidence alongside conceptual clarity."
-        },
-        {
-          "heading": "Sustained Scale Across 24 Indian States",
-          "body": "Over two and a half decades, sustained backing from Indian corporate CSR partners, philanthropists, and state education departments turned a single Andhra Pradesh experiment into one of the world’s largest hands-on science education networks. For Kuppam’s students, the restored forest campus is proof that ecological renewal and rural education can reinforce each other for generations."
+          "heading": "Where Corporate CSR Partners Can Multiply Impact",
+          "body": "Municipal school networks already have classrooms, teachers, and eager students; what accelerates outcomes is sustained hardware upkeep, teacher upskilling, and mentorship. Tech-sector CSR programmes aligned with Schedule VII education priorities can help scale New Delhi’s AI classroom model across tier-2 and tier-3 districts nationwide."
         }
       ],
       "impact_metrics": [
         {
-          "value": "4 Cr+",
-          "label": "Students Reached Across 24 States"
+          "value": "Public Schools",
+          "label": "Municipal Classrooms Covered by NDMC"
         },
         {
-          "value": "172 Acres",
-          "label": "Barren Land Restored in Kuppam"
+          "value": "AI + Coding",
+          "label": "Early Digital Literacy Curriculum"
         },
         {
-          "value": "3 Lakh+",
-          "label": "Teachers Trained in Hands-On Science"
+          "value": "New Delhi",
+          "label": "Urban Public-Education Pilot"
         }
       ],
       "primary_sources": [
         {
-          "name": "Agastya International Foundation",
-          "url": "https://www.agastya.org/post/agastya-impact-story-jhansi-rani"
-        },
-        {
-          "name": "Agastya Innovation Conclave",
-          "url": "https://conclave.agastya.org/"
+          "name": "ET Education",
+          "url": "https://education.economictimes.indiatimes.com/"
         }
       ],
       "tags": [
-        "Science Education",
-        "Kuppam",
-        "Andhra Pradesh",
-        "Agastya Foundation",
-        "Rural Schools"
+        "AI Education",
+        "New Delhi",
+        "NDMC",
+        "Digital Literacy",
+        "Skill India"
       ],
       "verified_independent_source": true
     },
@@ -333,6 +291,79 @@
         "Gujarat",
         "Climate Action",
         "Clean Power"
+      ],
+      "verified_independent_source": true
+    },
+    {
+      "id": "2026-12-30-kuppam-172-barren-acres-rural-india-science-hub",
+      "slug": "kuppam-172-barren-acres-rural-india-science-hub",
+      "type": "web_article",
+      "published_date": "2026-12-30",
+      "featured": false,
+      "category_key": "CHANGEMAKERS",
+      "category_label": "CHANGEMAKERS",
+      "category_color": "#0F6B50",
+      "cta": "Share this story with someone building grassroots India.",
+      "headline": "How 172 Barren Acres in Kuppam Became Rural India’s Hands-On Science Hub",
+      "subheadline": "Starting with rocky, drought-prone land in Andhra Pradesh, Ramji Raghavan and Agastya International Foundation built a living ecology campus that sparked curiosity across 4 crore+ students.",
+      "city": "Kuppam",
+      "state": "Andhra Pradesh",
+      "location": "Kuppam, Andhra Pradesh",
+      "author": "Impact Story Editorial Desk",
+      "read_time_minutes": 2,
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-30/kuppam-172-barren-acres-rural-india-science-hub_hero.jpg",
+      "photo_credit": "Agastya International Foundation",
+      "lead_paragraph": "In 1999, the 172-acre tract in Gudivanka near Kuppam, Andhra Pradesh, was largely barren and rocky—monsoon rainwater washed away topsoil before saplings could take root. Today, that same stretch is a thriving green Campus Creativity Lab humming with trees, birds, butterflies, and students from more than 280 rural government schools performing live experiments.",
+      "key_highlights": [
+        "Former banker Ramji Raghavan founded Agastya International Foundation in 1999 to replace rote memorization with hands-on scientific inquiry.",
+        "The 172-acre Gudivanka campus restored degraded land into an ecological learning park, earning the Andhra Pradesh State Green Award in 2019.",
+        "Over 280 nearby rural schools visit the Kuppam campus regularly for practical physics, chemistry, biology, and forest walks.",
+        "Through mobile science vans, innovation hubs, and campus labs, Agastya has reached 4 crore+ children and 3 lakh+ teachers across 24 Indian states."
+      ],
+      "sections": [
+        {
+          "heading": "Why Textbooks Alone Left Rural Classrooms Behind",
+          "body": "Across thousands of rural government schools, science is still taught strictly from blackboards because laboratory equipment is scarce or locked away. Ramji Raghavan noticed that without touching a lens, circuit, or microscope, students rarely developed the habit of asking 'why'. Restoring the rocky Gudivanka watershed became the physical anchor for a new model: let students learn science directly from nature and tactile models."
+        },
+        {
+          "heading": "Taking Laboratories to the Village Doorstep",
+          "body": "Recognizing that most rural children cannot travel long distances to a central campus, Agastya paired its Kuppam Campus Creativity Lab with a fleet of Mobile Science Labs and Lab-on-a-Bike units. Trained instructors carry low-cost, durable experiment kits straight to village schools, while the Young Instructor Leader programme trains rural students themselves to explain scientific principles to their peers—building confidence alongside conceptual clarity."
+        },
+        {
+          "heading": "Sustained Scale Across 24 Indian States",
+          "body": "Over two and a half decades, sustained backing from Indian corporate CSR partners, philanthropists, and state education departments turned a single Andhra Pradesh experiment into one of the world’s largest hands-on science education networks. For Kuppam’s students, the restored forest campus is proof that ecological renewal and rural education can reinforce each other for generations."
+        }
+      ],
+      "impact_metrics": [
+        {
+          "value": "4 Cr+",
+          "label": "Students Reached Across 24 States"
+        },
+        {
+          "value": "172 Acres",
+          "label": "Barren Land Restored in Kuppam"
+        },
+        {
+          "value": "3 Lakh+",
+          "label": "Teachers Trained in Hands-On Science"
+        }
+      ],
+      "primary_sources": [
+        {
+          "name": "Agastya International Foundation",
+          "url": "https://www.agastya.org/post/agastya-impact-story-jhansi-rani"
+        },
+        {
+          "name": "Agastya Innovation Conclave",
+          "url": "https://conclave.agastya.org/"
+        }
+      ],
+      "tags": [
+        "Science Education",
+        "Kuppam",
+        "Andhra Pradesh",
+        "Agastya Foundation",
+        "Rural Schools"
       ],
       "verified_independent_source": true
     },

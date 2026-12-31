@@ -929,6 +929,18 @@ def build_daily_kit(
                     cta_text="Profile par tap karke poori story dekhein",
                 )
 
+            # Persist clean un-texted raw hero photos before scratch TemporaryDirectory is deleted
+            raw_web_dir = MEDIA_DIR / d_str
+            raw_web_dir.mkdir(parents=True, exist_ok=True)
+            persisted_raw_p1: Path | None = None
+            persisted_raw_p2: Path | None = None
+            if post_media and post_media.path.is_file():
+                persisted_raw_p1 = raw_web_dir / f"raw_p1{post_media.path.suffix or '.jpg'}"
+                shutil.copy2(post_media.path, persisted_raw_p1)
+            if p2_media and p2_media.path.is_file():
+                persisted_raw_p2 = raw_web_dir / f"raw_p2{p2_media.path.suffix or '.jpg'}"
+                shutil.copy2(p2_media.path, persisted_raw_p2)
+
         # 9. Automated QC verification
         stage = "running automated QC & writing manifests"
         p1_im = Image.open(p1_path) if p1_path and p1_path.exists() else None
@@ -1253,8 +1265,8 @@ def build_daily_kit(
             feed_path = publish_website_for_date(
                 d_str,
                 raw_hero_photos={
-                    "p1": post_media.path if post_media else None,
-                    "p2": p2_media.path if p2_media else None,
+                    "p1": persisted_raw_p1,
+                    "p2": persisted_raw_p2,
                 },
             )
             print(f"[build_daily_kit] Published website feed -> {feed_path}", flush=True)

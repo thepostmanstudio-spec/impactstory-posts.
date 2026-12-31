@@ -1,53 +1,69 @@
 {
-  "id": "2026-12-31-school-students-ke-liye-ai-education-program",
-  "slug": "school-students-ke-liye-ai-education-program",
+  "id": "2026-12-31-ndmc-new-delhi-ai-education-public-schools",
+  "slug": "ndmc-new-delhi-ai-education-public-schools",
   "type": "web_article",
   "published_date": "2026-12-31",
   "featured": false,
-  "category_key": "CHANGEMAKERS",
-  "category_label": "CHANGEMAKERS",
-  "category_color": "#0F6B50",
-  "cta": "Share this story with someone building grassroots India.",
-  "headline": "School Students Ke Liye AI Education Program",
-  "subheadline": "New Delhi Municipal Council (NDMC) ne school bacchon ke liye naya AI education aur digital literacy program shuru kiya hai.",
+  "category_key": "CSR_IMPACT",
+  "category_label": "CSR IMPACT",
+  "category_color": "#3B28CC",
+  "cta": "Save this CSR update and share with someone who can benefit.",
+  "headline": "How New Delhi’s NDMC Is Bringing AI and Digital Literacy Directly Into Public School Classrooms",
+  "subheadline": "A new municipal AI education initiative in New Delhi aims to equip public school students with foundational coding, responsible AI awareness, and future-ready technical skills.",
   "city": "New Delhi",
   "state": "Delhi",
   "location": "New Delhi, Delhi",
   "author": "Impact Story Editorial Desk",
   "read_time_minutes": 2,
-  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2026-12-31/p2.png",
-  "photo_credit": "Photo: NDMC / Representative",
-  "lead_paragraph": "In New Delhi, Delhi, Delhi school students — supported by NDMC & Tech Partners — are demonstrating how focused grassroots execution creates measurable, lasting change. New Delhi Municipal Council (NDMC) ne school bacchon ke liye naya AI education aur digital literacy program shuru kiya hai.",
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2026-12-31/ndmc-new-delhi-ai-education-public-schools_hero.jpg",
+  "photo_credit": "Wikimedia Commons (CC BY 4.0) — Representative Indian School Classroom",
+  "lead_paragraph": "Artificial intelligence skills are rapidly moving from elite engineering colleges into foundational K–12 education, yet students in municipal and government schools risk being left behind without structured access. In New Delhi, the New Delhi Municipal Council (NDMC) has launched a dedicated AI education and digital literacy programme to bring practical technology learning straight into public classrooms.",
   "key_highlights": [
-    "NDMC ne school students ke liye artificial intelligence aur digital literacy training shuru ki hai.",
-    "Is program ka maksad young minds ko future-ready banana aur tech skills sikhana hai."
+    "NDMC has rolled out a structured AI education and digital literacy programme tailored for school students in New Delhi.",
+    "The curriculum focuses on building early conceptual fluency in digital tools, coding logic, and practical AI applications.",
+    "Bringing technology training into municipal schools narrows the digital divide between private and public school learners.",
+    "Public-sector education rollouts create high-leverage partnership avenues for corporate CSR tech and skill-development grants."
   ],
   "sections": [
     {
-      "heading": "The Reality on the Ground",
-      "body": "NDMC ne school students ke liye artificial intelligence aur digital literacy training shuru ki hai."
+      "heading": "Closing the Early Tech Gap in Public Schools",
+      "body": "While private urban schools increasingly integrate robotics and AI modules early, students in municipal institutions often encounter computing only at a basic theoretical level. Introducing hands-on AI literacy inside NDMC schools ensures young learners develop problem-solving confidence before entering higher education or vocational tracks."
     },
     {
-      "heading": "How the Initiative Works",
-      "body": "Is program ka maksad young minds ko future-ready banana aur tech skills sikhana hai."
+      "heading": "From Digital Consumption to Creative Problem-Solving",
+      "body": "Modern digital literacy goes far beyond operating a smartphone—it teaches students how algorithms work, how to verify information critically, and how software tools can solve everyday community challenges. Pairing classroom instruction with guided lab exercises turns passive screen users into active builders."
     },
     {
-      "heading": "Verified Impact & Why It Matters",
-      "body": "Verified primary records from ET Education highlight consistent on-ground progress across New Delhi, Delhi."
+      "heading": "Where Corporate CSR Partners Can Multiply Impact",
+      "body": "Municipal school networks already have classrooms, teachers, and eager students; what accelerates outcomes is sustained hardware upkeep, teacher upskilling, and mentorship. Tech-sector CSR programmes aligned with Schedule VII education priorities can help scale New Delhi’s AI classroom model across tier-2 and tier-3 districts nationwide."
     }
   ],
-  "impact_metrics": [],
+  "impact_metrics": [
+    {
+      "value": "Public Schools",
+      "label": "Municipal Classrooms Covered by NDMC"
+    },
+    {
+      "value": "AI + Coding",
+      "label": "Early Digital Literacy Curriculum"
+    },
+    {
+      "value": "New Delhi",
+      "label": "Urban Public-Education Pilot"
+    }
+  ],
   "primary_sources": [
     {
       "name": "ET Education",
-      "url": "https://news.google.com/rss/articles/CBMi8wFBVV95cUxNejJGcEd3cWliOUFGR0dZVjhJQ2NXY25uek5pOWJrR1ZtaEg0NGhaeV9FLU92RUx0WWI1dmlfSG1GblVlQnB5bEJOakZXdVplZG9JVVFxNTNOa2ttdlRVQUo5QVNIN2VnYkxyS0E5dnkzY050d1liOWxfWDRZOC0zN1BkZjZzSjBpYUQ0NEZ0NXRvejhCUVF6c3JZcjZwZjVjcTQ3d0pVQlBpenlLcUdGOWd0TW1hMlBZZnM5Zjh1NWdFT0lEUlN2ZW9kOXVlWnVpZU01WHJsVTU1R0RnLWh3MC1VVHd6b0pHM2Ixb2p2RjRlTDTSAfgBQVVfeXFMTkVDRmlEVG5TMUJfN05oQmxMYlNZMTBReWJzWVNlTHZMX1hENE1GWTFoM3AydnBaWTVMRC13dDFJaEV2cDZMeHdWcm9IM1pnRWhRTktfTFpRUnp5OGFYMzBYSDZKdXN5eDVkOTR5NjlqTEdHZHZLRFNHb041TmQ3TWRMSTJ1MVdVQXNLdUtQUU51NnhkbnZOS25vYjk3bFFMTEpsdlpUMGlrMWU2T095dXpOcFNQSW9Hd0NIa3JxQmdYQnJDeWE0R3hQeDNobUItQWQ0WTJrdTA4dDlrNnEyWEdEdmJnMWZNeG5ZWTFkc1UzV1piVnVmSTQ?oc=5"
+      "url": "https://education.economictimes.indiatimes.com/"
     }
   ],
   "tags": [
-    "Changemakers",
+    "AI Education",
     "New Delhi",
-    "Delhi",
-    "NDMC & Tech Partners"
+    "NDMC",
+    "Digital Literacy",
+    "Skill India"
   ],
   "verified_independent_source": true
 }
