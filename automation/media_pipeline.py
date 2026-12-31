@@ -21,6 +21,7 @@ import base64
 import datetime as dt
 import html
 import io
+import json
 import os
 import re
 import threading
@@ -1333,3 +1334,436 @@ def generate_elevenlabs_sfx(
     except Exception as exc:
         _plog(f"API END elevenlabs_sfx failed in {time.monotonic() - t0:.2f}s: {exc}")
     return None
+
+
+# =============================================================================
+# 7. STOCK IMAGE HELPERS (UNSPLASH + OPENVERSE) WITH ATTRIBUTION METADATA
+# =============================================================================
+
+_OPENVERSE_TOKEN_CACHE: dict[str, Any] = {"token": "", "expires_at": 0.0}
+
+
+def save_stock_attribution(image_path: Path, attribution: dict[str, Any]) -> Path:
+    """Persist photographer/creator attribution beside the image and in stock_attributions.json for captions/feeds."""
+    image_path.parent.mkdir(parents=True, exist_ok=True)
+    record = {
+        "file": image_path.name,
+        "provider": attribution.get("provider", ""),
+        "source_id": attribution.get("source_id", ""),
+        "creator_name": attribution.get("creator_name", ""),
+        "creator_url": attribution.get("creator_url", ""),
+        "source_url": attribution.get("source_url", ""),
+        "license": attribution.get("license", ""),
+        "license_url": attribution.get("license_url", ""),
+        "caption_credit": attribution.get("caption_credit", ""),
+        "attribution_text": attribution.get("attribution_text", ""),
+    }
+    sidecar = image_path.with_suffix(image_path.suffix + ".attribution.json")
+    try:
+        sidecar.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception as exc:
+        _plog(f"WARN failed writing attribution sidecar {sidecar.name}: {exc}")
+
+    manifest = image_path.parent / "stock_attributions.json"
+    try:
+        existing: dict[str, Any] = {}
+        if manifest.is_file():
+            existing = json.loads(manifest.read_text(encoding="utf-8"))
+            if not isinstance(existing, dict):
+                existing = {}
+        existing[image_path.name] = record
+        manifest.write_text(json.dumps(existing, indent=2, ensure_ascii=False), encoding="utf-8")
+    except Exception as exc:
+        _plog(f"WARN failed updating {manifest.name}: {exc}")
+    return sidecar
+
+
+def _append_utm(url: str, utm_source: str) -> str:
+    if not url:
+        return ""
+    sep = "&" if "?" in url else "?"
+    return f"{url}{sep}utm_source={utm_source}&utm_medium=referral"
+
+
+def fetch_unsplash_image(
+    query: str,
+    out_path: Path,
+    *,
+    orientation: str = "portrait",
+    excluded_ids: set[str] | None = None,
+    utm_source: str = "theimpactstory",
+    timeout: int = 20,
+) -> dict[str, Any] | None:
+    """Fetch a stock photo from Unsplash using Client-ID auth, trigger links.download_location, and save attribution."""
+    access_key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+    if not access_key or not query.strip():
+        return None
+
+    excluded = excluded_ids if excluded_ids is not None else set()
+    headers = {
+        "Authorization": f"Client-ID {access_key}",
+        "Accept-Version": "v1",
+        "User-Agent": f"{utm_source}-media-pipeline/1.0",
+    }
+    t0 = time.monotonic()
+    _plog(f"API START unsplash_search '{query[:50]}'")
+    try:
+        resp = requests.get(
+            "https://api.unsplash.com/search/photos",
+            headers=headers,
+            params={
+                "query": query.strip()[:100],
+                "per_page": 10,
+                "orientation": orientation,
+                "content_filter": "high",
+            },
+            timeout=timeout,
+        )
+        if resp.status_code in (403, 429):
+            _plog(f"API END unsplash_search rate-limited/forbidden ({resp.status_code}) in {time.monotonic() - t0:.2f}s")
+            return None
+        if not resp.ok:
+            _plog(f"API END unsplash_search status={resp.status_code} in {time.monotonic() - t0:.2f}s")
+            return None
+
+        results = resp.json().get("results") or []
+        for item in results:
+            raw_id = str(item.get("id") or "").strip()
+            source_id = f"unsplash_{raw_id}"
+            if not raw_id or source_id in excluded or raw_id in excluded:
+                continue
+            urls = item.get("urls") or {}
+            img_url = urls.get("regular") or urls.get("full")
+            if not img_url:
+                continue
+
+            # Required by Unsplash API guidelines: trigger links.download_location when downloading
+            dl_loc = (item.get("links") or {}).get("download_location")
+            if dl_loc:
+                try:
+                    requests.get(dl_loc, headers=headers, timeout=10)
+                except Exception as exc:
+                    _plog(f"WARN unsplash download_location ping failed for {raw_id}: {exc}")
+
+            img_resp = requests.get(img_url, timeout=max(timeout, 25))
+            if not img_resp.ok or len(img_resp.content) < 20_000:
+                continue
+
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(img_resp.content)
+            excluded.add(source_id)
+
+            user = item.get("user") or {}
+            creator_name = (user.get("name") or user.get("username") or "Unsplash Photographer").strip()
+            creator_url = _append_utm((user.get("links") or {}).get("html", ""), utm_source)
+            source_url = _append_utm((item.get("links") or {}).get("html", f"https://unsplash.com/photos/{raw_id}"), utm_source)
+            unsplash_home = _append_utm("https://unsplash.com/", utm_source)
+
+            metadata = {
+                "path": out_path,
+                "provider": "unsplash",
+                "source_id": source_id,
+                "creator_name": creator_name,
+                "creator_url": creator_url,
+                "source_url": source_url,
+                "license": "Unsplash License",
+                "license_url": "https://unsplash.com/license",
+                "caption_credit": f"Photo by {creator_name} on Unsplash",
+                "attribution_text": f"Photo by {creator_name} ({creator_url or source_url}) on Unsplash ({unsplash_home})",
+            }
+            save_stock_attribution(out_path, metadata)
+            _plog(f"API END unsplash_search OK -> {out_path.name} ({source_id}) in {time.monotonic() - t0:.2f}s")
+            return metadata
+    except Exception as exc:
+        _plog(f"API END unsplash_search failed in {time.monotonic() - t0:.2f}s: {exc}")
+    return None
+
+
+def _get_openverse_access_token(timeout: int = 15) -> str | None:
+    """Exchange OPENVERSE_CLIENT_ID & OPENVERSE_CLIENT_SECRET for a cached OAuth2 Bearer token."""
+    client_id = os.getenv("OPENVERSE_CLIENT_ID", "").strip()
+    client_secret = os.getenv("OPENVERSE_CLIENT_SECRET", "").strip()
+    if not client_id or not client_secret:
+        return None
+
+    now = time.monotonic()
+    cached = str(_OPENVERSE_TOKEN_CACHE.get("token") or "")
+    if cached and float(_OPENVERSE_TOKEN_CACHE.get("expires_at") or 0.0) > now + 60.0:
+        return cached
+
+    t0 = time.monotonic()
+    try:
+        resp = requests.post(
+            "https://api.openverse.org/v1/auth_tokens/token/",
+            data={
+                "grant_type": "client_credentials",
+                "client_id": client_id,
+                "client_secret": client_secret,
+            },
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            timeout=timeout,
+        )
+        if not resp.ok:
+            _plog(f"API END openverse_token status={resp.status_code} in {time.monotonic() - t0:.2f}s")
+            return None
+        payload = resp.json()
+        token = str(payload.get("access_token") or "").strip()
+        expires_in = float(payload.get("expires_in") or 3600.0)
+        if token:
+            _OPENVERSE_TOKEN_CACHE["token"] = token
+            _OPENVERSE_TOKEN_CACHE["expires_at"] = now + max(120.0, expires_in)
+            return token
+    except Exception as exc:
+        _plog(f"API END openverse_token failed in {time.monotonic() - t0:.2f}s: {exc}")
+    return None
+
+
+def fetch_openverse_image(
+    query: str,
+    out_path: Path,
+    *,
+    aspect_ratio: str = "tall",
+    excluded_ids: set[str] | None = None,
+    timeout: int = 20,
+) -> dict[str, Any] | None:
+    """Fetch a CC-licensed stock photo from Openverse (/v1/images/) using client_credentials token exchange and save attribution."""
+    if not query.strip():
+        return None
+
+    token = _get_openverse_access_token(timeout=min(timeout, 15))
+    headers = {"User-Agent": "TheImpactStoryBot/1.0 (+https://github.com/thepostmanstudio-spec/impactstory-posts.)"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
+    excluded = excluded_ids if excluded_ids is not None else set()
+    t0 = time.monotonic()
+    _plog(f"API START openverse_images '{query[:50]}' auth={'bearer' if token else 'anon'}")
+
+    param_variants: list[dict[str, Any]] = [
+        {"q": query.strip()[:100], "page_size": 12, "aspect_ratio": aspect_ratio, "mature": "false"},
+        {"q": query.strip()[:100], "page_size": 12, "mature": "false"},
+    ]
+    try:
+        for params in param_variants:
+            resp = requests.get(
+                "https://api.openverse.org/v1/images/",
+                headers=headers,
+                params=params,
+                timeout=timeout,
+            )
+            if resp.status_code == 429:
+                _plog(f"API END openverse_images rate-limited (429) in {time.monotonic() - t0:.2f}s")
+                return None
+            if not resp.ok:
+                continue
+
+            for item in resp.json().get("results") or []:
+                raw_id = str(item.get("id") or "").strip()
+                source_id = f"openverse_{raw_id}"
+                if not raw_id or source_id in excluded or raw_id in excluded:
+                    continue
+                if int(item.get("width") or 0) and int(item.get("width") or 0) < 700:
+                    continue
+                img_url = str(item.get("url") or "").strip()
+                if not img_url:
+                    continue
+                try:
+                    img_resp = requests.get(img_url, headers={"User-Agent": headers["User-Agent"]}, timeout=max(timeout, 25))
+                except Exception:
+                    continue
+                ctype = img_resp.headers.get("Content-Type", "").lower()
+                if not img_resp.ok or len(img_resp.content) < 20_000:
+                    continue
+                if ctype and "image/" not in ctype and "octet-stream" not in ctype:
+                    continue
+
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_bytes(img_resp.content)
+                excluded.add(source_id)
+
+                creator_name = str(item.get("creator") or "Unknown Creator").strip()
+                creator_url = str(item.get("creator_url") or "").strip()
+                source_url = str(item.get("foreign_landing_url") or f"https://openverse.org/image/{raw_id}").strip()
+                lic = str(item.get("license") or "cc").upper()
+                lic_ver = str(item.get("license_version") or "").strip()
+                license_label = f"CC {lic} {lic_ver}".strip() if not lic.startswith("CC") else f"{lic} {lic_ver}".strip()
+                license_url = str(item.get("license_url") or "").strip()
+                raw_attr = str(item.get("attribution") or "").strip()
+                title = str(item.get("title") or "Image").strip()
+                attribution_text = raw_attr or f'"{title}" by {creator_name} is licensed under {license_label} (via Openverse)'
+                caption_credit = f"Photo: {creator_name} ({license_label}, via Openverse)"
+
+                metadata = {
+                    "path": out_path,
+                    "provider": "openverse",
+                    "source_id": source_id,
+                    "creator_name": creator_name,
+                    "creator_url": creator_url,
+                    "source_url": source_url,
+                    "license": license_label,
+                    "license_url": license_url,
+                    "caption_credit": caption_credit,
+                    "attribution_text": attribution_text,
+                }
+                save_stock_attribution(out_path, metadata)
+                _plog(f"API END openverse_images OK -> {out_path.name} ({source_id}) in {time.monotonic() - t0:.2f}s")
+                return metadata
+    except Exception as exc:
+        _plog(f"API END openverse_images failed in {time.monotonic() - t0:.2f}s: {exc}")
+    return None
+
+
+def _clean_html_text(raw: str) -> str:
+    """Strip HTML tags and collapse whitespace from Wikimedia extmetadata fields."""
+    if not raw:
+        return ""
+    text = re.sub(r"<[^>]+>", " ", str(raw))
+    text = html.unescape(text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def fetch_wikimedia_commons_image(
+    query: str,
+    out_path: Path,
+    *,
+    excluded_ids: set[str] | None = None,
+    contact_email: str | None = None,
+    timeout: int = 20,
+) -> dict[str, Any] | None:
+    """Search Wikimedia Commons (namespace 6 File:) for a stock image and save Artist/LicenseShortName attribution."""
+    if not query.strip():
+        return None
+
+    email = (contact_email or os.getenv("WIKIMEDIA_CONTACT_EMAIL") or "contact@thepostmanstudio.in").strip()
+    headers = {
+        "User-Agent": f"TheImpactStoryMediaPipeline/1.0 (https://github.com/thepostmanstudio-spec/impactstory-posts.; {email})",
+        "Accept": "application/json",
+    }
+    excluded = excluded_ids if excluded_ids is not None else set()
+    t0 = time.monotonic()
+    _plog(f"API START wikimedia_commons '{query[:50]}'")
+    try:
+        resp = requests.get(
+            "https://commons.wikimedia.org/w/api.php",
+            headers=headers,
+            params={
+                "action": "query",
+                "generator": "search",
+                "gsrsearch": query.strip()[:120],
+                "gsrnamespace": 6,
+                "gsrlimit": 12,
+                "prop": "imageinfo",
+                "iiprop": "url|extmetadata",
+                "format": "json",
+            },
+            timeout=timeout,
+        )
+        if not resp.ok:
+            _plog(f"API END wikimedia_commons status={resp.status_code} in {time.monotonic() - t0:.2f}s")
+            return None
+
+        pages = (resp.json().get("query") or {}).get("pages") or {}
+        for page in pages.values():
+            page_id = str(page.get("pageid") or "").strip()
+            title = str(page.get("title") or "").strip()
+            source_id = f"wikimedia_{page_id or title}"
+            if not (page_id or title) or source_id in excluded or page_id in excluded:
+                continue
+
+            ii_list = page.get("imageinfo") or []
+            if not ii_list:
+                continue
+            ii = ii_list[0]
+            img_url = str(ii.get("url") or "").strip()
+            if not img_url:
+                continue
+            low_url = img_url.lower().split("?", 1)[0]
+            if not low_url.endswith((".jpg", ".jpeg", ".png", ".webp")):
+                continue
+
+            try:
+                img_resp = requests.get(
+                    img_url,
+                    headers={"User-Agent": headers["User-Agent"]},
+                    timeout=max(timeout, 25),
+                )
+            except Exception:
+                continue
+            ctype = img_resp.headers.get("Content-Type", "").lower()
+            if not img_resp.ok or len(img_resp.content) < 20_000:
+                continue
+            if ctype and "image/" not in ctype and "octet-stream" not in ctype:
+                continue
+
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_bytes(img_resp.content)
+            excluded.add(source_id)
+
+            ext = ii.get("extmetadata") or {}
+            creator_name = _clean_html_text((ext.get("Artist") or {}).get("value", "")) or "Wikimedia Commons Contributor"
+            license_short = _clean_html_text((ext.get("LicenseShortName") or {}).get("value", "")) or "CC / Public Domain"
+            license_url = str((ext.get("LicenseUrl") or {}).get("value") or "").strip()
+            source_url = str(ii.get("descriptionurl") or f"https://commons.wikimedia.org/wiki/{title.replace(' ', '_')}").strip()
+            caption_credit = f"Photo: {creator_name} ({license_short}, via Wikimedia Commons)"
+            attribution_text = f"{title or 'Image'} by {creator_name} ({license_short}) via Wikimedia Commons ({source_url})"
+
+            metadata = {
+                "path": out_path,
+                "provider": "wikimedia_commons",
+                "source_id": source_id,
+                "creator_name": creator_name,
+                "creator_url": "",
+                "source_url": source_url,
+                "license": license_short,
+                "license_url": license_url,
+                "caption_credit": caption_credit,
+                "attribution_text": attribution_text,
+            }
+            save_stock_attribution(out_path, metadata)
+            _plog(f"API END wikimedia_commons OK -> {out_path.name} ({source_id}) in {time.monotonic() - t0:.2f}s")
+            return metadata
+    except Exception as exc:
+        _plog(f"API END wikimedia_commons failed in {time.monotonic() - t0:.2f}s: {exc}")
+    return None
+
+
+def fetch_stock_image_with_attribution(
+    queries: list[str] | str,
+    out_path: Path,
+    *,
+    orientation: str = "portrait",
+    excluded_ids: set[str] | None = None,
+    utm_source: str = "theimpactstory",
+) -> dict[str, Any] | None:
+    """Try Unsplash, then Openverse, then Wikimedia Commons across queries, persisting attribution metadata."""
+    query_list = [queries] if isinstance(queries, str) else [q for q in queries if q and q.strip()]
+    ov_aspect = "tall" if orientation == "portrait" else ("square" if orientation == "squarish" else "wide")
+    for q in query_list:
+        res = fetch_unsplash_image(
+            q,
+            out_path,
+            orientation=orientation,
+            excluded_ids=excluded_ids,
+            utm_source=utm_source,
+        )
+        if res is not None:
+            return res
+    for q in query_list:
+        res = fetch_openverse_image(
+            q,
+            out_path,
+            aspect_ratio=ov_aspect,
+            excluded_ids=excluded_ids,
+        )
+        if res is not None:
+            return res
+    for q in query_list:
+        res = fetch_wikimedia_commons_image(
+            q,
+            out_path,
+            excluded_ids=excluded_ids,
+        )
+        if res is not None:
+            return res
+    return None
+
