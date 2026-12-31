@@ -1051,12 +1051,12 @@ class ComposioPublisher:
                 ):
                     print(
                         "[YouTube] Composio shared project daily upload quota exhausted (429). "
-                        "Skipping YouTube Short cleanly — set MAKE_YOUTUBE_WEBHOOK_URL or direct "
-                        "YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN for dedicated daily quota."
+                        "Marked 'retry_after_quota_reset' — will automatically retry once after "
+                        "YouTube's 00:00 PT (13:30 IST) daily quota refresh."
                     )
                     return (
-                        "skipped_quota",
-                        "skipped (Composio shared YouTube 429 quota — set MAKE_YOUTUBE_WEBHOOK_URL or direct OAuth)",
+                        "retry_after_quota_reset",
+                        "queued: retry once after YouTube quota refresh (13:30 IST / 00:00 PT)",
                     )
                 raise
             vid = str(out["id"])
@@ -1929,6 +1929,79 @@ def run_publisher(
     return changed
 
 
+def retry_pending_youtube_after_quota_reset(
+    target_date: dt.date,
+    *,
+    dry_run: bool = False,
+    backend: str = "auto",
+) -> bool:
+    """Retry any Reel marked 'retry_after_quota_reset' on target_date ONCE after YouTube's 00:00 PT (13:30 IST) reset."""
+    pub_file = POSTS_DIR / target_date.isoformat() / "publish.json"
+    if not pub_file.exists():
+        return False
+    doc = json.loads(pub_file.read_text(encoding="utf-8"))
+    pending = [
+        it
+        for it in doc.get("items", [])
+        if it.get("type") == "reel"
+        and (it.get("post_ids") or {}).get("youtube") == "retry_after_quota_reset"
+    ]
+    if not pending:
+        return False
+
+    if dry_run:
+        print(f"[YouTube Retry DRY-RUN] Would retry {len(pending)} Reel(s) from {target_date.isoformat()} after quota reset.")
+        return False
+
+    publisher = create_publisher(backend)
+    changed = False
+    for item in pending:
+        topic = extract_item_topic(item, max_chars=65)
+        post_ids = dict(item.get("post_ids") or {})
+        permalinks = dict(item.get("permalinks") or {})
+        try:
+            make_yt_url = os.getenv("MAKE_YOUTUBE_WEBHOOK_URL", "").strip()
+            yt_cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+            yt_csec = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+            yt_rtok = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
+            if make_yt_url:
+                pid, link = publish_youtube_via_make(item, make_yt_url)
+            elif yt_cid and yt_csec and yt_rtok:
+                pid, link = publish_youtube_direct(
+                    item,
+                    client_id=yt_cid,
+                    client_secret=yt_csec,
+                    refresh_token=yt_rtok,
+                )
+            elif isinstance(publisher, ComposioPublisher):
+                pid, link = publisher.publish_youtube(item)
+            else:
+                continue
+
+            if pid == "retry_after_quota_reset":
+                # Already retried once after quota refresh and Composio's shared quota is still exhausted — stop retrying.
+                post_ids["youtube"] = "skipped_quota"
+                permalinks["youtube"] = "skipped after post-reset retry (Composio shared YouTube 429 quota still exhausted)"
+                print(f"[YouTube Retry] {target_date.isoformat()} {item['id']}: quota still exhausted on post-reset retry; marked skipped_quota.")
+            else:
+                post_ids["youtube"] = pid
+                permalinks["youtube"] = link
+                print(f"[YouTube Retry] Published {target_date.isoformat()} {item['id']} on YouTube: {link}")
+                send_post_status_alert(ok=True, post_type="youtube_short", topic=topic, link=link)
+        except Exception as exc:
+            post_ids["youtube"] = "skipped_quota"
+            permalinks["youtube"] = f"post-reset retry failed: {str(exc)[:140]}"
+            print(f"[YouTube Retry] {target_date.isoformat()} {item['id']} failed on single post-reset retry: {exc}")
+
+        item["post_ids"] = post_ids
+        item["permalinks"] = permalinks
+        changed = True
+
+    if changed:
+        pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return changed
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Auto-publish due @theimpactstory items from publish.json")
     parser.add_argument("--date", help="Date YYYY-MM-DD (default: today IST)")
@@ -1970,6 +2043,7 @@ def main() -> None:
                 backend=args.backend,
                 alert_if_missing=True,
             )
+            retry_pending_youtube_after_quota_reset(target, dry_run=args.dry_run, backend=args.backend)
             return
 
         # Midnight-crossing catch-up: if GitHub Actions delayed a late-evening cron past 00:00 IST,
@@ -1983,6 +2057,12 @@ def main() -> None:
                 backend=args.backend,
                 min_slot="19:00",
             )
+
+        # YouTube Data API v3 daily quota resets at 00:00 PT (= 13:30 IST).
+        # Right after 13:30 IST, retry yesterday's quota-deferred YouTube Short ONCE automatically.
+        if (now_ist.hour > 13 or (now_ist.hour == 13 and now_ist.minute >= 30)) and not args.item:
+            yesterday = now_ist.date() - dt.timedelta(days=1)
+            retry_pending_youtube_after_quota_reset(yesterday, dry_run=args.dry_run, backend=args.backend)
 
         run_publisher(
             now_ist.date(),

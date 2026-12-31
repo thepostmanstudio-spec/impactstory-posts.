@@ -176,13 +176,13 @@
         "instagram": "18079590545789037",
         "facebook": "1658301179314136",
         "linkedin": "make_reel_1798723971",
-        "youtube": "skipped_quota"
+        "youtube": "retry_after_quota_reset"
       },
       "permalinks": {
         "instagram": "https://www.instagram.com/reel/DhnVx_tBjLx/",
         "facebook": "https://www.facebook.com/reel/1658301179314136/",
         "linkedin": "https://www.linkedin.com/company/theimpactstory/",
-        "youtube": "skipped (Composio shared YouTube 429 quota — set MAKE_YOUTUBE_WEBHOOK_URL or direct OAuth)"
+        "youtube": "queued: retry once after YouTube quota refresh (13:30 IST / 00:00 PT)"
       },
       "published_at": "2026-12-31T19:21:41+05:30"
     },
