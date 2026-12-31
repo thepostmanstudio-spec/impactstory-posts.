@@ -1,0 +1,75 @@
+name: YouTube Single-Reel / Backfill Upload (Manual Only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Specific YYYY-MM-DD date to upload (e.g. 2027-01-01; blank = next pending reel in queue)"
+        required: false
+        default: ""
+      max_uploads:
+        description: "Maximum reels to upload in this run (default 1 — never bulk-uploads unless raised)"
+        required: false
+        default: "1"
+      dry_run:
+        description: "Dry run only (scan & preview without uploading to YouTube)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: impactstory-repo-write
+  cancel-in-progress: false
+
+jobs:
+  youtube-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -q requests Pillow
+
+      - name: Upload selected @theimpactstory Reel(s) via dedicated YouTube OAuth
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+        run: |
+          ARGS="--scan --upload --max-uploads ${{ inputs.max_uploads }}"
+          if [ -n "${{ inputs.date }}" ]; then
+            ARGS="$ARGS --date ${{ inputs.date }}"
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS="$ARGS --dry-run"
+          fi
+          python3 -m automation.youtube_backfill $ARGS
+
+      - name: Commit updated youtube_backfill_queue.json and publish.json
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          git config user.name "The Impact Story Bot"
+          git config user.email "bot@theimpactstory.local"
+          git add youtube_backfill_queue.json posts/
+          if git diff --cached --quiet; then
+            echo "No queue or publish.json updates to commit."
+            exit 0
+          fi
+          LABEL="${{ inputs.date }}"
+          if [ -z "$LABEL" ]; then
+            LABEL="batch (max ${{ inputs.max_uploads }})"
+          fi
+          git commit -m "Update YouTube backfill queue after uploading ${LABEL}"
+          git pull --rebase origin main
+          git push origin main

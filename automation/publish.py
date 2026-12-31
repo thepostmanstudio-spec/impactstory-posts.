@@ -432,10 +432,15 @@ def publish_youtube_direct(
         found = [(c.get("id"), (c.get("snippet") or {}).get("title")) for c in ch_items]
         raise MetaGraphError(f"PAGE LOCK VIOLATION: expected YouTube {LOCKED_YT_CHANNEL_ID}, got {found}")
 
-    vid_resp = requests.get(media[0], headers={"User-Agent": "TheImpactStoryPublisher/1.0"}, timeout=120)
-    if not vid_resp.ok:
-        raise MetaGraphError(f"Could not download Reel MP4 for YouTube upload: HTTP {vid_resp.status_code}")
-    video_bytes = vid_resp.content
+    local_path_raw = str(item.get("local_video_path") or "").strip()
+    local_path = Path(local_path_raw) if local_path_raw else None
+    if local_path and local_path.is_file():
+        video_bytes = local_path.read_bytes()
+    else:
+        vid_resp = requests.get(media[0], headers={"User-Agent": "TheImpactStoryPublisher/1.0"}, timeout=120)
+        if not vid_resp.ok:
+            raise MetaGraphError(f"Could not download Reel MP4 for YouTube upload: HTTP {vid_resp.status_code}")
+        video_bytes = vid_resp.content
 
     title, description, tags = format_youtube_short_metadata(item)
     meta_body = {
@@ -448,6 +453,7 @@ def publish_youtube_direct(
         "status": {
             "privacyStatus": "public",
             "selfDeclaredMadeForKids": False,
+            "containsSyntheticMedia": False,
         },
     }
     init_resp = requests.post(

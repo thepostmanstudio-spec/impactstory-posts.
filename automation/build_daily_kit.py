@@ -1231,7 +1231,7 @@ def build_daily_kit(
                         "cover_offset_ms": 1000,
                         "share_to_feed": True,
                         "caption": plan.reel.caption,
-                        "yt_title": f"{(plan.reel.hook or plan.reel.topic)[:90].strip()} #Shorts",
+                        "yt_title": f"{(' '.join(plan.reel.hook_lines or []).strip() or plan.reel.topic)[:90].strip()} #Shorts",
                         "city": plan.reel.city,
                         "state": plan.reel.state,
                         "instagram_location_tag": plan.reel.instagram_location_tag,
