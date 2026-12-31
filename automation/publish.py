@@ -340,6 +340,195 @@ def publish_linkedin_via_make(item: dict[str, Any], webhook_url: str) -> tuple[s
     return pid, f"https://www.linkedin.com/company/{LOCKED_LINKEDIN_COMPANY_SLUG}/"
 
 
+def publish_youtube_via_make(item: dict[str, Any], webhook_url: str) -> tuple[str, str]:
+    """Send a verified @theimpactstory Reel payload to Make.com Custom Webhook for YouTube Shorts."""
+    itype = str(item.get("type") or "")
+    media: list[str] = list(item.get("media") or [])
+    if itype != "reel":
+        return "skipped", f"{itype} (YouTube Shorts-only via Make.com)"
+    if not media:
+        raise MetaGraphError(f"No video URL provided for Make.com YouTube Short item {item.get('id')}.")
+
+    title, description, tags = format_youtube_short_metadata(item)
+    payload = {
+        "brand": f"@{LOCKED_IG_USERNAME}",
+        "channel_id": LOCKED_YT_CHANNEL_ID,
+        "item_id": str(item.get("id") or ""),
+        "slot": str(item.get("slot") or ""),
+        "type": "short",
+        "title": title,
+        "description": description,
+        "tags": tags,
+        "tags_csv": ",".join(tags),
+        "category_id": LOCKED_YT_CATEGORY_ID,
+        "privacy_status": "public",
+        "video_url": media[0],
+        "cover_url": str(item.get("cover") or ""),
+        "city": str(item.get("city") or ""),
+        "state": str(item.get("state") or ""),
+    }
+    resp = requests.post(
+        webhook_url,
+        json=payload,
+        headers={"User-Agent": "TheImpactStoryPublisher/1.0"},
+        timeout=60,
+    )
+    if not resp.ok:
+        raise MetaGraphError(f"Make.com YouTube webhook HTTP {resp.status_code}: {resp.text[:300]}")
+    pid = f"make_yt_{item.get('id', 'reel')}_{int(time.time())}"
+    link = f"https://www.youtube.com/{LOCKED_YT_HANDLE}/shorts"
+    try:
+        j = resp.json()
+        if isinstance(j, dict) and j.get("id"):
+            pid = str(j["id"])
+            link = f"https://www.youtube.com/shorts/{pid}"
+    except Exception:
+        pass
+    return pid, link
+
+
+def publish_youtube_direct(
+    item: dict[str, Any],
+    *,
+    client_id: str,
+    client_secret: str,
+    refresh_token: str,
+) -> tuple[str, str]:
+    """Upload a YouTube Short directly via Google YouTube Data API v3 using dedicated user OAuth credentials."""
+    itype = str(item.get("type") or "")
+    media: list[str] = list(item.get("media") or [])
+    if itype != "reel":
+        return "skipped", f"{itype} (YouTube Shorts-only via Data API v3)"
+    if not media:
+        raise MetaGraphError(f"No video URL provided for direct YouTube Short item {item.get('id')}.")
+
+    tok_resp = requests.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": client_id,
+            "client_secret": client_secret,
+            "refresh_token": refresh_token,
+            "grant_type": "refresh_token",
+        },
+        timeout=30,
+    )
+    if not tok_resp.ok:
+        raise MetaGraphError(f"Direct YouTube OAuth refresh failed HTTP {tok_resp.status_code}: {tok_resp.text[:300]}")
+    access_token = str(tok_resp.json().get("access_token") or "")
+    if not access_token:
+        raise MetaGraphError("Direct YouTube OAuth refresh returned no access_token.")
+
+    # Verify channel lock against LOCKED_YT_CHANNEL_ID
+    ch_resp = requests.get(
+        "https://www.googleapis.com/youtube/v3/channels",
+        params={"part": "id,snippet", "mine": "true"},
+        headers={"Authorization": f"Bearer {access_token}"},
+        timeout=30,
+    )
+    if not ch_resp.ok:
+        raise MetaGraphError(f"Direct YouTube channel check failed HTTP {ch_resp.status_code}: {ch_resp.text[:300]}")
+    ch_items = ch_resp.json().get("items") or []
+    if not any(str(c.get("id")) == LOCKED_YT_CHANNEL_ID for c in ch_items):
+        found = [(c.get("id"), (c.get("snippet") or {}).get("title")) for c in ch_items]
+        raise MetaGraphError(f"PAGE LOCK VIOLATION: expected YouTube {LOCKED_YT_CHANNEL_ID}, got {found}")
+
+    vid_resp = requests.get(media[0], headers={"User-Agent": "TheImpactStoryPublisher/1.0"}, timeout=120)
+    if not vid_resp.ok:
+        raise MetaGraphError(f"Could not download Reel MP4 for YouTube upload: HTTP {vid_resp.status_code}")
+    video_bytes = vid_resp.content
+
+    title, description, tags = format_youtube_short_metadata(item)
+    meta_body = {
+        "snippet": {
+            "title": title,
+            "description": description,
+            "tags": tags,
+            "categoryId": LOCKED_YT_CATEGORY_ID,
+        },
+        "status": {
+            "privacyStatus": "public",
+            "selfDeclaredMadeForKids": False,
+        },
+    }
+    init_resp = requests.post(
+        "https://www.googleapis.com/upload/youtube/v3/videos",
+        params={"uploadType": "resumable", "part": "snippet,status"},
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Length": str(len(video_bytes)),
+            "X-Upload-Content-Type": "video/mp4",
+        },
+        json=meta_body,
+        timeout=30,
+    )
+    if not init_resp.ok:
+        raise MetaGraphError(f"Direct YouTube resumable init failed HTTP {init_resp.status_code}: {init_resp.text[:300]}")
+    upload_url = init_resp.headers.get("Location") or ""
+    if not upload_url:
+        raise MetaGraphError("Direct YouTube resumable init returned no Location header.")
+
+    up_resp = requests.put(
+        upload_url,
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "video/mp4",
+            "Content-Length": str(len(video_bytes)),
+        },
+        data=video_bytes,
+        timeout=240,
+    )
+    if not up_resp.ok:
+        raise MetaGraphError(f"Direct YouTube video upload failed HTTP {up_resp.status_code}: {up_resp.text[:300]}")
+    vid = str(up_resp.json().get("id") or "")
+    if not vid:
+        raise MetaGraphError(f"Direct YouTube upload returned no video id: {up_resp.text[:300]}")
+    return vid, f"https://www.youtube.com/shorts/{vid}"
+
+
+def publish_x_via_make(item: dict[str, Any], webhook_url: str) -> tuple[str, str]:
+    """Send a verified @theimpactstory post payload to Make.com Custom Webhook for X (Twitter)."""
+    itype = str(item.get("type") or "")
+    media: list[str] = list(item.get("media") or [])
+    if itype == "story":
+        return "skipped", "story (not applicable on X)"
+    if not media:
+        raise MetaGraphError(f"No media URLs provided for Make.com X {itype} item {item.get('id')}.")
+
+    text = format_x_post(item)
+    payload = {
+        "brand": f"@{LOCKED_IG_USERNAME}",
+        "x_handle": LOCKED_X_HANDLE,
+        "item_id": str(item.get("id") or ""),
+        "slot": str(item.get("slot") or ""),
+        "type": "video" if itype == "reel" else "image",
+        "original_type": itype,
+        "text": text,
+        "media_url": media[0],
+        "media_urls": media[:4],
+        "city": str(item.get("city") or ""),
+        "state": str(item.get("state") or ""),
+    }
+    resp = requests.post(
+        webhook_url,
+        json=payload,
+        headers={"User-Agent": "TheImpactStoryPublisher/1.0"},
+        timeout=45,
+    )
+    if not resp.ok:
+        raise MetaGraphError(f"Make.com X webhook HTTP {resp.status_code}: {resp.text[:300]}")
+    pid = f"make_x_{item.get('id', 'post')}_{int(time.time())}"
+    link = f"https://x.com/{LOCKED_X_HANDLE.lstrip('@')}"
+    try:
+        j = resp.json()
+        if isinstance(j, dict) and j.get("id"):
+            pid = str(j["id"])
+            link = f"https://x.com/{LOCKED_X_HANDLE.lstrip('@')}/status/{pid}"
+    except Exception:
+        pass
+    return pid, link
+
+
 class ComposioPublisher:
     """Publishes strictly to @theimpactstory (Instagram + FB Page + YouTube) via Composio Connect MCP."""
 
@@ -845,12 +1034,31 @@ class ComposioPublisher:
                 "        else:\n"
                 "            print('JSON_RESULT:' + json.dumps({'ok': True, 'id': str(vid)}))\n"
             )
-            out = self._run_workbench(
-                code,
-                thought="Download Reel MP4 and publish YouTube Short via YOUTUBE_MULTIPART_UPLOAD_VIDEO",
-                step="youtube_upload_short",
-                timeout_s=240,
-            )
+            try:
+                out = self._run_workbench(
+                    code,
+                    thought="Download Reel MP4 and publish YouTube Short via YOUTUBE_MULTIPART_UPLOAD_VIDEO",
+                    step="youtube_upload_short",
+                    timeout_s=240,
+                )
+            except MetaGraphError as yt_exc:
+                msg = str(yt_exc)
+                if (
+                    "RESOURCE_EXHAUSTED" in msg
+                    or "Quota exceeded" in msg
+                    or "quotaExceeded" in msg
+                    or '"code": 429' in msg
+                ):
+                    print(
+                        "[YouTube] Composio shared project daily upload quota exhausted (429). "
+                        "Skipping YouTube Short cleanly — set MAKE_YOUTUBE_WEBHOOK_URL or direct "
+                        "YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN for dedicated daily quota."
+                    )
+                    return (
+                        "skipped_quota",
+                        "skipped (Composio shared YouTube 429 quota — set MAKE_YOUTUBE_WEBHOOK_URL or direct OAuth)",
+                    )
+                raise
             vid = str(out["id"])
             self._maybe_add_yt_to_playlist(vid, item)
             return vid, f"https://www.youtube.com/shorts/{vid}"
@@ -1599,13 +1807,27 @@ def run_publisher(
                 elif net == "facebook":
                     pid, link = publisher.publish_facebook(item)
                 elif net == "youtube":
-                    if not isinstance(publisher, ComposioPublisher):
-                        print(f"SKIPPED {handle} {item_id} on youtube (requires Composio backend).")
-                        continue
-                    if active_toolkits and not active_toolkits.get("youtube", True):
-                        print(f"SKIPPED {handle} {item_id} on youtube (Composio YouTube connection not active).")
-                        continue
-                    pid, link = publisher.publish_youtube(item)
+                    make_yt_url = os.getenv("MAKE_YOUTUBE_WEBHOOK_URL", "").strip()
+                    yt_cid = os.getenv("YOUTUBE_CLIENT_ID", "").strip()
+                    yt_csec = os.getenv("YOUTUBE_CLIENT_SECRET", "").strip()
+                    yt_rtok = os.getenv("YOUTUBE_REFRESH_TOKEN", "").strip()
+                    if make_yt_url:
+                        pid, link = publish_youtube_via_make(item, make_yt_url)
+                    elif yt_cid and yt_csec and yt_rtok:
+                        pid, link = publish_youtube_direct(
+                            item,
+                            client_id=yt_cid,
+                            client_secret=yt_csec,
+                            refresh_token=yt_rtok,
+                        )
+                    else:
+                        if not isinstance(publisher, ComposioPublisher):
+                            print(f"SKIPPED {handle} {item_id} on youtube (set MAKE_YOUTUBE_WEBHOOK_URL, direct OAuth, or Composio).")
+                            continue
+                        if active_toolkits and not active_toolkits.get("youtube", True):
+                            print(f"SKIPPED {handle} {item_id} on youtube (Composio YouTube connection not active).")
+                            continue
+                        pid, link = publisher.publish_youtube(item)
                 elif net == "linkedin":
                     make_li_url = os.getenv("MAKE_LINKEDIN_WEBHOOK_URL", "").strip()
                     if make_li_url:
@@ -1625,13 +1847,17 @@ def run_publisher(
                             continue
                         pid, link = publisher.publish_linkedin(item)
                 elif net in ("x", "twitter"):
-                    if not isinstance(publisher, ComposioPublisher):
-                        print(f"SKIPPED {handle} {item_id} on {net} (requires Composio backend).")
-                        continue
-                    if not active_toolkits.get("twitter", False):
-                        print(f"SKIPPED {handle} {item_id} on {net} (Composio X connection not active yet).")
-                        continue
-                    pid, link = publisher.publish_x(item)
+                    make_x_url = os.getenv("MAKE_X_WEBHOOK_URL", "").strip()
+                    if make_x_url:
+                        pid, link = publish_x_via_make(item, make_x_url)
+                    else:
+                        if not isinstance(publisher, ComposioPublisher):
+                            print(f"SKIPPED {handle} {item_id} on {net} (set MAKE_X_WEBHOOK_URL or Composio X connection).")
+                            continue
+                        if not active_toolkits.get("twitter", False):
+                            print(f"SKIPPED {handle} {item_id} on {net} (Composio X connection not active yet).")
+                            continue
+                        pid, link = publisher.publish_x(item)
                 else:
                     continue
                 post_ids[net] = pid
