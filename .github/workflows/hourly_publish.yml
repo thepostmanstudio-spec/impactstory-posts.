@@ -2,9 +2,10 @@ name: Auto-Publisher (Every 30m 24x7, IST Slot-Gated)
 
 on:
   schedule:
-    # Check dynamically every 30 minutes (0,30 * * * *) against slot times in publish.json
-    # (09:00, 13:00, 16:30, 19:00, 20:30 IST). publish.py stays completely silent when nothing is due.
-    - cron: "0,30 * * * *"
+    # Check dynamically every 30 minutes at off-peak UTC minutes (2,32 * * * * -> :02/:32 IST)
+    # against slot times in publish.json (09:00, 13:00, 16:30, 19:00, 20:30 IST).
+    # Staggered off :00/:30 UTC to avoid GitHub Actions scheduler congestion; silent when nothing is due.
+    - cron: "2,32 * * * *"
   workflow_dispatch:
     inputs:
       date:
@@ -56,7 +57,7 @@ jobs:
           COMPOSIO_CONSUMER_KEY: ${{ secrets.COMPOSIO_CONSUMER_KEY }}
           META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
           META_PAGE_ACCESS_TOKEN: ${{ secrets.META_PAGE_ACCESS_TOKEN }}
-          LOCKED_LINKEDIN_ORG_ID: ${{ vars.LOCKED_LINKEDIN_ORG_ID }}
+          LOCKED_LINKEDIN_ORG_ID: ${{ secrets.LOCKED_LINKEDIN_ORG_ID || vars.LOCKED_LINKEDIN_ORG_ID }}
           MAKE_LINKEDIN_WEBHOOK_URL: ${{ secrets.MAKE_LINKEDIN_WEBHOOK_URL }}
           MAKE_YOUTUBE_WEBHOOK_URL: ${{ secrets.MAKE_YOUTUBE_WEBHOOK_URL }}
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}

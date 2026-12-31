@@ -1,0 +1,150 @@
+name: Pipeline Watchdog & Self-Healer (18:35 & 21:45 IST)
+
+on:
+  schedule:
+    # 18:35 IST (13:05 UTC): verify tomorrow's kit is built; auto-dispatch daily_build.yml if missing.
+    - cron: "5 13 * * *"
+    # 21:45 IST (16:15 UTC): verify today's slots published; auto-retry overdue planned items & alert on failures.
+    - cron: "15 16 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Check status without dispatching recovery workflows or sending Telegram alerts"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: impactstory-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requests
+        run: pip install -q requests
+
+      - name: Inspect today & tomorrow kits and auto-heal if needed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_THREAD_ID: ${{ vars.TELEGRAM_THREAD_ID }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          python3 - <<'PY'
+          import datetime as dt
+          import json
+          import os
+          import pathlib
+          import subprocess
+          import requests
+
+          IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+          now_ist = dt.datetime.now(IST)
+          today = now_ist.date()
+          tomorrow = today + dt.timedelta(days=1)
+          dry_run = str(os.getenv("DRY_RUN", "false")).lower() == "true"
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          def send_tg(text: str) -> None:
+              token = (os.getenv("TELEGRAM_BOT_TOKEN") or "").strip()
+              chat_id = (os.getenv("TELEGRAM_CHAT_ID") or "").strip()
+              if not token or not chat_id or dry_run:
+                  print(f"[TG-SKIP] {text}")
+                  return
+              payload = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+              tid = (os.getenv("TELEGRAM_THREAD_ID") or "").strip()
+              if tid.isdigit():
+                  payload["message_thread_id"] = int(tid)
+              try:
+                  requests.post(
+                      f"https://api.telegram.org/bot{token}/sendMessage",
+                      json=payload,
+                      timeout=15,
+                  )
+              except Exception as exc:
+                  print(f"[TG-ERR] {exc}")
+
+          def dispatch_workflow(workflow_file: str) -> bool:
+              if dry_run:
+                  print(f"[DRY-RUN] Would dispatch {workflow_file}")
+                  return True
+              res = subprocess.run(
+                  ["gh", "workflow", "run", workflow_file, "-R", repo, "--ref", "main"],
+                  capture_output=True,
+                  text=True,
+              )
+              if res.returncode == 0:
+                  print(f"[HEAL] Dispatched {workflow_file}")
+                  return True
+              print(f"[HEAL-ERR] Failed to dispatch {workflow_file}: {res.stderr.strip()}")
+              return False
+
+          issues = []
+
+          # 1. Evening check (>= 18:00 IST): ensure tomorrow's kit exists
+          tomorrow_pub = pathlib.Path(f"posts/{tomorrow.isoformat()}/publish.json")
+          if now_ist.hour >= 18 and not tomorrow_pub.exists():
+              ok = dispatch_workflow("daily_build.yml")
+              issues.append(
+                  f"tomorrow kit {tomorrow.isoformat()} missing -> "
+                  + ("auto-dispatched daily_build.yml" if ok else "failed to dispatch daily_build.yml")
+              )
+          else:
+              print(f"[OK] Tomorrow kit ({tomorrow.isoformat()}) present={tomorrow_pub.exists()}")
+
+          # 2. Today's publish.json check: detect overdue planned items or failed items
+          today_pub = pathlib.Path(f"posts/{today.isoformat()}/publish.json")
+          if today_pub.exists():
+              data = json.loads(today_pub.read_text(encoding="utf-8"))
+              items = data.get("items") or []
+              overdue_planned = []
+              failed_items = []
+              for it in items:
+                  status = str(it.get("status") or "").lower()
+                  item_id = str(it.get("id") or "?")
+                  slot = str(it.get("slot") or "")
+                  if status == "failed":
+                      failed_items.append(f"{item_id}({slot})")
+                  elif status == "planned" and ":" in slot:
+                      h, m = [int(x) for x in slot.split(":", 1)]
+                      slot_dt = dt.datetime(today.year, today.month, today.day, h, m, tzinfo=IST)
+                      if now_ist >= slot_dt + dt.timedelta(minutes=35):
+                          overdue_planned.append(f"{item_id}({slot})")
+
+              if overdue_planned:
+                  ok = dispatch_workflow("hourly_publish.yml")
+                  issues.append(
+                      f"overdue planned {', '.join(overdue_planned)} -> "
+                      + ("auto-dispatched hourly_publish.yml" if ok else "failed to dispatch hourly_publish.yml")
+                  )
+              if failed_items:
+                  issues.append(f"failed slots: {', '.join(failed_items)}")
+              if not overdue_planned and not failed_items:
+                  print(f"[OK] Today ({today.isoformat()}) has no overdue or failed items.")
+          else:
+              issues.append(f"today publish.json missing ({today.isoformat()})")
+
+          if issues:
+              summary = f"[THEIMPACTSTORY] Watchdog ({now_ist.strftime('%H:%M IST')}): " + " | ".join(issues)
+              print(summary)
+              send_tg(summary)
+          else:
+              print(f"[OK] All checks green at {now_ist.strftime('%Y-%m-%d %H:%M IST')}.")
+          PY
