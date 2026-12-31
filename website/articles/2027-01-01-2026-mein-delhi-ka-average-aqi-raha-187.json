@@ -1,0 +1,55 @@
+{
+  "id": "2027-01-01-2026-mein-delhi-ka-average-aqi-raha-187",
+  "slug": "2026-mein-delhi-ka-average-aqi-raha-187",
+  "type": "web_article",
+  "published_date": "2027-01-01",
+  "featured": true,
+  "category_key": "PRO_PLANET",
+  "category_label": "PRO PLANET",
+  "category_color": "#166534",
+  "cta": "Share this with someone who cares about a greener India.",
+  "headline": "2026 mein Delhi ka average AQI raha 187",
+  "subheadline": "2018 ke baad sabse kam average. Delhi mein sirf 2 din rahi gambhir hawa — PIB India data.",
+  "city": "New Delhi",
+  "state": "Delhi",
+  "location": "New Delhi, Delhi",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2027-01-01/2026-mein-delhi-ka-average-aqi-raha-187_hero.jpg",
+  "photo_credit": "Wikimedia Commons (File:Delhi, India, Khas Mahal 2, Red Fort.jpg)",
+  "lead_paragraph": "In New Delhi, Delhi, Delhi residents aur clean-air community — supported by Local civic agencies aur clean-air initiatives (data: PIB India) — are demonstrating how focused grassroots execution creates measurable, lasting change. 2018 ke baad sabse kam average. Delhi mein sirf 2 din rahi gambhir hawa — PIB India data.",
+  "key_highlights": [
+    "PIB India ke mutabik 2026 mein New Delhi ka average AQI 187 darj hua.",
+    "Covid year 2020 ko chhodkar yeh 2018 ke baad sabse kam saalana average AQI hai.",
+    "Poore 2026 mein sirf 2 din 'gambhir se ati gambhir' (severe to severe-plus) category mein rahe.",
+    "Source: Press Information Bureau (PIB India), release PRID 2357893."
+  ],
+  "sections": [
+    {
+      "heading": "The Reality on the Ground",
+      "body": "PIB India ke mutabik 2026 mein New Delhi ka average AQI 187 darj hua."
+    },
+    {
+      "heading": "How the Initiative Works",
+      "body": "Covid year 2020 ko chhodkar yeh 2018 ke baad sabse kam saalana average AQI hai."
+    },
+    {
+      "heading": "Verified Impact & Why It Matters",
+      "body": "Poore 2026 mein sirf 2 din 'gambhir se ati gambhir' (severe to severe-plus) category mein rahe. Source: Press Information Bureau (PIB India), release PRID 2357893."
+    }
+  ],
+  "impact_metrics": [],
+  "primary_sources": [
+    {
+      "name": "PIB India",
+      "url": "https://pib.gov.in/PressReleaseIframePage.aspx?PRID=2357893"
+    }
+  ],
+  "tags": [
+    "Pro Planet",
+    "New Delhi",
+    "Delhi",
+    "Local civic agencies aur clean-air initiatives (data: PIB India)"
+  ],
+  "verified_independent_source": true
+}

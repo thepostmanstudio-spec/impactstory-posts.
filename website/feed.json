@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-31T15:32:01Z",
+  "generated_at_utc": "2026-12-31T19:36:56Z",
   "site": {
     "name": "The Impact Story",
     "handle": "@theimpactstory",
@@ -83,6 +83,116 @@
     }
   ],
   "web_articles": [
+    {
+      "id": "2027-01-01-2026-mein-delhi-ka-average-aqi-raha-187",
+      "slug": "2026-mein-delhi-ka-average-aqi-raha-187",
+      "type": "web_article",
+      "published_date": "2027-01-01",
+      "featured": true,
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "cta": "Share this with someone who cares about a greener India.",
+      "headline": "2026 mein Delhi ka average AQI raha 187",
+      "subheadline": "2018 ke baad sabse kam average. Delhi mein sirf 2 din rahi gambhir hawa — PIB India data.",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "location": "New Delhi, Delhi",
+      "author": "Impact Story Editorial Desk",
+      "read_time_minutes": 2,
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2027-01-01/2026-mein-delhi-ka-average-aqi-raha-187_hero.jpg",
+      "photo_credit": "Wikimedia Commons (File:Delhi, India, Khas Mahal 2, Red Fort.jpg)",
+      "lead_paragraph": "In New Delhi, Delhi, Delhi residents aur clean-air community — supported by Local civic agencies aur clean-air initiatives (data: PIB India) — are demonstrating how focused grassroots execution creates measurable, lasting change. 2018 ke baad sabse kam average. Delhi mein sirf 2 din rahi gambhir hawa — PIB India data.",
+      "key_highlights": [
+        "PIB India ke mutabik 2026 mein New Delhi ka average AQI 187 darj hua.",
+        "Covid year 2020 ko chhodkar yeh 2018 ke baad sabse kam saalana average AQI hai.",
+        "Poore 2026 mein sirf 2 din 'gambhir se ati gambhir' (severe to severe-plus) category mein rahe.",
+        "Source: Press Information Bureau (PIB India), release PRID 2357893."
+      ],
+      "sections": [
+        {
+          "heading": "The Reality on the Ground",
+          "body": "PIB India ke mutabik 2026 mein New Delhi ka average AQI 187 darj hua."
+        },
+        {
+          "heading": "How the Initiative Works",
+          "body": "Covid year 2020 ko chhodkar yeh 2018 ke baad sabse kam saalana average AQI hai."
+        },
+        {
+          "heading": "Verified Impact & Why It Matters",
+          "body": "Poore 2026 mein sirf 2 din 'gambhir se ati gambhir' (severe to severe-plus) category mein rahe. Source: Press Information Bureau (PIB India), release PRID 2357893."
+        }
+      ],
+      "impact_metrics": [],
+      "primary_sources": [
+        {
+          "name": "PIB India",
+          "url": "https://pib.gov.in/PressReleaseIframePage.aspx?PRID=2357893"
+        }
+      ],
+      "tags": [
+        "Pro Planet",
+        "New Delhi",
+        "Delhi",
+        "Local civic agencies aur clean-air initiatives (data: PIB India)"
+      ],
+      "verified_independent_source": true
+    },
+    {
+      "id": "2027-01-01-ranthambore-ke-camera-traps-ne-dikhai-kaali-jungle-cat",
+      "slug": "ranthambore-ke-camera-traps-ne-dikhai-kaali-jungle-cat",
+      "type": "web_article",
+      "published_date": "2027-01-01",
+      "featured": false,
+      "category_key": "CHANGEMAKERS",
+      "category_label": "CHANGEMAKERS",
+      "category_color": "#0F6B50",
+      "cta": "Share this story with someone building grassroots India.",
+      "headline": "Ranthambore ke camera traps ne dikhai kaali jungle cat",
+      "subheadline": "Sawai Madhopur, Rajasthan mein 15 December 2026 ko wildlife teams ke cameras ne yeh rare melanistic cat capture ki.",
+      "city": "Sawai Madhopur",
+      "state": "Rajasthan",
+      "location": "Sawai Madhopur, Rajasthan",
+      "author": "Impact Story Editorial Desk",
+      "read_time_minutes": 2,
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2027-01-01/ranthambore-ke-camera-traps-ne-dikhai-kaali-jungle-cat_hero.jpg",
+      "photo_credit": "Photo: Mongabay-India",
+      "lead_paragraph": "In Sawai Madhopur, Rajasthan, Ranthambore wildlife monitoring aur camera-trapping teams — supported by Local conservationists aur park monitoring teams — are demonstrating how focused grassroots execution creates measurable, lasting change. Sawai Madhopur, Rajasthan mein 15 December 2026 ko wildlife teams ke cameras ne yeh rare melanistic cat capture ki.",
+      "key_highlights": [
+        "15 December 2026 ko Sawai Madhopur, Rajasthan ke Ranthambore National Park mein ek poori tarah kaali (melanistic) jungle cat camera par capture hui.",
+        "Yeh pehla record nahi hai — 2016 ki ek camera trapping study ne bhi park mein 11 melanistic jungle cats document ki thi.",
+        "Yeh lagatar field monitoring wildlife teams ke shaant aur consistent kaam ko dikhata hai.",
+        "Source: Mongabay-India, 31 December 2026."
+      ],
+      "sections": [
+        {
+          "heading": "The Reality on the Ground",
+          "body": "15 December 2026 ko Sawai Madhopur, Rajasthan ke Ranthambore National Park mein ek poori tarah kaali (melanistic) jungle cat camera par capture hui."
+        },
+        {
+          "heading": "How the Initiative Works",
+          "body": "Yeh pehla record nahi hai — 2016 ki ek camera trapping study ne bhi park mein 11 melanistic jungle cats document ki thi."
+        },
+        {
+          "heading": "Verified Impact & Why It Matters",
+          "body": "Yeh lagatar field monitoring wildlife teams ke shaant aur consistent kaam ko dikhata hai. Source: Mongabay-India, 31 December 2026."
+        }
+      ],
+      "impact_metrics": [],
+      "primary_sources": [
+        {
+          "name": "Mongabay-India",
+          "url": "https://india.mongabay.com/2026/12/a-new-jungle-cat-captured-on-camera-spotlights-melanism-in-wildcats/"
+        }
+      ],
+      "tags": [
+        "Changemakers",
+        "Sawai Madhopur",
+        "Rajasthan",
+        "Local conservationists aur park monitoring teams"
+      ],
+      "verified_independent_source": true
+    },
     {
       "id": "2026-12-31-sikkim-21-snow-leopards-science-local-governance",
       "slug": "sikkim-21-snow-leopards-science-local-governance",
@@ -738,6 +848,106 @@
     }
   ],
   "instagram_converted": [
+    {
+      "id": "ig-2027-01-01-p1",
+      "date": "2027-01-01",
+      "slot": "09:00",
+      "format": "image",
+      "layout_id": "",
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "headline": "2026 mein Delhi ka average AQI raha 187",
+      "web_summary": "Sirf 2 din. Poore 2026 mein New Delhi, Delhi mein sirf 2 din hawa 'gambhir se ati gambhir' category mein rahi — aur average AQI 187 raha, jo Covid year 2020 ko chhodkar 2018 ke baad sabse kam hai (source: PIB India). Delhi ke har family aur resident ke liye yeh ek umeed bhara kadam hai, lekin saaf hawa ki jung abhi lambi hai. Aise ESG aur climate goals ko ground par aage badhane ke liye humein local communities aur clean-air partners jaise @teriindia aur @sankalptaru_foundation ka saath zaroor dena chahiye. Aapke shehar mein hawa saaf rakhne ke liye sabse pehla change kya hona chahiye?",
+      "full_web_copy": "Sirf 2 din. Poore 2026 mein New Delhi, Delhi mein sirf 2 din hawa 'gambhir se ati gambhir' category mein rahi — aur average AQI 187 raha, jo Covid year 2020 ko chhodkar 2018 ke baad sabse kam hai (source: PIB India). Delhi ke har family aur resident ke liye yeh ek umeed bhara kadam hai, lekin saaf hawa ki jung abhi lambi hai. Aise ESG aur climate goals ko ground par aage badhane ke liye humein local communities aur clean-air partners jaise @teriindia aur @sankalptaru_foundation ka saath zaroor dena chahiye. Aapke shehar mein hawa saaf rakhne ke liye sabse pehla change kya hona chahiye?",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "location": "New Delhi, Delhi",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/p1.png",
+      "web_gallery": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/p1.png"
+      ],
+      "video_url": "",
+      "source_name": "PIB India",
+      "source_url": "https://pib.gov.in/PressReleaseIframePage.aspx?PRID=2357893",
+      "photo_credit": "Wikimedia Commons (File:Delhi, India, Khas Mahal 2, Red Fort.jpg)",
+      "tags": [
+        "TheImpactStory",
+        "CSRIndia",
+        "CleanAirDelhi",
+        "DelhiAQI",
+        "SustainabilityIndia",
+        "ESGIndia"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
+    {
+      "id": "ig-2027-01-01-p2",
+      "date": "2027-01-01",
+      "slot": "13:00",
+      "format": "image",
+      "layout_id": "",
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "headline": "Ranthambore ke camera traps ne dikhai kaali jungle cat",
+      "web_summary": "Sawai Madhopur, Rajasthan ke Ranthambore National Park mein 15 December 2026 ki shaant subah ek khaas tasveer saamne aayi — poori tarah kaali, melanistic jungle cat. Is tasveer ke peeche woh wildlife monitoring teams hain jo bina shor kiye roz camera traps lagate hain aur jungle ki sehat par nazar rakhte hain. Mongabay-India ke mutabik, isse pehle 2016 ki camera trapping study ne park mein 11 aisi rare wildcats document ki thi. Har baar aisi sighting batati hai ki local conservation aur forest teams ki mehnat kitni zaroori hai. Aapke khayal mein wildcats aur forests bachane mein aam log kaise madad kar sakte hain?",
+      "full_web_copy": "Sawai Madhopur, Rajasthan ke Ranthambore National Park mein 15 December 2026 ki shaant subah ek khaas tasveer saamne aayi — poori tarah kaali, melanistic jungle cat. Is tasveer ke peeche woh wildlife monitoring teams hain jo bina shor kiye roz camera traps lagate hain aur jungle ki sehat par nazar rakhte hain. Mongabay-India ke mutabik, isse pehle 2016 ki camera trapping study ne park mein 11 aisi rare wildcats document ki thi. Har baar aisi sighting batati hai ki local conservation aur forest teams ki mehnat kitni zaroori hai. Aapke khayal mein wildcats aur forests bachane mein aam log kaise madad kar sakte hain?",
+      "city": "Sawai Madhopur",
+      "state": "Rajasthan",
+      "location": "Sawai Madhopur, Rajasthan",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/p2.png",
+      "web_gallery": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/p2.png"
+      ],
+      "video_url": "",
+      "source_name": "Mongabay-India",
+      "source_url": "https://india.mongabay.com/2026/12/a-new-jungle-cat-captured-on-camera-spotlights-melanism-in-wildcats/",
+      "photo_credit": "Photo: Mongabay-India",
+      "tags": [
+        "TheImpactStory",
+        "CSRIndia",
+        "WildlifeIndia",
+        "Ranthambore",
+        "RajasthanWildlife",
+        "ConservationHeroes"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
+    {
+      "id": "ig-2027-01-01-reel",
+      "date": "2027-01-01",
+      "slot": "19:00",
+      "format": "reel",
+      "layout_id": "dark_teal_motion_data",
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "headline": "Coimbatore ke is pond ko mil rahi hai nayi zindagi!",
+      "web_summary": "Coimbatore, Tamil Nadu ke Urumandampalayam pond ko ab CSR initiative ke support se phir se restore kiya ja raha hai (source: The Hindu, 30 Dec 2026). Jab local residents aur CSR teams haath milate hain, tab aas-paas ki water bodies ko nayi zindagi milti hai — jaise @paanifoundation aur @bhumiorg jaise groups alag-alag shehron mein dikha rahe hain. Aapke shehar mein kaunsa pond sabse pehle restore hona chahiye?",
+      "full_web_copy": "Coimbatore, Tamil Nadu ke Urumandampalayam pond ko ab CSR initiative ke support se phir se restore kiya ja raha hai (source: The Hindu, 30 Dec 2026). Jab local residents aur CSR teams haath milate hain, tab aas-paas ki water bodies ko nayi zindagi milti hai — jaise @paanifoundation aur @bhumiorg jaise groups alag-alag shehron mein dikha rahe hain. Aapke shehar mein kaunsa pond sabse pehle restore hona chahiye?",
+      "city": "Coimbatore",
+      "state": "Tamil Nadu",
+      "location": "Coimbatore, Tamil Nadu",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/reel_cover.png",
+      "web_gallery": [],
+      "video_url": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/reel.mp4",
+      "source_name": "The Hindu",
+      "source_url": "https://news.google.com/rss/articles/CBMi1gFBVV95cUxPaVktekZwX0cwQUJBN2JPV1pqWkRJTXVRUTc4b2Z0S0p6eXIwT2F2b1o1UUFlYkZMTEVGcnhidnNfNkdERjBnZ0NkWHdCXy00WlllUjJmUWdESVhhRzJuWWZxcXZ1ZWtHcV90U203cnhJRG5wOVNwQzNaYnJ5dElhbjRGbGhzM05wUWQxbXBuWUJLdTNEelg4eGlDNm1VTDVjTWVUQlZiNUZZUW1wODgyMkItd2w3NXRhNlFXUkFXTDZRNVNFbzAyRk5Mc0tiT1l0OHFqSy1R0gHcAUFVX3lxTE4wU3hSLXpjWXA4SHJBWmhvdVRvaHVzQjZtMmtxSW9fbkpwdXROQ2ZNY0V0LVpjYTlFeTRDR25mTElYcXc5SlpoNHVFTzZSaC1qdWZLUXZyd2NiaFpaRGdIS21JVTg1YVBzZFVLeGk2MDcyd04tYXZJdGE3eWRIQlFvVWFNcUpPMnBwRXVTREpXellDaVdRMWE2d0JEUkVFTV8wTEh3TW5IdnZfbkN3SVZsMndLczVCa2lyN3FTcUNHU2EtUUNGcnNSb3lrVVhVT1hrRWpPSEljTWk0dE0?oc=5",
+      "photo_credit": "The Hindu",
+      "tags": [
+        "TheImpactStory",
+        "CSRIndia",
+        "Coimbatore",
+        "TamilNadu",
+        "WaterConservation",
+        "PondRestoration"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
     {
       "id": "ig-2026-12-31-p1",
       "date": "2026-12-31",

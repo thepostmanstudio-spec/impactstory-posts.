@@ -1,0 +1,139 @@
+{
+  "date": "2027-01-01",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST) and status is 'planned' (direct auto-release without manual approval).",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407",
+    "youtube_channel_id": "UCp-V4j8HiY2Tos6LEvotAgw"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "csr_numbers_infographic",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/p1.png"
+      ],
+      "caption": "Sirf 2 din. Poore 2026 mein New Delhi, Delhi mein sirf 2 din hawa 'gambhir se ati gambhir' category mein rahi — aur average AQI 187 raha, jo Covid year 2020 ko chhodkar 2018 ke baad sabse kam hai (source: PIB India). Delhi ke har family aur resident ke liye yeh ek umeed bhara kadam hai, lekin saaf hawa ki jung abhi lambi hai. Aise ESG aur climate goals ko ground par aage badhane ke liye humein local communities aur clean-air partners jaise @teriindia aur @sankalptaru_foundation ka saath zaroor dena chahiye. Aapke shehar mein hawa saaf rakhne ke liye sabse pehla change kya hona chahiye? #TheImpactStory #CSRIndia #CleanAirDelhi #DelhiAQI #SustainabilityIndia #ESGIndia #GreenIndia",
+      "city": "New Delhi",
+      "state": "Delhi",
+      "instagram_location_tag": "New Delhi, Delhi",
+      "accounts_to_tag": [
+        "@teriindia",
+        "@sankalptaru_foundation"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "unsung_hero",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/p2.png"
+      ],
+      "caption": "Sawai Madhopur, Rajasthan ke Ranthambore National Park mein 15 December 2026 ki shaant subah ek khaas tasveer saamne aayi — poori tarah kaali, melanistic jungle cat. Is tasveer ke peeche woh wildlife monitoring teams hain jo bina shor kiye roz camera traps lagate hain aur jungle ki sehat par nazar rakhte hain. Mongabay-India ke mutabik, isse pehle 2016 ki camera trapping study ne park mein 11 aisi rare wildcats document ki thi. Har baar aisi sighting batati hai ki local conservation aur forest teams ki mehnat kitni zaroori hai. Aapke khayal mein wildcats aur forests bachane mein aam log kaise madad kar sakte hain? #TheImpactStory #CSRIndia #WildlifeIndia #Ranthambore #RajasthanWildlife #ConservationHeroes",
+      "city": "Sawai Madhopur",
+      "state": "Rajasthan",
+      "instagram_location_tag": "Ranthambore National Park, Rajasthan",
+      "accounts_to_tag": [
+        "@sankalptaru_foundation",
+        "@teriindia"
+      ],
+      "media_origin": "source_article",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "interactive_poll",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "ngo_grassroots_collab",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "Coimbatore, Tamil Nadu ke Urumandampalayam pond ko ab CSR initiative ke support se phir se restore kiya ja raha hai (source: The Hindu, 30 Dec 2026). Jab local residents aur CSR teams haath milate hain, tab aas-paas ki water bodies ko nayi zindagi milti hai — jaise @paanifoundation aur @bhumiorg jaise groups alag-alag shehron mein dikha rahe hain. Aapke shehar mein kaunsa pond sabse pehle restore hona chahiye? #TheImpactStory #CSRIndia #Coimbatore #TamilNadu #WaterConservation #PondRestoration #GrassrootsImpact",
+      "yt_title": "Coimbatore ke is pond ko mil rahi hai nayi zindagi! #Shorts",
+      "city": "Coimbatore",
+      "state": "Tamil Nadu",
+      "instagram_location_tag": "Coimbatore, Tamil Nadu",
+      "accounts_to_tag": [
+        "@paanifoundation",
+        "@bhumiorg"
+      ],
+      "media_origin": "wikimedia_real_photos",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-01/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    }
+  ]
+}
