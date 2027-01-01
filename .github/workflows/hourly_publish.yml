@@ -63,7 +63,8 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
-          MAKE_X_WEBHOOK_URL: ${{ secrets.MAKE_X_WEBHOOK_URL }}
+          BUFFER_PERSONAL_KEY: ${{ secrets.BUFFER_PERSONAL_KEY }}
+          BUFFER_CHANNEL_ID: ${{ secrets.BUFFER_CHANNEL_ID }}
           LOCKED_X_HANDLE: ${{ vars.LOCKED_X_HANDLE }}
           LOCKED_X_USER_ID: ${{ vars.LOCKED_X_USER_ID }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}

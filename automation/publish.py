@@ -543,6 +543,133 @@ def publish_x_via_make(item: dict[str, Any], webhook_url: str) -> tuple[str, str
     return pid, link
 
 
+def _buffer_graphql(api_key: str, query: str, variables: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Execute a GraphQL query/mutation against Buffer's API (https://api.buffer.com)."""
+    payload: dict[str, Any] = {"query": query}
+    if variables is not None:
+        payload["variables"] = variables
+    resp = requests.post(
+        "https://api.buffer.com",
+        json=payload,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "TheImpactStoryPublisher/1.0",
+        },
+        timeout=45,
+    )
+    if not resp.ok:
+        raise MetaGraphError(f"Buffer API HTTP {resp.status_code}: {resp.text[:350]}")
+    body = resp.json()
+    if body.get("errors"):
+        raise MetaGraphError(f"Buffer GraphQL errors: {json.dumps(body['errors'])[:350]}")
+    return body.get("data") or {}
+
+
+def _buffer_upload_asset(api_key: str, org_id: str, media_url: str) -> str:
+    """Upload an image or video to Buffer's Tus upload service and return its asset ID."""
+    import base64
+
+    # Prefer local repo file when available to avoid redundant raw GitHub downloads
+    raw_bytes: bytes | None = None
+    filename = Path(media_url.split("?")[0]).name or "media.png"
+    marker = "/main/"
+    if marker in media_url:
+        rel_path = media_url.split(marker, 1)[1].split("?")[0]
+        local_path = Path(__file__).resolve().parent.parent / rel_path
+        if local_path.is_file():
+            raw_bytes = local_path.read_bytes()
+    if raw_bytes is None:
+        r = requests.get(media_url, headers={"User-Agent": "TheImpactStoryPublisher/1.0"}, timeout=120)
+        if not r.ok:
+            raise MetaGraphError(f"Failed to download media for Buffer ({media_url}): HTTP {r.status_code}")
+        raw_bytes = r.content
+
+    fn_b64 = base64.b64encode(filename.encode("utf-8")).decode("ascii")
+    org_b64 = base64.b64encode(org_id.encode("utf-8")).decode("ascii")
+    up_resp = requests.post(
+        "https://uploads.buffer.com/uploads",
+        data=raw_bytes,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Tus-Resumable": "1.0.0",
+            "Content-Type": "application/offset+octet-stream",
+            "Upload-Length": str(len(raw_bytes)),
+            "Upload-Metadata": f"filename {fn_b64},organizationId {org_b64}",
+            "User-Agent": "TheImpactStoryPublisher/1.0",
+        },
+        timeout=180,
+    )
+    if not up_resp.ok:
+        raise MetaGraphError(f"Buffer media upload HTTP {up_resp.status_code}: {up_resp.text[:350]}")
+    up_json = up_resp.json()
+    asset_id = str(up_json.get("id") or "").strip()
+    if not asset_id:
+        raise MetaGraphError(f"Buffer media upload returned no asset id: {up_resp.text[:350]}")
+    return asset_id
+
+
+def publish_x_via_buffer(item: dict[str, Any], api_key: str, channel_id: str) -> tuple[str, str]:
+    """Publish a verified @theimpactstory post directly to X (@impactstoryin) via Buffer GraphQL API."""
+    itype = str(item.get("type") or "")
+    media: list[str] = list(item.get("media") or [])
+    if itype == "story":
+        return "skipped", "story (not applicable on X)"
+
+    text = format_x_post(item)
+    target_media = media[:1] if itype == "reel" else media[:4]
+
+    assets_input: list[dict[str, Any]] = []
+    if target_media:
+        org_data = _buffer_graphql(api_key, "query { account { organizations { id } } }")
+        orgs = ((org_data.get("account") or {}).get("organizations") or [])
+        if not orgs or not orgs[0].get("id"):
+            raise MetaGraphError("Buffer account returned no organizationId for media upload.")
+        org_id = str(orgs[0]["id"])
+        for murl in target_media:
+            asset_id = _buffer_upload_asset(api_key, org_id, murl)
+            if itype == "reel":
+                assets_input.append({"video": {"id": asset_id}})
+            else:
+                assets_input.append({"image": {"id": asset_id}})
+
+    mutation = """
+    mutation CreatePost($input: CreatePostInput!) {
+      createPost(input: $input) {
+        ... on PostActionSuccess {
+          post {
+            id
+            status
+            text
+          }
+        }
+        ... on MutationError {
+          message
+        }
+      }
+    }
+    """
+    variables = {
+        "input": {
+            "channelId": channel_id,
+            "text": text,
+            "schedulingType": "automatic",
+            "mode": "shareNow",
+            "assets": assets_input,
+        }
+    }
+    data = _buffer_graphql(api_key, mutation, variables)
+    result = data.get("createPost") or {}
+    if result.get("message"):
+        raise MetaGraphError(f"Buffer createPost error: {result['message']}")
+    post = result.get("post") or {}
+    pid = str(post.get("id") or "").strip()
+    if not pid:
+        raise MetaGraphError(f"Buffer createPost returned no post id: {json.dumps(result)[:350]}")
+    link = f"https://x.com/{LOCKED_X_HANDLE.lstrip('@')}"
+    return f"buffer_{pid}", link
+
+
 class ComposioPublisher:
     """Publishes strictly to @theimpactstory (Instagram + FB Page + YouTube) via Composio Connect MCP."""
 
@@ -1881,14 +2008,15 @@ def run_publisher(
                             continue
                         pid, link = publisher.publish_linkedin(item)
                 elif net in ("x", "twitter"):
-                    make_x_url = os.getenv("MAKE_X_WEBHOOK_URL", "").strip()
-                    if not make_x_url:
+                    buf_key = os.getenv("BUFFER_PERSONAL_KEY", "").strip()
+                    buf_chan = os.getenv("BUFFER_CHANNEL_ID", "").strip()
+                    if not (buf_key and buf_chan):
                         print(
                             f"SKIPPED {handle} {item_id} on {net} "
-                            "(MAKE_X_WEBHOOK_URL not set; direct Composio X API is disabled to avoid HTTP 402 credits depleted)."
+                            "(BUFFER_PERSONAL_KEY / BUFFER_CHANNEL_ID not set; Composio X API and Make.com webhook are disabled)."
                         )
                         continue
-                    pid, link = publish_x_via_make(item, make_x_url)
+                    pid, link = publish_x_via_buffer(item, buf_key, buf_chan)
                 else:
                     continue
                 post_ids[net] = pid
