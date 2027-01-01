@@ -55,7 +55,7 @@
         "linkedin": "https://www.linkedin.com/company/theimpactstory/"
       },
       "last_error": {
-        "x": "YouTube workbench error (x_publish_image): Request failed error: `{\"billing_url\":\"https://console.x.com\",\"detail\":\"credits depleted\",\"status\":402,\"title\":\"Payment Required\",\"type\":\"https://api.x.com/2/problems/credits-depleted\"}` [x-request-id: c8880299-222d-4776-bf35-74ba77562be8]"
+        "x": "YouTube workbench error (x_publish_image): Request failed error: `{\"billing_url\":\"https://console.x.com\",\"detail\":\"credits depleted\",\"status\":402,\"title\":\"Payment Required\",\"type\":\"https://api.x.com/2/problems/credits-depleted\"}` [x-request-id: 059917ce-6c14-43b9-9b7d-a53cd28cbfa7]"
       }
     },
     {
