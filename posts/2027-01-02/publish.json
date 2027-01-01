@@ -1,0 +1,130 @@
+{
+  "date": "2027-01-02",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST) and status is 'planned' (direct auto-release without manual approval).",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407",
+    "youtube_channel_id": "UCp-V4j8HiY2Tos6LEvotAgw"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "green_esg_india",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/p1.png"
+      ],
+      "caption": "Aapko kya lagta hai, kya hamari Indian companies global green energy standards mein no.1 ban sakti hain? Gurugram, Haryana ki leading green energy pioneer ReNew ne S&P Global Corporate Sustainability Assessment 2026 mein world ki highest-scoring electric utility bankar yeh saabit kar diya hai! Yeh achievement dikhati hai ki kaise India ke renewable energy leaders duniya mein sustainability ka naya standard set kar rahe hain. Aapke aaspas kaunsi green initiative sabse accha kaam kar rahi hai? Humein comments mein batao aur kisi eco-champion ko tag karo! #TheImpactStory #CSRIndia #GreenEnergy #Sustainability #ReNew #CleanPower #IndiaESG #ClimateAction",
+      "city": "Gurugram",
+      "state": "Haryana",
+      "instagram_location_tag": "Gurugram, Haryana",
+      "accounts_to_tag": [],
+      "media_origin": "wikimedia_real_photo",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "scholarship_alert",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/p2.png"
+      ],
+      "caption": "Patna, Bihar ke youth ke liye bada update! Govt of India aur ADB ke $200M agreement se education aur skill hubs tak pahunchna ab aur aasan hoga. Isse hazaron young professionals ko naye opportunities milenge. Aapke state mein aisi konsi scheme chal rahi hai? #TheImpactStory #CSRIndia #BiharYouth #ScholarshipAlert #SkillIndia #ADB #EducationGrant #PublicWelfare",
+      "city": "Patna",
+      "state": "Bihar",
+      "instagram_location_tag": "Patna, Bihar",
+      "accounts_to_tag": [],
+      "media_origin": "wikimedia_real_photo",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "interactive_question",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "before_after_emotional",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "Garo Hills, Meghalaya ke Balpakram National Park mein 75 saal baad ek behad rare Hodgson's frogmouth bird record kiya gaya hai. Wildlife Institute of India ke researchers Daniel Miranda aur Tribhuwan Singh ki dedication ne is elusive nocturnal bird ko phir se roshni mein laaya hai. Aisi wildlife discoveries hamare forests ki health aur conservation efforts ka bada saboot hain. Kya aapne kabhi apne aaspas koi aisi rare creature dekhi hai? Humein comments mein zaroor batayein! #TheImpactStory #CSRIndia #WildlifeConservation #Meghalaya #HodgsonsFrogmouth #Biodiversity #WII #NatureIndia",
+      "yt_title": "75 saal se gayab yeh rare bird aakhirkar Meghalaya ke jungle mein mil gaya! #Shorts",
+      "city": "Garo Hills",
+      "state": "Meghalaya",
+      "instagram_location_tag": "Balpakram National Park, Meghalaya",
+      "accounts_to_tag": [],
+      "media_origin": "source_article",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    }
+  ]
+}

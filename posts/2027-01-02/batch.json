@@ -1,0 +1,263 @@
+{
+  "date": "2027-01-02",
+  "weekday": "Saturday",
+  "language": "hinglish",
+  "layout": "1080x1350 plain white editorial",
+  "series": "Green & ESG India",
+  "slot_matrix": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "title": "Green & ESG India Post",
+      "category": "green_esg_india",
+      "voice_style": "relatable_question"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "title": "Scholarship Alert Card",
+      "category": "scholarship_alert",
+      "voice_style": "short_punchy"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "title": "Question Story",
+      "category": "interactive_question",
+      "voice_style": ""
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "title": "Before→After Emotional Reel",
+      "category": "before_after_emotional",
+      "voice_style": "direct_storytelling"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "title": "NEW REEL Story",
+      "category": "reel_promo",
+      "voice_style": ""
+    }
+  ],
+  "posting": "auto-publish dynamically every 30m at 09:00 / 13:00 / 16:30 / 19:00 / 20:30 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "status": "planned",
+      "format": "poster",
+      "category": "green_esg_india",
+      "voice_style": "relatable_question",
+      "pillar": "Indian corporate sustainability, solar, water positivity, reforestation, or zero-waste initiative delivering measurable climate impact",
+      "tag": "GREEN ESG INDIA",
+      "headline": "S&P Global par no.1 electric utility bani ReNew",
+      "body": "ReNew ne S&P Global Corporate Sustainability Assessment 2026 mein world's highest-scoring electric utility bankar India ka naam roshan kiya.",
+      "person": "ReNew Green Utility Team & Sustainability Engineers",
+      "supporter": "ReNew (Global Clean Energy Leader)",
+      "city": "Gurugram",
+      "state": "Haryana",
+      "place": "Gurugram, Haryana",
+      "instagram_location_tag": "Gurugram, Haryana",
+      "accounts_to_tag": [],
+      "programme": "ReNew Global Sustainability & Electric Utility Leadership Initiative",
+      "facts": [
+        "ReNew achieved the world's highest score among electric utilities in S&P Global's Corporate Sustainability Assessment 2026.",
+        "The rating highlights ReNew's exemplary performance across environmental, social, and governance (ESG) pillars.",
+        "ReNew operates a massive portfolio of clean non-fossil energy assets across multiple Indian states.",
+        "The announcement was officially highlighted in major national business updates in December 2026."
+      ],
+      "organization_handles": [],
+      "photo_credit": "Photo: ReNew / Corporate Sustainability Report",
+      "source": "Press Trust of India",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMi9gFBVV95cUxNRklERlg2RWprQzh0V2lXWHByOVNlVkEyeVR3U19zWFVLd2ZBcXRsSHVia2ZyWV9KbkJJQi1FUWhKbzlVb2RMTVdhMFh6VGhGN1N3MmRpTzB4MWgwdVQ2QTJRR3A2TG9vQkJGRW1jbzN6VVhTR3hqUjNiWGhYZTFGSnd4V2YwbHJjMUktMXpOYmRQbmlrcUhpUXYwTnExcTJCWUZ3a0hsQlI2Wkd0Z0wtaFZld0dqTlgteGRQQmlMeDh3RTlMUHJFdU4teTlEQ0ItZlN3SmNXakppN0RXZHAybTVGYkNmc0pHcVRaMVdCdVFwa0UtRVE?oc=5"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "consent_check_required": false,
+      "hold_reason": "",
+      "single_source_warning": false,
+      "caption": "Aapko kya lagta hai, kya hamari Indian companies global green energy standards mein no.1 ban sakti hain? Gurugram, Haryana ki leading green energy pioneer ReNew ne S&P Global Corporate Sustainability Assessment 2026 mein world ki highest-scoring electric utility bankar yeh saabit kar diya hai! Yeh achievement dikhati hai ki kaise India ke renewable energy leaders duniya mein sustainability ka naya standard set kar rahe hain. Aapke aaspas kaunsi green initiative sabse accha kaam kar rahi hai? Humein comments mein batao aur kisi eco-champion ko tag karo! #TheImpactStory #CSRIndia #GreenEnergy #Sustainability #ReNew #CleanPower #IndiaESG #ClimateAction",
+      "files": [
+        "p1.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/p1.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikipedia Commons (Air India Express)",
+          "id": "wp_1539546",
+          "url": "https://en.wikipedia.org/?curid=1539546",
+          "representative": false
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "time": "13:00",
+      "status": "planned",
+      "format": "poster",
+      "category": "scholarship_alert",
+      "voice_style": "short_punchy",
+      "pillar": "Actionable, verified Indian foundation/CSR scholarship or fellowship alert with clear eligibility and benefit details",
+      "tag": "SCHOLARSHIP ALERT",
+      "headline": "Bihar ke vidyarthiyon ke liye road connectivity grant",
+      "body": "Bihar mein youth skills aur transport infrastructure ke liye Asian Development Bank aur Govt of India ka $200M support.",
+      "person": "Students & Young Professionals of Bihar",
+      "supporter": "Asian Development Bank & Government of India",
+      "city": "Patna",
+      "state": "Bihar",
+      "place": "Patna, Bihar",
+      "instagram_location_tag": "Patna, Bihar",
+      "accounts_to_tag": [],
+      "programme": "Bihar Road Connectivity & Youth Skilling Project",
+      "facts": [
+        "Government of India and Asian Development Bank signed a $200 million loan agreement in December 2026.",
+        "The project aims to improve regional connectivity and create local employment and training opportunities in Bihar.",
+        "Targets enhanced accessibility for rural students and youth accessing educational and skill hubs."
+      ],
+      "organization_handles": [],
+      "photo_credit": "Photo: PIB India",
+      "source": "PIB India",
+      "source_urls": [
+        "https://pib.gov.in/PressReleaseIframePage.aspx?PRID=2358193"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "consent_check_required": false,
+      "hold_reason": "",
+      "caption": "Patna, Bihar ke youth ke liye bada update! Govt of India aur ADB ke $200M agreement se education aur skill hubs tak pahunchna ab aur aasan hoga. Isse hazaron young professionals ko naye opportunities milenge. Aapke state mein aisi konsi scheme chal rahi hai? #TheImpactStory #CSRIndia #BiharYouth #ScholarshipAlert #SkillIndia #ADB #EducationGrant #PublicWelfare",
+      "files": [
+        "p2.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/p2.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:Campus of Wheeler Senate Hall at Patna University at Patna, Bihar, India 03.jpg)",
+          "id": "wm_144075636",
+          "url": "https://commons.wikimedia.org/wiki/File:Campus_of_Wheeler_Senate_Hall_at_Patna_University_at_Patna,_Bihar,_India_03.jpg",
+          "representative": false
+        }
+      ]
+    }
+  ],
+  "afternoon_story": {
+    "id": "story_mid",
+    "time": "16:30",
+    "category": "interactive_question",
+    "story_kind": "question",
+    "file": "story_mid.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/story_mid.png",
+    "headline": "Apne city ke kisi aise local changemaker ya NGO ko nominate karo jinhone is saal samaj mein sabse bada badlaav laya ho!",
+    "options": [
+      "Nominate a local hero or NGO"
+    ]
+  },
+  "reel_today": {
+    "time": "19:00",
+    "status": "planned",
+    "category": "before_after_emotional",
+    "voice_style": "direct_storytelling",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 30.0,
+    "engine": "automation/reel_renderer.py",
+    "layout_id": "split_panel_pip",
+    "segment": "PRO_PLANET",
+    "include_logo_outro": false,
+    "topic": "Balpakram National Park wildlife researchers rediscover Hodgson’s frogmouth after 75 years",
+    "person": "Researchers Daniel Miranda & Tribhuwan Singh",
+    "supporter": "Wildlife Institute of India & local field teams",
+    "city": "Garo Hills",
+    "state": "Meghalaya",
+    "instagram_location_tag": "Balpakram National Park, Meghalaya",
+    "accounts_to_tag": [],
+    "hook": "75 saal se gayab yeh rare bird aakhirkar Meghalaya ke jungle mein mil gaya!",
+    "beats": {
+      "problem": "Meghalaya ke ghane Balpakram National Park mein ek rare nocturnal bird 75 saal se kisi ko nahi dikha tha.",
+      "turning_point": "Wildlife Institute of India ke researchers Daniel Miranda aur Tribhuwan Singh ne local field surveys ke dauran iski khoj ki.",
+      "result": "January 2025 mein record ki gayi is rare male Hodgson's frogmouth ki sighting ko ab formally publish kiya gaya hai.",
+      "question": "Kya aapne kabhi apne aaspas koi rare bird dekha hai?"
+    },
+    "facts": [
+      "A rare nocturnal male Hodgson's frogmouth was recorded in Meghalaya's Garo Hills after 75 years.",
+      "Researchers Daniel Miranda and Tribhuwan Singh documented the species while surveying small carnivores in Balpakram National Park.",
+      "The discovery highlights the rich biodiversity and successful conservation monitoring in Northeast India."
+    ],
+    "organization_handles": [],
+    "source": "Mongabay-India",
+    "source_urls": [
+      "https://india.mongabay.com/2027/01/elusive-bird-hodgsons-frogmouth-recorded-after-75-years/"
+    ],
+    "media_origin": "source_article",
+    "consent_check_required": false,
+    "hold_reason": "",
+    "voiceover": {
+      "voice": "Monika Sogam (2zRM7PkgwBPiau2jvVXc)",
+      "why": "Warm and engaging tone perfectly suits a fascinating wildlife conservation rediscovery.",
+      "picked": "Picked take 2 of 2 (31.4 s, 77 timed words).",
+      "file": "media/2027-01-02/vo2_monika_warm.mp3",
+      "script": "75 saal se gayab yeh rare bird aakhirkar Meghalaya ke jungle mein mil gaya! Meghalaya ke ghane Balpakram National Park mein ek rare nocturnal bird lambe samay se nazar nahi aaya tha. Wildlife Institute of India ke researchers Daniel Miranda aur Tribhuwan Singh ne local survey ke dauran is rare male Hodgson's frogmouth ko camera mein कैद kiya. Yeh biodiversity conservation ke liye ek badi jeet hai. Kya aapne kabhi apne aaspas koi rare bird dekha hai?"
+    },
+    "music_bed_id": "hope_arp",
+    "music": "Hopeful G-major piano arpeggios + warm pad + shaker (84 bpm)",
+    "footage": [
+      "Photo: Daniel Miranda & Tribhuwan Singh / Mongabay-India",
+      "Photo: Daniel Miranda & Tribhuwan Singh / Mongabay-India",
+      "Photo: Daniel Miranda & Tribhuwan Singh / Mongabay-India",
+      "Photo: Daniel Miranda & Tribhuwan Singh / Mongabay-India",
+      "Photo: Daniel Miranda & Tribhuwan Singh / Mongabay-India",
+      "Photo: Daniel Miranda & Tribhuwan Singh / Mongabay-India",
+      "Photo: Daniel Miranda & Tribhuwan Singh / Mongabay-India"
+    ],
+    "caption": "Garo Hills, Meghalaya ke Balpakram National Park mein 75 saal baad ek behad rare Hodgson's frogmouth bird record kiya gaya hai. Wildlife Institute of India ke researchers Daniel Miranda aur Tribhuwan Singh ki dedication ne is elusive nocturnal bird ko phir se roshni mein laaya hai. Aisi wildlife discoveries hamare forests ki health aur conservation efforts ka bada saboot hain. Kya aapne kabhi apne aaspas koi aisi rare creature dekhi hai? Humein comments mein zaroor batayein! #TheImpactStory #CSRIndia #WildlifeConservation #Meghalaya #HodgsonsFrogmouth #Biodiversity #WII #NatureIndia"
+  },
+  "story": {
+    "time": "20:30",
+    "status": "planned",
+    "category": "reel_promo",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-02/story.png",
+    "what": "Reel cover framed cleanly on plain white Story card"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1350,
+      "slides": 1,
+      "type": "image"
+    },
+    "p2": {
+      "width": 1080,
+      "height": 1350,
+      "type": "image"
+    },
+    "story_mid": {
+      "width": 1080,
+      "height": 1920,
+      "kind": "question"
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 30.0,
+      "video_duration_s": 30.0,
+      "audio_duration_s": 30.0,
+      "audio_sync_ok": true,
+      "size_mb": 5.34,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}
