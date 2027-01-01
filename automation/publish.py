@@ -1331,12 +1331,32 @@ class ComposioPublisher:
             "        else:\n"
             "            print('JSON_RESULT:' + json.dumps({'ok': True, 'id': tid}))\n"
         )
-        out = self._run_workbench(
-            code,
-            thought="Upload media and publish X post via Composio Twitter tools",
-            step=f"x_publish_{itype}",
-            timeout_s=240,
-        )
+        try:
+            out = self._run_workbench(
+                code,
+                thought="Upload media and publish X post via Composio Twitter tools",
+                step=f"x_publish_{itype}",
+                timeout_s=240,
+            )
+        except Exception as exc:
+            msg = str(exc)
+            low = msg.lower()
+            if (
+                "credits depleted" in low
+                or "credits-depleted" in low
+                or '"status":402' in low
+                or "payment required" in low
+            ):
+                print(
+                    "[X] X API returned 402 Payment Required (credits depleted). "
+                    "Marked 'skipped_credits' so IG/FB/LinkedIn/YT publishing is not blocked. "
+                    "(Recharge credits at console.x.com or set MAKE_X_WEBHOOK_URL.)"
+                )
+                return (
+                    "skipped_credits",
+                    "skipped (X API 402 credits depleted — console.x.com / MAKE_X_WEBHOOK_URL)",
+                )
+            raise
         tid = str(out["id"])
         handle_clean = LOCKED_X_HANDLE.lstrip("@")
         return tid, f"https://x.com/{handle_clean}/status/{tid}"
