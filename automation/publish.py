@@ -500,28 +500,29 @@ def publish_youtube_direct(
 
 
 def publish_x_via_make(item: dict[str, Any], webhook_url: str) -> tuple[str, str]:
-    """Send a verified @theimpactstory post payload to Make.com Custom Webhook for X (Twitter)."""
+    """Send a verified @theimpactstory post payload to Make.com Custom Webhook for X (Buffer/Twitter)."""
     itype = str(item.get("type") or "")
     media: list[str] = list(item.get("media") or [])
     if itype == "story":
         return "skipped", "story (not applicable on X)"
-    if not media:
-        raise MetaGraphError(f"No media URLs provided for Make.com X {itype} item {item.get('id')}.")
 
     text = format_x_post(item)
-    payload = {
+    primary_media = media[0] if media else ""
+    payload: dict[str, Any] = {
         "brand": f"@{LOCKED_IG_USERNAME}",
         "x_handle": LOCKED_X_HANDLE,
         "item_id": str(item.get("id") or ""),
         "slot": str(item.get("slot") or ""),
-        "type": "video" if itype == "reel" else "image",
+        "type": "video" if itype == "reel" else ("image" if primary_media else "text"),
         "original_type": itype,
         "text": text,
-        "media_url": media[0],
-        "media_urls": media[:4],
         "city": str(item.get("city") or ""),
         "state": str(item.get("state") or ""),
     }
+    if primary_media:
+        payload["mediaUrl"] = primary_media
+        payload["media_url"] = primary_media
+        payload["media_urls"] = media[:4]
     resp = requests.post(
         webhook_url,
         json=payload,
@@ -1881,16 +1882,13 @@ def run_publisher(
                         pid, link = publisher.publish_linkedin(item)
                 elif net in ("x", "twitter"):
                     make_x_url = os.getenv("MAKE_X_WEBHOOK_URL", "").strip()
-                    if make_x_url:
-                        pid, link = publish_x_via_make(item, make_x_url)
-                    else:
-                        if not isinstance(publisher, ComposioPublisher):
-                            print(f"SKIPPED {handle} {item_id} on {net} (set MAKE_X_WEBHOOK_URL or Composio X connection).")
-                            continue
-                        if not active_toolkits.get("twitter", False):
-                            print(f"SKIPPED {handle} {item_id} on {net} (Composio X connection not active yet).")
-                            continue
-                        pid, link = publisher.publish_x(item)
+                    if not make_x_url:
+                        print(
+                            f"SKIPPED {handle} {item_id} on {net} "
+                            "(MAKE_X_WEBHOOK_URL not set; direct Composio X API is disabled to avoid HTTP 402 credits depleted)."
+                        )
+                        continue
+                    pid, link = publish_x_via_make(item, make_x_url)
                 else:
                     continue
                 post_ids[net] = pid
