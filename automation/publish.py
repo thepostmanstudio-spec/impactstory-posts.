@@ -752,7 +752,7 @@ class ComposioPublisher:
             if line.startswith("JSON_RESULT:"):
                 parsed = json.loads(line[len("JSON_RESULT:"):].strip())
                 if not parsed.get("ok"):
-                    raise MetaGraphError(f"YouTube workbench error ({step}): {parsed.get('error') or parsed}")
+                    raise MetaGraphError(f"Composio workbench error ({step}): {parsed.get('error') or parsed}")
                 return parsed
         raise MetaGraphError(
             f"Composio workbench returned no JSON_RESULT ({step}): err={wb_err} stderr={stderr[:400]} stdout={stdout[-400:]}"
