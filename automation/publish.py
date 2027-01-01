@@ -566,24 +566,9 @@ def _buffer_graphql(api_key: str, query: str, variables: dict[str, Any] | None =
     return body.get("data") or {}
 
 
-def _buffer_upload_asset(api_key: str, org_id: str, media_url: str) -> str:
-    """Upload an image or video to Buffer's Tus upload service and return its asset ID."""
+def _buffer_upload_bytes(api_key: str, org_id: str, filename: str, raw_bytes: bytes) -> str:
+    """Upload raw media bytes to Buffer's Tus upload service and return its asset ID."""
     import base64
-
-    # Prefer local repo file when available to avoid redundant raw GitHub downloads
-    raw_bytes: bytes | None = None
-    filename = Path(media_url.split("?")[0]).name or "media.png"
-    marker = "/main/"
-    if marker in media_url:
-        rel_path = media_url.split(marker, 1)[1].split("?")[0]
-        local_path = Path(__file__).resolve().parent.parent / rel_path
-        if local_path.is_file():
-            raw_bytes = local_path.read_bytes()
-    if raw_bytes is None:
-        r = requests.get(media_url, headers={"User-Agent": "TheImpactStoryPublisher/1.0"}, timeout=120)
-        if not r.ok:
-            raise MetaGraphError(f"Failed to download media for Buffer ({media_url}): HTTP {r.status_code}")
-        raw_bytes = r.content
 
     fn_b64 = base64.b64encode(filename.encode("utf-8")).decode("ascii")
     org_b64 = base64.b64encode(org_id.encode("utf-8")).decode("ascii")
@@ -609,30 +594,37 @@ def _buffer_upload_asset(api_key: str, org_id: str, media_url: str) -> str:
     return asset_id
 
 
-def publish_x_via_buffer(item: dict[str, Any], api_key: str, channel_id: str) -> tuple[str, str]:
-    """Publish a verified @theimpactstory post directly to X (@impactstoryin) via Buffer GraphQL API."""
-    itype = str(item.get("type") or "")
-    media: list[str] = list(item.get("media") or [])
-    if itype == "story":
-        return "skipped", "story (not applicable on X)"
+def _load_media_bytes(media_url: str) -> tuple[str, bytes]:
+    """Load media bytes from local repo if available, else download from URL."""
+    filename = Path(media_url.split("?")[0]).name or "media.png"
+    marker = "/main/"
+    if marker in media_url:
+        rel_path = media_url.split(marker, 1)[1].split("?")[0]
+        local_path = Path(__file__).resolve().parent.parent / rel_path
+        if local_path.is_file():
+            return filename, local_path.read_bytes()
+    r = requests.get(media_url, headers={"User-Agent": "TheImpactStoryPublisher/1.0"}, timeout=120)
+    if not r.ok:
+        raise MetaGraphError(f"Failed to download media for Buffer ({media_url}): HTTP {r.status_code}")
+    return filename, r.content
 
-    text = format_x_post(item)
-    target_media = media[:1] if itype == "reel" else media[:4]
 
-    assets_input: list[dict[str, Any]] = []
-    if target_media:
-        org_data = _buffer_graphql(api_key, "query { account { organizations { id } } }")
-        orgs = ((org_data.get("account") or {}).get("organizations") or [])
-        if not orgs or not orgs[0].get("id"):
-            raise MetaGraphError("Buffer account returned no organizationId for media upload.")
-        org_id = str(orgs[0]["id"])
-        for murl in target_media:
-            asset_id = _buffer_upload_asset(api_key, org_id, murl)
-            if itype == "reel":
-                assets_input.append({"video": {"id": asset_id}})
-            else:
-                assets_input.append({"image": {"id": asset_id}})
+def _buffer_upload_asset(api_key: str, org_id: str, media_url: str) -> str:
+    """Upload an image or video URL/local file to Buffer's Tus upload service and return its asset ID."""
+    filename, raw_bytes = _load_media_bytes(media_url)
+    return _buffer_upload_bytes(api_key, org_id, filename, raw_bytes)
 
+
+def _buffer_get_org_id(api_key: str) -> str:
+    org_data = _buffer_graphql(api_key, "query { account { organizations { id } } }")
+    orgs = ((org_data.get("account") or {}).get("organizations") or [])
+    if not orgs or not orgs[0].get("id"):
+        raise MetaGraphError("Buffer account returned no organizationId for media upload.")
+    return str(orgs[0]["id"])
+
+
+def _buffer_create_post(api_key: str, channel_id: str, text: str, assets_input: list[dict[str, Any]]) -> str:
+    """Execute Buffer createPost mutation (mode: shareNow) and return the Buffer post ID."""
     mutation = """
     mutation CreatePost($input: CreatePostInput!) {
       createPost(input: $input) {
@@ -666,7 +658,73 @@ def publish_x_via_buffer(item: dict[str, Any], api_key: str, channel_id: str) ->
     pid = str(post.get("id") or "").strip()
     if not pid:
         raise MetaGraphError(f"Buffer createPost returned no post id: {json.dumps(result)[:350]}")
+    return pid
+
+
+def publish_x_via_buffer(item: dict[str, Any], api_key: str, channel_id: str) -> tuple[str, str]:
+    """Publish a verified @theimpactstory post directly to X (@impactstoryin) via Buffer GraphQL API."""
+    itype = str(item.get("type") or "")
+    media: list[str] = list(item.get("media") or [])
+    if itype == "story":
+        return "skipped", "story (not applicable on X)"
+
+    text = format_x_post(item)
+    target_media = media[:1] if itype == "reel" else media[:4]
+
+    assets_input: list[dict[str, Any]] = []
+    if target_media:
+        org_id = _buffer_get_org_id(api_key)
+        for murl in target_media:
+            asset_id = _buffer_upload_asset(api_key, org_id, murl)
+            if itype == "reel":
+                assets_input.append({"video": {"id": asset_id}})
+            else:
+                assets_input.append({"image": {"id": asset_id}})
+
+    pid = _buffer_create_post(api_key, channel_id, text, assets_input)
     link = f"https://x.com/{LOCKED_X_HANDLE.lstrip('@')}"
+    return f"buffer_{pid}", link
+
+
+def publish_linkedin_via_buffer(item: dict[str, Any], api_key: str, channel_id: str) -> tuple[str, str]:
+    """Publish a verified @theimpactstory post directly to the LinkedIn Company Page via Buffer GraphQL API."""
+    import io
+    from PIL import Image
+
+    itype = str(item.get("type") or "")
+    media: list[str] = list(item.get("media") or [])
+    if itype == "story":
+        return "skipped", "story (not applicable on LinkedIn)"
+
+    text = format_linkedin_post(item)
+    assets_input: list[dict[str, Any]] = []
+    if media:
+        org_id = _buffer_get_org_id(api_key)
+        if itype == "reel":
+            asset_id = _buffer_upload_asset(api_key, org_id, media[0])
+            assets_input.append({"video": {"id": asset_id}})
+        elif itype == "carousel" and len(media) > 1:
+            # Combine carousel slides into a single PDF document for maximum LinkedIn reach
+            try:
+                pil_imgs: list[Image.Image] = []
+                for murl in media:
+                    _, raw = _load_media_bytes(murl)
+                    pil_imgs.append(Image.open(io.BytesIO(raw)).convert("RGB"))
+                pdf_buf = io.BytesIO()
+                pil_imgs[0].save(pdf_buf, format="PDF", save_all=True, append_images=pil_imgs[1:])
+                doc_title = str(item.get("topic") or "The Impact Story").strip()[:100]
+                asset_id = _buffer_upload_bytes(api_key, org_id, "theimpactstory_carousel.pdf", pdf_buf.getvalue())
+                assets_input.append({"document": {"id": asset_id, "title": doc_title}})
+            except Exception:
+                for murl in media[:9]:
+                    asset_id = _buffer_upload_asset(api_key, org_id, murl)
+                    assets_input.append({"image": {"id": asset_id}})
+        else:
+            asset_id = _buffer_upload_asset(api_key, org_id, media[0])
+            assets_input.append({"image": {"id": asset_id}})
+
+    pid = _buffer_create_post(api_key, channel_id, text, assets_input)
+    link = f"https://www.linkedin.com/company/{LOCKED_LINKEDIN_COMPANY_SLUG}/"
     return f"buffer_{pid}", link
 
 
@@ -1990,23 +2048,15 @@ def run_publisher(
                             continue
                         pid, link = publisher.publish_youtube(item)
                 elif net == "linkedin":
-                    make_li_url = os.getenv("MAKE_LINKEDIN_WEBHOOK_URL", "").strip()
-                    if make_li_url:
-                        pid, link = publish_linkedin_via_make(item, make_li_url)
-                    else:
-                        if not isinstance(publisher, ComposioPublisher):
-                            print(f"SKIPPED {handle} {item_id} on linkedin (set MAKE_LINKEDIN_WEBHOOK_URL or Composio org lock).")
-                            continue
-                        if not active_toolkits.get("linkedin", False):
-                            print(f"SKIPPED {handle} {item_id} on linkedin (Composio LinkedIn connection not active yet).")
-                            continue
-                        if not publisher.li_org_id:
-                            print(
-                                f"SKIPPED {handle} {item_id} on linkedin "
-                                "(set MAKE_LINKEDIN_WEBHOOK_URL or LOCKED_LINKEDIN_ORG_ID — personal profile posting is disabled)."
-                            )
-                            continue
-                        pid, link = publisher.publish_linkedin(item)
+                    buf_key = os.getenv("BUFFER_PERSONAL_KEY", "").strip()
+                    buf_li_chan = os.getenv("BUFFER_LINKEDIN_CHANNEL_ID", "").strip()
+                    if not (buf_key and buf_li_chan):
+                        print(
+                            f"SKIPPED {handle} {item_id} on linkedin "
+                            "(BUFFER_PERSONAL_KEY / BUFFER_LINKEDIN_CHANNEL_ID not set; Make.com webhook and personal profile posting are disabled)."
+                        )
+                        continue
+                    pid, link = publish_linkedin_via_buffer(item, buf_key, buf_li_chan)
                 elif net in ("x", "twitter"):
                     buf_key = os.getenv("BUFFER_PERSONAL_KEY", "").strip()
                     buf_chan = os.getenv("BUFFER_CHANNEL_ID", "").strip()
