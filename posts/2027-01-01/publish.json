@@ -124,7 +124,16 @@
       "caption": "",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned"
+      "status": "published",
+      "post_ids": {
+        "instagram": "18088811942437008",
+        "facebook": "1844795613411092"
+      },
+      "permalinks": {
+        "instagram": "story (no permalink)",
+        "facebook": "story (no permalink)"
+      },
+      "published_at": "2027-01-01T17:01:19+05:30"
     },
     {
       "id": "reel",
