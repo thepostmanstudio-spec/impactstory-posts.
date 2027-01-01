@@ -159,10 +159,12 @@
       "is_repost": false,
       "status": "planned",
       "post_ids": {
-        "youtube": "VoCAdB-l_pE"
+        "youtube": "VoCAdB-l_pE",
+        "x": "make_x_reel_1798798027"
       },
       "permalinks": {
-        "youtube": "https://www.youtube.com/shorts/VoCAdB-l_pE"
+        "youtube": "https://www.youtube.com/shorts/VoCAdB-l_pE",
+        "x": "https://x.com/impactstoryin"
       }
     },
     {
