@@ -149,7 +149,7 @@ def _generate_longform_with_gemini(
             "grassroots community impact digital publication.\n"
             "Write a COMPLETELY ORIGINAL, WEB-NATIVE EDITORIAL ARTICLE (NOT an Instagram caption, NO hashtags, "
             "NO social-media emojis, NO 'link in bio', NEVER mention 'The Better India').\n"
-            "Language: Clear, warm, authoritative Indian English with natural Hindi terms only where authentic.\n"
+            "Language: Clean, natural, authoritative English only — strictly no Hindi or Hinglish terms anywhere.\n"
             "Stick STRICTLY to the verified facts below — do NOT invent statistics, dates, or quotes.\n\n"
             f"Category: {category}\n"
             f"Location: {city}, {state}\n"

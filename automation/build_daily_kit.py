@@ -419,7 +419,7 @@ def _write_post_guide(
     reel_dur = qc_summary["reel"].get("duration_s", 0)
     vo_line = f"{vo.voice_name} (`{vo.voice_id}`) — {vo.picked_note}" if vo else "Optional VO omitted (large text + real sound / licensed music)"
 
-    md = f"""# Posting kit — {nice_date} (5 dynamic IST slots · Hinglish · Real Story Media Only)
+    md = f"""# Posting kit — {nice_date} (5 dynamic IST slots · English · Real Story Media Only)
 
 Everything runs on the 5-slot IST schedule (`09:00 / 13:00 / 16:30 / 19:00 / 20:30`). Items flagged for **identifiable children** or **missing real story media** are automatically set to `"status": "hold"` until you approve/upload.
 
@@ -437,7 +437,7 @@ Everything runs on the 5-slot IST schedule (`09:00 / 13:00 / 16:30 / 19:00 / 20:
 - **Suggested Accounts to Tag:** {p1_tags}
 - **Photo Credit / Source:** {plan.feed_post.real_photo_credit or '—'} | {plan.feed_post.source_label}
 {_format_slot_flags(p1_item)}{single_note}
-**Caption (Hinglish):**
+**Caption (English):**
 ```text
 {plan.feed_post.caption}
 ```
@@ -449,7 +449,7 @@ Everything runs on the 5-slot IST schedule (`09:00 / 13:00 / 16:30 / 19:00 / 20:
 - **Suggested Accounts to Tag:** {p2_tags}
 - **Photo Credit / Source:** {plan.midday_card.real_photo_credit or '—'} | {plan.midday_card.source_label}
 {_format_slot_flags(p2_item)}
-**Caption (Hinglish):**
+**Caption (English):**
 ```text
 {plan.midday_card.caption}
 ```
@@ -468,7 +468,7 @@ Everything runs on the 5-slot IST schedule (`09:00 / 13:00 / 16:30 / 19:00 / 20:
 - **Voiceover (optional):** {vo_line}
 - **Music:** {bed_label} (licensed/procedural).
 {_format_slot_flags(reel_item)}
-**Caption (Hinglish):**
+**Caption (English):**
 ```text
 {plan.reel.caption}
 ```
@@ -889,7 +889,7 @@ def build_daily_kit(
                         voice_name="none (text + audio/music)",
                         voice_id="",
                         takes_generated=0,
-                        picked_note="VO omitted (optional) — rendered large readable Hinglish text with real sound / licensed music.",
+                        picked_note="VO omitted (optional) — rendered large readable English text with real sound / licensed music.",
                     )
                 else:
                     vo = generate_voiceover(plan.reel.vo_script, plan.reel.voice_key, vo_dir, takes=2)
@@ -982,7 +982,7 @@ def build_daily_kit(
         batch_doc: dict[str, Any] = {
             "date": d_str,
             "weekday": target_date.strftime("%A"),
-            "language": "hinglish",
+            "language": "english",
             "layout": "1080x1350 plain white editorial",
             "series": style.name,
             "slot_matrix": matrix_summary,

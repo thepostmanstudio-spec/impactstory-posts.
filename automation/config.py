@@ -73,36 +73,36 @@ class SeriesStyle:
     post_format: str = "single"  # "single" | "carousel"
 
 
-# 4 human-curated caption voice & hook styles rotated across slots (simple Hinglish, person/community first)
+# 4 human-curated caption voice & hook styles rotated across slots (clean, natural English only; person/community first)
 CAPTION_VOICE_STYLES: dict[str, dict[str, str]] = {
     "direct_storytelling": {
-        "label": "Direct Hinglish Storytelling",
+        "label": "Direct English Storytelling",
         "guidance": (
-            "Write in simple, warm Hinglish (Roman Hindi + simple English). Open right inside a real person or "
+            "Write strictly in clean, natural English only (NO Hindi or Hinglish). Open right inside a real person or "
             "community's moment in their exact City & State, with the supporting company/NGO introduced as partner. "
             "2 to 3 crisp short paragraphs, ending with one simple question."
         ),
     },
     "surprising_number": {
-        "label": "Surprising Number Hook (Hinglish)",
+        "label": "Surprising Number Hook (English)",
         "guidance": (
-            "Write in simple, natural Hinglish. Lead line 1 with ONE striking, verified number tied to a real person, "
+            "Write strictly in clean, natural English only (NO Hindi or Hinglish). Lead line 1 with ONE striking, verified number tied to a real person, "
             "community, and City & State, then show how the NGO/CSR partner supported them on the ground. "
             "End with one relatable question."
         ),
     },
     "relatable_question": {
-        "label": "Relatable Question Hook (Hinglish)",
+        "label": "Relatable Question Hook (English)",
         "guidance": (
-            "Write in simple, everyday Hinglish. Open with a genuine question any Indian reader relates to, "
+            "Write strictly in clean, natural English only (NO Hindi or Hinglish). Open with a genuine question any Indian reader relates to, "
             "then introduce the real person/community (with exact City & State) solving it alongside their CSR/NGO partner. "
             "Close by inviting readers to reply or tag someone."
         ),
     },
     "short_punchy": {
-        "label": "Short Crisp Punchy (Hinglish)",
+        "label": "Short Crisp Punchy (English)",
         "guidance": (
-            "Ultra-tight, easy-to-read simple Hinglish — 2 to 3 short lines, zero fluff, zero corporate jargon. "
+            "Ultra-tight, easy-to-read clean English only (NO Hindi or Hinglish) — 2 to 3 short lines, zero fluff, zero corporate jargon. "
             "Lead with the real person/community + City & State, mention the CSR/NGO supporter cleanly, "
             "and end with one simple question."
         ),

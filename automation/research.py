@@ -33,8 +33,8 @@ from automation.config import (
 
 class CarouselSlidePlan(BaseModel):
     badge: str = Field(default="", description="Optional short internal label (not stamped over the white poster header).")
-    headline: str = Field(description="Plain simple Hinglish headline, <= 10 words (max 2 lines on 1080x1350). NO asterisks or markup.")
-    body: str = Field(description="1-2 short lines of simple Hinglish context (<= 22 words) with verified facts/numbers.")
+    headline: str = Field(description="Clean, natural English headline only (NO Hindi/Hinglish), <= 10 words (max 2 lines on 1080x1350). NO asterisks or markup.")
+    body: str = Field(description="1-2 short lines of clean, natural English context only (NO Hindi/Hinglish, <= 22 words) with verified facts/numbers.")
     stat_pill: str = Field(default="", description="Optional short verified figure for metadata/caption only.")
     photo_credit: str = Field(default="", description="Real photo credit for this slide (e.g. 'NGO Name / Courtesy', 'PIB India', 'Wikimedia Commons'). NEVER credit The Better India.")
     source_label: str = Field(default="", description="Verified independent primary source name (e.g. 'PIB India', 'DD News', 'The Hindu', 'Mongabay-India', 'Agastya Foundation'). NEVER cite The Better India.")
@@ -48,12 +48,12 @@ class FeedPostPlan(BaseModel):
     tag: str = Field(description="Short category label for internal metadata (e.g. CSR SPOTLIGHT, NGO PARTNER).")
     headline: str = Field(
         description=(
-            "Plain simple Hinglish headline (<= 10 words, max 2 lines on 1080x1350 white poster). "
+            "Clean, natural English headline only (NO Hindi/Hinglish, <= 10 words, max 2 lines on 1080x1350 white poster). "
             "Person/community first, with exact City or number when natural. NO *asterisks*."
         )
     )
     body: str = Field(
-        description="1-2 short lines of simple Hinglish context (<= 22 words) naming the real person/community, City & State, and supporting company/NGO."
+        description="1-2 short lines of clean, natural English context only (NO Hindi/Hinglish, <= 22 words) naming the real person/community, City & State, and supporting company/NGO."
     )
     person: str = Field(description="Real person, family, or specific Indian community at the center of the story.")
     supporter: str = Field(default="", description="Supporting Indian company, CSR foundation, or NGO backing the person/community.")
@@ -111,19 +111,19 @@ class FeedPostPlan(BaseModel):
     )
     caption: str = Field(
         description=(
-            "Simple, warm Hinglish Instagram/Facebook caption matching the assigned 09:00 voice style, "
+            "Clean, natural English Instagram/Facebook caption ONLY (NO Hindi or Hinglish) matching the assigned 09:00 voice style, "
             "built around the real person/community (company/NGO as supporter), explicitly including exact City & State, "
-            "naturally mentioning verified @handle(s), ending with ONE simple Hinglish question and 6-8 hashtags starting with #TheImpactStory #CSRIndia."
+            "naturally mentioning verified @handle(s), ending with ONE simple English question and 6-8 hashtags starting with #TheImpactStory #CSRIndia."
         )
     )
 
 
 class MiddayCardPlan(BaseModel):
-    """13:00 IST Midday Card — distinct Indian CSR/NGO/community story in simple Hinglish."""
+    """13:00 IST Midday Card — distinct Indian CSR/NGO/community story in clean, natural English."""
 
     tag: str = Field(description="Short category label for internal metadata.")
-    headline: str = Field(description="Plain simple Hinglish headline (<= 10 words, max 2 lines on 1080x1350 white poster). NO *asterisks*.")
-    body: str = Field(description="1-2 short lines of simple Hinglish context (<= 22 words) with person/community, City & State, and supporter.")
+    headline: str = Field(description="Clean, natural English headline only (NO Hindi/Hinglish, <= 10 words, max 2 lines on 1080x1350 white poster). NO *asterisks*.")
+    body: str = Field(description="1-2 short lines of clean, natural English context only (NO Hindi/Hinglish, <= 22 words) with person/community, City & State, and supporter.")
     person: str = Field(description="Real person or community at the center of the story.")
     supporter: str = Field(default="", description="Supporting Indian company, CSR foundation, or NGO.")
     city: str = Field(description="Exact Indian City, Town, or District.")
@@ -159,31 +159,31 @@ class MiddayCardPlan(BaseModel):
     )
     caption: str = Field(
         description=(
-            "Simple Hinglish caption matching the assigned 13:00 voice style, explicitly mentioning City & State "
-            "and real person/community + CSR/NGO supporter, ending with one simple question and 5-7 hashtags starting with #TheImpactStory #CSRIndia."
+            "Clean, natural English caption ONLY (NO Hindi or Hinglish) matching the assigned 13:00 voice style, explicitly mentioning City & State "
+            "and real person/community + CSR/NGO supporter, ending with one simple English question and 5-7 hashtags starting with #TheImpactStory #CSRIndia."
         )
     )
 
 
 class InteractiveStoryPlan(BaseModel):
-    """16:30 IST Afternoon Interactive Story — simple Hinglish CSR/NGO/community engagement card."""
+    """16:30 IST Afternoon Interactive Story — clean, natural English CSR/NGO/community engagement card."""
 
     tag: str = Field(description="Short uppercase badge (e.g. COMMUNITY POLL, IMPACT QUIZ, THIS OR THAT, GREEN TIP, ASK INDIA, WEEKLY RECAP).")
-    headline: str = Field(description="<= 12 words in simple Hinglish. Warm question or prompt on Indian CSR, NGOs, or local community impact.")
+    headline: str = Field(description="<= 12 words in clean, natural English only (NO Hindi/Hinglish). Warm question or prompt on Indian CSR, NGOs, or local community impact.")
     subtext: str = Field(
         default="",
-        description="<= 20 words in simple Hinglish. Brief context line (or empty string).",
+        description="<= 20 words in clean, natural English only (NO Hindi/Hinglish). Brief context line (or empty string).",
     )
     options: list[str] = Field(
         default_factory=list,
         description=(
-            "Short Hinglish choices/steps: 2 choices for Poll / This-or-That, 3 for Quiz/Tip/Recap, "
+            "Short clean English choices/steps (NO Hindi/Hinglish): 2 choices for Poll / This-or-That, 3 for Quiz/Tip/Recap, "
             "or 1 warm prompt line for Question Story."
         ),
     )
     cta_text: str = Field(
-        default="Apna jawab reply karke batayein!",
-        description="Short 3-7 word Hinglish interactive nudge at the bottom.",
+        default="Share your answer in the replies!",
+        description="Short 3-7 word clean English interactive nudge at the bottom (NO Hindi/Hinglish).",
     )
     pexels_photo_queries: list[str] = Field(
         default_factory=list,
@@ -192,12 +192,12 @@ class InteractiveStoryPlan(BaseModel):
 
 
 class ReelCounterPlan(BaseModel):
-    value: str = Field(description="Short verified impact number (e.g. '₹2 Lakh', '400+ Families', '15 Gaon').")
-    label: str = Field(description="Short 2-5 word Hinglish label below the number.")
+    value: str = Field(description="Short verified impact number in English (e.g. '₹2 Lakh', '400+ Families', '15 Villages').")
+    label: str = Field(description="Short 2-5 word clean English label below the number (NO Hindi/Hinglish).")
 
 
 class ReelPhrasePlan(BaseModel):
-    text: str = Field(description="Short, punchy Hinglish on-screen text (3-6 words MAX). NEVER repeat the opening hook headline.")
+    text: str = Field(description="Short, punchy clean English on-screen text (3-6 words MAX, NO Hindi/Hinglish). NEVER repeat the opening hook headline.")
     highlight_words: list[str] = Field(description="1-2 key words from text to highlight.")
 
 
@@ -211,17 +211,17 @@ class ReelPlan(BaseModel):
     instagram_location_tag: str = Field(description="Suggested Instagram Location Tag (e.g. 'Kochi, Kerala').")
     hook_lines: list[str] = Field(
         description=(
-            "1 to 2 ultra-short simple Hinglish lines for the FIRST 2 SECONDS (0.0-2.0s). "
+            "1 to 2 ultra-short clean English lines ONLY (NO Hindi/Hinglish) for the FIRST 2 SECONDS (0.0-2.0s). "
             "MUST be an emotional or surprising line using a real PERSON, PLACE (City/State), or NUMBER. "
             "NEVER start with a company press release intro."
         )
     )
-    beat_problem: str = Field(default="", description="Problem beat (1-2 short Hinglish sentences): real struggle faced by the person/community.")
-    beat_turning_point: str = Field(default="", description="Turning Point beat (1-2 short Hinglish sentences): how the person/community + CSR/NGO supporter acted.")
-    beat_result: str = Field(default="", description="Result beat (1-2 short Hinglish sentences): verified real-world impact with exact numbers.")
+    beat_problem: str = Field(default="", description="Problem beat (1-2 short clean English sentences, NO Hindi/Hinglish): real struggle faced by the person/community.")
+    beat_turning_point: str = Field(default="", description="Turning Point beat (1-2 short clean English sentences, NO Hindi/Hinglish): how the person/community + CSR/NGO supporter acted.")
+    beat_result: str = Field(default="", description="Result beat (1-2 short clean English sentences, NO Hindi/Hinglish): verified real-world impact with exact numbers.")
     closing_question: str = Field(
-        default="Aapke sheher mein aisi kaunsi pehal honi chahiye?",
-        description="ONE short simple Hinglish question to end the Reel cleanly (NO logo outro).",
+        default="What community initiative does your city need most?",
+        description="ONE short clean English question to end the Reel cleanly (NO Hindi/Hinglish, NO logo outro).",
     )
     name_card_title: str = Field(description="Lower-third title (real person, community, or programme).")
     name_card_subtitle: str = Field(description="Lower-third subtitle ('City, State · Supporting NGO/CSR Partner').")
@@ -234,7 +234,7 @@ class ReelPlan(BaseModel):
     )
     vo_script: str = Field(
         description=(
-            "50-68 word simple, warm Hinglish narration script (20-30s total short update; VO is optional). "
+            "50-68 word clean, natural English narration script ONLY (NO Hindi or Hinglish; 20-30s total short update; VO is optional). "
             "STRICT 5-BEAT STRUCTURE: "
             "1) Hook (first 2s — emotional/surprising line with person, place, or number), "
             "2) Problem, 3) Turning Point (introducing company/NGO as supporter), "
@@ -245,7 +245,7 @@ class ReelPlan(BaseModel):
     counters: list[ReelCounterPlan] = Field(description="1-2 verified number callouts timed during the Result beat.")
     caption_phrases: list[ReelPhrasePlan] = Field(
         description=(
-            "4-6 short sequential Hinglish on-screen text lines (3-6 words each!) covering ONLY "
+            "4-6 short sequential clean English on-screen text lines (3-6 words each, NO Hindi/Hinglish!) covering ONLY "
             "Problem -> Turning Point -> Result -> One Question (after 2.0s). "
             "CRITICAL: NEVER repeat hook_lines in caption_phrases!"
         )
@@ -284,9 +284,9 @@ class ReelPlan(BaseModel):
     )
     caption: str = Field(
         description=(
-            "Simple Hinglish Instagram/Facebook Reel caption matching the assigned 19:00 voice style, "
+            "Clean, natural English Instagram/Facebook Reel caption ONLY (NO Hindi or Hinglish) matching the assigned 19:00 voice style, "
             "including exact City & State, real person/community + CSR/NGO supporter, verified @handle(s), "
-            "ending with ONE simple question and 6-8 hashtags starting with #TheImpactStory #CSRIndia."
+            "ending with ONE simple English question and 6-8 hashtags starting with #TheImpactStory #CSRIndia."
         )
     )
 
@@ -336,28 +336,28 @@ def _build_system_prompt(target_date: dt.date, style: SeriesStyle, recent_topics
     if p1_bp.media_type == "carousel" and p1_bp.target_slides == 6:
         carousel_guidance = (
             "\n8. SUNDAY 6-SLIDE CAROUSEL (1080x1350 EDITORIAL LAYOUT):\n"
-            "   - `headline` (<= 10 words, plain Hinglish, NO asterisks) & `body` (1-2 short Hinglish lines, <= 22 words) become Slide 1.\n"
+            "   - `headline` (<= 10 words, clean English only, NO asterisks) & `body` (1-2 short clean English lines, <= 22 words) become Slide 1.\n"
             "   - Populate `carousel_slides` with EXACTLY 5 slides — one verified Indian CSR/NGO/community impact win per slide, each naming a real person/community + City & State + `photo_credit` + `source_label`.\n"
             "   - Include relevant accounts to tag in `accounts_to_tag` and verified handles in `organization_handles`.\n"
         )
     elif p1_bp.media_type == "carousel":
         carousel_guidance = (
             f"\n8. {p1_bp.target_slides}-SLIDE CAROUSEL (1080x1350 EDITORIAL LAYOUT):\n"
-            "   - `headline` (<= 10 words, plain Hinglish, NO asterisks) & `body` (1-2 short Hinglish lines, <= 22 words) become Slide 1.\n"
-            "   - Populate `carousel_slides` with EXACTLY 3 crisp middle slides (plain headline <= 10 words, 1-2 short Hinglish lines <= 22 words, `photo_credit`, `source_label`).\n"
+            "   - `headline` (<= 10 words, clean English only, NO asterisks) & `body` (1-2 short clean English lines, <= 22 words) become Slide 1.\n"
+            "   - Populate `carousel_slides` with EXACTLY 3 crisp middle slides (plain English headline <= 10 words, 1-2 short clean English lines <= 22 words, `photo_credit`, `source_label`).\n"
         )
     else:
         carousel_guidance = "\n8. SINGLE-IMAGE 09:00 POST (1080x1350 PLAIN WHITE EDITORIAL LAYOUT): Leave `carousel_slides` as `[]`.\n"
 
-    return f"""You are the senior editorial producer for @theimpactstory (Instagram + Facebook, India).
+    return f"""You are the senior editorial producer for @theimpactstory (Instagram + Facebook + YouTube + LinkedIn + X, India).
 
 TARGET POSTING DATE: {target_date.isoformat()} ({target_date.strftime('%A')})
 TODAY'S 5-SLOT SCHEDULE (KEEP EXACTLY THESE 5 SLOTS — ZERO CATEGORY OR TOPIC REPEATS):
 {matrix_desc}
 
 STRICT NON-NEGOTIABLE RULES FOR @theimpactstory:
-1. LANGUAGE & FOCUS (SIMPLE HINGLISH + PERSON-FIRST CSR/NGO IMPACT):
-   - Write ALL headlines, poster context lines, carousel slides, captions, stories, and Reel scripts in **simple, warm Hinglish** (Roman Hindi + simple everyday English — e.g. "Pune ke ek gaon mein 400 mahilaon ne apni earning double ki..."). Easy to read, zero stiff corporate jargon.
+1. LANGUAGE & FOCUS (STRICTLY CLEAN, NATURAL ENGLISH ONLY — NO HINDI OR HINGLISH):
+   - Write ALL creatives (on-image headlines, poster context lines, carousel slides, story cards, reel covers/subtitles, VO scripts) and ALL captions/posts **strictly in clean, natural English only**. Do NOT use Hindi or Hinglish anywhere (e.g. "400 women in a Pune village doubled their income..." — never Roman Hindi like "gaon mein", "mahilaon ne", "kya aapne", etc.). Easy to read, warm, zero stiff corporate jargon.
    - Focus **EXCLUSIVELY** on Indian CSR, NGO, and real community impact stories built around a **real person or specific community**, with the company/NGO framed clearly as the **supporter**.
    - NEVER cover politics, controversies, crime, celebrity gossip, or non-impact generic fluff.
 2. COMPETITOR EXCLUSION (MANDATORY — ZERO BETTER INDIA SOURCING):
@@ -372,14 +372,14 @@ STRICT NON-NEGOTIABLE RULES FOR @theimpactstory:
    - Populate `source_label` (independent primary publication/org name) and `real_photo_credit` (exact original photo owner/credit) so they print cleanly at the bottom of Posters & Carousels.
    - Prefer real photos of the actual story (`real_photo_url` from non-competitor NGO/press/news sources when clean and free of politicians/stage PR).
 5. REELS (20-30s SHORT UPDATES; 60-90s HUMAN STORIES ONLY IF ENOUGH REAL FOOTAGE EXISTS):
-   - Open in the **first 2 seconds** (`hook_lines`) with an emotional or surprising Hinglish line using a **real person, place (City/State), or verified number**.
+   - Open in the **first 2 seconds** (`hook_lines`) with an emotional or surprising clean English line using a **real person, place (City/State), or verified number** (NO Hindi or Hinglish).
    - Follow the strict 5-beat structure: **Hook -> Problem -> Turning Point -> Result -> One Question**.
-   - Keep `vo_script` 50-68 words in simple Hinglish (20-30s short update; voiceover is optional).
-   - Keep `caption_phrases` ultra-short (**3-6 words each**) for large readable on-screen text covering ONLY `Problem -> Turning Point -> Result -> One Question`. **NEVER repeat `hook_lines` in `caption_phrases`!**
+   - Keep `vo_script` 50-68 words in clean, natural English only (20-30s short update; voiceover is optional).
+   - Keep `caption_phrases` ultra-short (**3-6 words each**, clean English only) for large readable on-screen text covering ONLY `Problem -> Turning Point -> Result -> One Question`. **NEVER repeat `hook_lines` in `caption_phrases`!**
    - NO logo outro (end directly on the One Question).
 6. POSTERS & CAROUSELS COPY LIMITS (1080x1350):
-   - Headline: plain simple Hinglish, **max 2 lines (<= 10 words)**, NO `*asterisks*` or markdown.
-   - Bottom context (`body`): **1-2 short lines (<= 22 words)** in simple Hinglish.
+   - Headline: clean, natural English only (NO Hindi/Hinglish), **max 2 lines (<= 10 words)**, NO `*asterisks*` or markdown.
+   - Bottom context (`body`): **1-2 short lines (<= 22 words)** in clean, natural English only (NO Hindi/Hinglish).
    - Always provide concise `real_photo_credit` and independent `source_label` for the bottom attribution line.
 7. FRESHNESS & VERIFIED @HANDLES:
    - Prefer genuine Indian CSR/NGO/community stories from {min_pub.isoformat()} to {yesterday.isoformat()} (or verified currently-open Indian CSR scholarships/skill programmes).
@@ -604,16 +604,16 @@ def research_daily_kit(
 
     user_prompt = (
         f"Using the LIVE VERIFIED INDIAN CSR & IMPACT NEWS BRIEFINGS below (fetched for {target_date.isoformat()}, {target_date.strftime('%A')}), "
-        f"create a 4-part simple Hinglish editorial kit (plus the 20:30 NEW REEL Story built from the Reel cover). "
+        f"create a 4-part clean, natural English editorial kit (plus the 20:30 NEW REEL Story built from the Reel cover). "
         f"NEVER repeat the same category or story across any two slots today!\n\n"
         f"{live_briefs}\n\n"
         f"Produce:\n"
         f"1) `feed_post` (09:00 IST — {p1_bp.title}, voice_style=`{p1_bp.voice_style}`): {p1_bp.pillar} — {p1_format_note}.\n"
         f"2) `midday_card` (13:00 IST — {p2_bp.title}, voice_style=`{p2_bp.voice_style}`): {p2_bp.pillar}. Distinct story/category from 09:00 and 19:00.\n"
-        f"3) `afternoon_story` (16:30 IST — {mid_story_bp.title}, story_kind=`{mid_story_bp.story_kind}`): {mid_story_bp.pillar}. Simple Hinglish interactive Story card.\n"
+        f"3) `afternoon_story` (16:30 IST — {mid_story_bp.title}, story_kind=`{mid_story_bp.story_kind}`): {mid_story_bp.pillar}. Clean, natural English interactive Story card.\n"
         f"4) `reel` (19:00 IST — {reel_bp.title}, voice_style=`{reel_bp.voice_style}`): {reel_bp.pillar}. Distinct story/category from 09:00, 13:00, and 16:30.\n\n"
         f"CRITICAL RULES:\n"
-        f"- Write ALL copy (headlines, poster context, slides, captions, stories, Reel hook/script/phrases) in simple, warm Hinglish.\n"
+        f"- Write ALL copy (headlines, poster context, carousel slides, captions, stories, Reel hook/script/subtitles/phrases) strictly in clean, natural English ONLY — do NOT use Hindi or Hinglish anywhere.\n"
         f"- Anchor EVERY story around a real person or community in India (with company/NGO as supporter), and ALWAYS fill exact `city`, `state`, `instagram_location_tag`, and `accounts_to_tag`.\n"
         f"- Copy exact article URL(s) from the briefings into `source_urls`, `ORIGINAL_PHOTO_URL` into `real_photo_url`, and concise `real_photo_credit` + `source_label` for the poster footer. Leave stock query lists empty.\n"
         f"- Set `contains_identifiable_children=true` on any slot whose story or photo/footage shows or is likely to show identifiable children/minors.\n"

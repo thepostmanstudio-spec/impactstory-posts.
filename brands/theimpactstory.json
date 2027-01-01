@@ -22,8 +22,8 @@
   "composio_account_id": "instagram_furred-loined",
   "composio_account_alias": "theimpactstory",
   "composio_account_id_env": "COMPOSIO_IG_ACCOUNT_ID_IMPACT",
-  "language": "hinglish",
-  "language_description": "Simple, warm, everyday Hinglish (Roman Hindi + simple English)",
+  "language": "english",
+  "language_description": "Clean, natural English only (strictly no Hindi or Hinglish anywhere)",
   "audience": "Socially conscious Indians, CSR leaders, students, and NGO supporters across India",
   "format": "feed_post_and_reel",
   "canvas": "1080x1350",
@@ -112,7 +112,7 @@
     "Top 5 CSR Wins Carousel"
   ],
   "style_rules": [
-    "Use simple, warm Hinglish (Roman Hindi + simple English)",
+    "Write ALL creatives (on-image text, carousel slides, reel covers/subtitles) and ALL captions/posts strictly in clean, natural English only — never use Hindi or Hinglish anywhere",
     "Focus exclusively on Indian CSR, NGO, and real community impact stories built around a real person/community (with the company/NGO as supporter)",
     "Always include exact City and State, suggest an Instagram Location Tag, and suggest relevant accounts to tag",
     "Verify every fact and number against a reliable source; never invent statistics, names, or unverified claims",
