@@ -51,7 +51,12 @@ from automation.config import (
     POSTS_DIR,
 )
 from automation.impact_story_rules import run_pre_publish_qa_gate
-from automation.notify import send_failure_alert, send_notification, send_post_status_alert
+from automation.notify import (
+    send_consolidated_channel_report,
+    send_failure_alert,
+    send_notification,
+    send_post_status_alert,
+)
 from automation.telegram_alerts import (
     check_item_local_assets,
     extract_item_topic,
@@ -1875,6 +1880,7 @@ def run_publisher(
     changed = False
     had_errors = False
     item_alerts: list[dict[str, Any]] = []
+    run_platform_results: dict[str, dict[str, str]] = {}
     date_dir = POSTS_DIR / target_date.isoformat()
     handle = f"@{LOCKED_IG_USERNAME}"
 
@@ -2073,10 +2079,23 @@ def run_publisher(
                 permalinks[net] = link
                 newly_published[net] = link
                 changed = True
+                if str(pid or "").strip().lower() != "skipped":
+                    norm_net = "x" if net == "twitter" else net
+                    run_platform_results[norm_net] = {
+                        "platform": norm_net,
+                        "status": "SUCCESS",
+                        "link": str(link or "").strip(),
+                    }
                 print(f"Published {handle} {item_id} ({slot_str} IST {item_type}) on {net}: {link}")
             except Exception as exc:
                 errors[net] = str(exc)
                 had_errors = True
+                norm_net = "x" if net == "twitter" else net
+                run_platform_results[norm_net] = {
+                    "platform": norm_net,
+                    "status": "FAIL",
+                    "link": "N/A",
+                }
                 print(f"FAILED {handle} {item_id} ({slot_str} IST {item_type}) on {net}: {exc}")
 
         item["post_ids"] = post_ids
@@ -2084,28 +2103,11 @@ def run_publisher(
         if errors:
             item["last_error"] = errors
             changed = True
-            err_summary = "; ".join(f"{net}: {err}" for net, err in errors.items())
-            item_alerts.append({
-                "ok": False,
-                "post_type": item_type,
-                "topic": topic,
-                "error": err_summary,
-            })
         else:
             item.pop("last_error", None)
             item["status"] = "published"
             item["published_at"] = dt.datetime.now(IST).isoformat(timespec="seconds")
             changed = True
-            primary_link = next(
-                (str(permalinks.get(k) or "") for k in ("instagram", "facebook", "youtube", "linkedin", "x", "twitter") if str(permalinks.get(k) or "").startswith("http")),
-                str(permalinks.get("instagram") or permalinks.get("facebook") or "Live"),
-            )
-            item_alerts.append({
-                "ok": True,
-                "post_type": item_type,
-                "topic": topic,
-                "link": primary_link,
-            })
 
     if changed and not dry_run:
         pub_file.write_text(json.dumps(doc, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -2115,19 +2117,23 @@ def run_publisher(
 
             feed_path = rebuild_website_feed()
             print(f"[publish] Synced website feed -> {feed_path}")
+            website_url = os.getenv("WEBSITE_URL", "https://theimpactstory.in").strip() or "https://theimpactstory.in"
+            run_platform_results["website"] = {
+                "platform": "website",
+                "status": "SUCCESS",
+                "link": website_url,
+            }
         except Exception as web_exc:
             print(f"[publish] Website feed sync warning (non-fatal): {web_exc}")
+            run_platform_results["website"] = {
+                "platform": "website",
+                "status": "FAIL",
+                "link": "N/A",
+            }
 
-    # Send strictly ONE concise 1-line Telegram alert per published/failed post
-    if not dry_run:
-        for alert in item_alerts:
-            send_post_status_alert(
-                ok=bool(alert["ok"]),
-                post_type=str(alert["post_type"]),
-                topic=str(alert["topic"]),
-                link=str(alert.get("link") or ""),
-                error=str(alert.get("error") or ""),
-            )
+    # Send ONE clean, consolidated Telegram report per channel run after all uploads finish
+    if not dry_run and run_platform_results:
+        send_consolidated_channel_report(handle, list(run_platform_results.values()))
 
     if had_errors and not dry_run:
         err = MetaGraphError(

@@ -626,6 +626,81 @@ def send_post_status_alert(
     return send_telegram_message(line, disable_web_page_preview=True)
 
 
+_PLATFORM_DISPLAY_NAMES: dict[str, str] = {
+    "instagram": "Instagram",
+    "facebook": "Facebook",
+    "youtube": "YouTube",
+    "linkedin": "LinkedIn",
+    "x": "X",
+    "twitter": "X",
+    "website": "Website",
+}
+
+
+def format_consolidated_channel_report(
+    channel_name: str,
+    platform_results: list[dict[str, str]],
+) -> str:
+    """Format ONE clean consolidated Telegram report per channel run.
+
+    Exact structure:
+    📢 Channel: [CHANNEL_NAME]
+
+    1. [Platform Name]
+    Status: SUCCESS / FAIL
+    Link: [Full Published URL or N/A]
+    """
+    chan = (channel_name or "@theimpactstory").strip()
+    blocks: list[str] = [f"📢 Channel: {chan}"]
+    for idx, entry in enumerate(platform_results, start=1):
+        raw_plat = str(entry.get("platform") or "").strip()
+        plat_name = _PLATFORM_DISPLAY_NAMES.get(raw_plat.lower(), raw_plat or "Platform")
+        ok = str(entry.get("status") or "").strip().upper() == "SUCCESS"
+        status_str = "SUCCESS" if ok else "FAIL"
+        raw_link = str(entry.get("link") or "").strip()
+        link_str = raw_link if (ok and raw_link.startswith("http")) else "N/A"
+        blocks.append(f"{idx}. {plat_name}\nStatus: {status_str}\nLink: {link_str}")
+    return "\n\n".join(blocks)
+
+
+def send_consolidated_channel_report(
+    channel_name: str,
+    platform_results: list[dict[str, str]],
+    *,
+    chat_id: str | None = None,
+    token: str | None = None,
+) -> bool:
+    """Send ONE consolidated Telegram message per channel run (no extra prefix or error dumps)."""
+    if not platform_results:
+        return False
+    report = format_consolidated_channel_report(channel_name, platform_results)
+    print(report)
+
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        try:
+            with Path(summary_path).open("a", encoding="utf-8") as fh:
+                fh.write(f"```\n{report}\n```\n\n")
+        except Exception:
+            pass
+
+    tg_token, tg_chat = _resolve_telegram_creds(chat_id=chat_id, token=token)
+    if not tg_token or not tg_chat:
+        return False
+    chunks = split_telegram_message(report, TELEGRAM_MAX_MESSAGE_LEN)
+    ok_all = True
+    for chunk in chunks:
+        mid = _send_single_telegram_chunk(
+            chunk,
+            tg_token=tg_token,
+            tg_chat=tg_chat,
+            disable_web_page_preview=True,
+        )
+        if mid is None:
+            ok_all = False
+    return ok_all
+
+
 def send_failure_alert(
     title: str,
     error: Exception | str,
