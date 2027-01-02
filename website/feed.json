@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2027-01-02T11:31:25Z",
+  "generated_at_utc": "2027-01-02T11:45:27Z",
   "site": {
     "name": "The Impact Story",
     "handle": "@theimpactstory",
@@ -83,6 +83,120 @@
     }
   ],
   "web_articles": [
+    {
+      "id": "2027-01-03-top-5-corporate-social-responsibility-wins-powering-indi",
+      "slug": "top-5-corporate-social-responsibility-wins-powering-indi",
+      "type": "web_article",
+      "published_date": "2027-01-03",
+      "featured": true,
+      "category_key": "CSR_IMPACT",
+      "category_label": "CSR IMPACT",
+      "category_color": "#3B28CC",
+      "cta": "Save this CSR update and share with someone who can benefit.",
+      "headline": "Top 5 Corporate Social Responsibility Wins Powering India Today",
+      "subheadline": "Celebrating 5 verified Indian corporate and NGO impact milestones driving grassroots change across the nation.",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "location": "Mumbai, Maharashtra",
+      "author": "Impact Story Editorial Desk",
+      "read_time_minutes": 2,
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2027-01-03/top-5-corporate-social-responsibility-wins-powering-indi_hero.jpg",
+      "photo_credit": "Reliance Foundation / Courtesy",
+      "lead_paragraph": "In Mumbai, Maharashtra, Indian Communities and Students — supported by Reliance Foundation, Tata Trusts, SBI Foundation, Samsung India, and Wipro Foundation — are demonstrating how focused grassroots execution creates measurable, lasting change. Celebrating 5 verified Indian corporate and NGO impact milestones driving grassroots change across the nation.",
+      "key_highlights": [
+        "Reliance Foundation selected 5,100 students for undergraduate and postgraduate scholarships on Dhirubhai Ambani's 94th birth anniversary.",
+        "SBI Funds managed a $200 million Social Impact Fund for Global South Digital Public Infrastructure.",
+        "Samsung India empowered communities through its comprehensive 2026 digital skilling and education initiatives across India.",
+        "India's sports CSR spending surged to new highs, focusing on grassroots athlete training and outcome-driven community programs."
+      ],
+      "sections": [
+        {
+          "heading": "The Reality on the Ground",
+          "body": "Reliance Foundation selected 5,100 students for undergraduate and postgraduate scholarships on Dhirubhai Ambani's 94th birth anniversary."
+        },
+        {
+          "heading": "How the Initiative Works",
+          "body": "SBI Funds managed a $200 million Social Impact Fund for Global South Digital Public Infrastructure."
+        },
+        {
+          "heading": "Verified Impact & Why It Matters",
+          "body": "Samsung India empowered communities through its comprehensive 2026 digital skilling and education initiatives across India. India's sports CSR spending surged to new highs, focusing on grassroots athlete training and outcome-driven community programs."
+        }
+      ],
+      "impact_metrics": [],
+      "primary_sources": [
+        {
+          "name": "Moneycontrol & India Today",
+          "url": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxPUFcxWG5hWlFJekktN3JLWEZ3WEZibWF0dGl3ZFdHSWVCSVh1cTdoVUphS2RhUFl5MVJHQnVRZFBSVmtmYlhGTFlRajN0VlI4Z3AyX1Rwb3o2c2psVHNSWV83dlZaM0kyV1lDakZXczI3WHlXdnZSUjcwT2Q4czhoeTA2U250RHR1elpPNllVYmtULVkwUFFKTXBodlBkUTIxbG8telhBVWY4UjA1MDdFbndkM2VlUDhTT0l3N0VkY3VFMTdKalJZZm5ocjFYMmhhU1ZCamQtdGtoU1FGVTkzUjB6eUU1OEZvdktDVElzb1I?oc=5"
+        },
+        {
+          "name": "Moneycontrol & India Today",
+          "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxPbXZxWG51c0dqTGNEY3MtczVrZm1wRXRaUjdHcWNtR2FJMzZpbUMwS1RUVTVLZk9RYllnMmlaUk5KNlRHR2owZWpjdUJkb1VkOFdteEpZQ2Y3NTVidktJY3ZtMDZ4MEtRMWwtdXpHbXFKQS1naE1aZW5jWnhKQkdrdVc5Wl9LalVaeHlScHBOQXFPWlNJa3NvWTREcWlOX1RDdFdqUEhoVENjZ2FOVHZUSkRjNFZYcXPSAbwBQVVfeXFMT1pCOUhaUlJYZWNBSDJHOVlwdUpfeV9kWjVSQkpILUdDQ0FCRlNmS3lOelJ2TnF4WWM0ZUdNS3BQOG5saFRxekRyYU9zS08yUDRHbkttNHp6V3BldE5DdVBibXMzZUJLR0htMnJLQWh5eDdHM05pSkwtbld0em1GUjQ0V3M3OXZvYW9lbjJkd0dZREpfeXNPdzUyRVNhTVB5UWJoZDBtaWctV2FEMkVfa1NhTHFlYnl5bHYtc3k?oc=5"
+        }
+      ],
+      "tags": [
+        "Csr Impact",
+        "Mumbai",
+        "Maharashtra",
+        "Reliance Foundation, Tata Trusts, SBI Foundation, Samsung India, and Wipro Foundation"
+      ],
+      "verified_independent_source": true
+    },
+    {
+      "id": "2027-01-03-balpakram-wildlife-researchers-rediscover-hodgson-s-frog",
+      "slug": "balpakram-wildlife-researchers-rediscover-hodgson-s-frog",
+      "type": "web_article",
+      "published_date": "2027-01-03",
+      "featured": false,
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "cta": "Share this with someone who cares about a greener India.",
+      "headline": "Balpakram Wildlife Researchers Rediscover Hodgson's Frogmouth",
+      "subheadline": "Researchers Daniel Miranda and Tribhuwan Singh recorded the elusive nocturnal bird in Meghalaya's Garo Hills after 75 years.",
+      "city": "Garo Hills",
+      "state": "Meghalaya",
+      "location": "Garo Hills, Meghalaya",
+      "author": "Impact Story Editorial Desk",
+      "read_time_minutes": 2,
+      "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2027-01-03/balpakram-wildlife-researchers-rediscover-hodgson-s-frog_hero.jpg",
+      "photo_credit": "Mongabay-India / Wildlife Institute of India",
+      "lead_paragraph": "In Garo Hills, Meghalaya, Daniel Miranda and Tribhuwan Singh — supported by Wildlife Institute of India — are demonstrating how focused grassroots execution creates measurable, lasting change. Researchers Daniel Miranda and Tribhuwan Singh recorded the elusive nocturnal bird in Meghalaya's Garo Hills after 75 years.",
+      "key_highlights": [
+        "A male Hodgson's frogmouth was recorded in Balpakram National Park, Meghalaya.",
+        "The rare nocturnal bird had not been documented in the region for 75 years.",
+        "Researchers Daniel Miranda and Tribhuwan Singh made the discovery while surveying small carnivores.",
+        "The survey was conducted in collaboration with the Wildlife Institute of India, Dehradun."
+      ],
+      "sections": [
+        {
+          "heading": "The Reality on the Ground",
+          "body": "A male Hodgson's frogmouth was recorded in Balpakram National Park, Meghalaya."
+        },
+        {
+          "heading": "How the Initiative Works",
+          "body": "The rare nocturnal bird had not been documented in the region for 75 years."
+        },
+        {
+          "heading": "Verified Impact & Why It Matters",
+          "body": "Researchers Daniel Miranda and Tribhuwan Singh made the discovery while surveying small carnivores. The survey was conducted in collaboration with the Wildlife Institute of India, Dehradun."
+        }
+      ],
+      "impact_metrics": [],
+      "primary_sources": [
+        {
+          "name": "Mongabay-India",
+          "url": "https://india.mongabay.com/2027/01/elusive-bird-hodgsons-frogmouth-recorded-after-75-years/"
+        }
+      ],
+      "tags": [
+        "Pro Planet",
+        "Garo Hills",
+        "Meghalaya",
+        "Wildlife Institute of India"
+      ],
+      "verified_independent_source": true
+    },
     {
       "id": "2027-01-02-s-p-global-par-no-1-electric-utility-bani-renew",
       "slug": "s-p-global-par-no-1-electric-utility-bani-renew",
@@ -957,6 +1071,111 @@
     }
   ],
   "instagram_converted": [
+    {
+      "id": "ig-2027-01-03-p1",
+      "date": "2027-01-03",
+      "slot": "09:00",
+      "format": "carousel",
+      "layout_id": "",
+      "category_key": "CSR_IMPACT",
+      "category_label": "CSR IMPACT",
+      "category_color": "#3B28CC",
+      "headline": "Top 5 Corporate Social Responsibility Wins Powering India Today",
+      "web_summary": "Five inspiring CSR milestones powering India's communities today. From 5,100 new student scholarships backed by @reliancefoundation to a $200M global digital impact fund managed by @sbifoundation, grassroots empowerment is scaling fast. Which of these wins surprised you the most?",
+      "full_web_copy": "Five inspiring CSR milestones powering India's communities today. From 5,100 new student scholarships backed by @reliancefoundation to a $200M global digital impact fund managed by @sbifoundation, grassroots empowerment is scaling fast. Which of these wins surprised you the most?",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "location": "Mumbai, Maharashtra",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s1.png",
+      "web_gallery": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s5.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s6.png"
+      ],
+      "video_url": "",
+      "source_name": "Moneycontrol & India Today",
+      "source_url": "https://news.google.com/rss/articles/CBMi8AFBVV95cUxPUFcxWG5hWlFJekktN3JLWEZ3WEZibWF0dGl3ZFdHSWVCSVh1cTdoVUphS2RhUFl5MVJHQnVRZFBSVmtmYlhGTFlRajN0VlI4Z3AyX1Rwb3o2c2psVHNSWV83dlZaM0kyV1lDakZXczI3WHlXdnZSUjcwT2Q4czhoeTA2U250RHR1elpPNllVYmtULVkwUFFKTXBodlBkUTIxbG8telhBVWY4UjA1MDdFbndkM2VlUDhTT0l3N0VkY3VFMTdKalJZZm5ocjFYMmhhU1ZCamQtdGtoU1FGVTkzUjB6eUU1OEZvdktDVElzb1I?oc=5",
+      "photo_credit": "Reliance Foundation / Courtesy",
+      "tags": [
+        "TheImpactStory",
+        "CSRIndia",
+        "RelianceFoundation",
+        "SBIFoundation",
+        "SocialImpact",
+        "CommunityDevelopment"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
+    {
+      "id": "ig-2027-01-03-p2",
+      "date": "2027-01-03",
+      "slot": "13:00",
+      "format": "image",
+      "layout_id": "",
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "headline": "Balpakram Wildlife Researchers Rediscover Hodgson's Frogmouth",
+      "web_summary": "Have you ever witnessed a rare creature returning to its natural home after decades? Wildlife researchers Daniel Miranda and Tribhuwan Singh, working with the Wildlife Institute of India, recorded a male Hodgson's frogmouth in Balpakram National Park, Meghalaya, marking its first documented sighting in the Garo Hills in 75 years! What rare wildlife species do you hope makes a comeback in your state?",
+      "full_web_copy": "Have you ever witnessed a rare creature returning to its natural home after decades? Wildlife researchers Daniel Miranda and Tribhuwan Singh, working with the Wildlife Institute of India, recorded a male Hodgson's frogmouth in Balpakram National Park, Meghalaya, marking its first documented sighting in the Garo Hills in 75 years! What rare wildlife species do you hope makes a comeback in your state?",
+      "city": "Garo Hills",
+      "state": "Meghalaya",
+      "location": "Garo Hills, Meghalaya",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p2.png",
+      "web_gallery": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p2.png"
+      ],
+      "video_url": "",
+      "source_name": "Mongabay-India",
+      "source_url": "https://india.mongabay.com/2027/01/elusive-bird-hodgsons-frogmouth-recorded-after-75-years/",
+      "photo_credit": "Mongabay-India / Wildlife Institute of India",
+      "tags": [
+        "TheImpactStory",
+        "WildlifeConservation",
+        "Meghalaya",
+        "Balpakram",
+        "MongabayIndia",
+        "Biodiversity"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
+    {
+      "id": "ig-2027-01-03-reel",
+      "date": "2027-01-03",
+      "slot": "19:00",
+      "format": "reel",
+      "layout_id": "floating_cinema_pip",
+      "category_key": "PRO_PLANET",
+      "category_label": "PRO PLANET",
+      "category_color": "#166534",
+      "headline": "A fully black melanistic jungle cat has just been captured on camera traps in Ranthambore!",
+      "web_summary": "1 rare melanistic jungle cat with a stunning all-black coat has been captured on camera traps in Ranthambore National Park, Sawai Madhopur, Rajasthan! Wildlife monitoring teams continue to document incredible biodiversity milestones across the sanctuary. What wildlife wonder inspires you the most?",
+      "full_web_copy": "1 rare melanistic jungle cat with a stunning all-black coat has been captured on camera traps in Ranthambore National Park, Sawai Madhopur, Rajasthan! Wildlife monitoring teams continue to document incredible biodiversity milestones across the sanctuary. What wildlife wonder inspires you the most?",
+      "city": "Sawai Madhopur",
+      "state": "Rajasthan",
+      "location": "Sawai Madhopur, Rajasthan",
+      "cover_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/reel_cover.png",
+      "web_gallery": [],
+      "video_url": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/reel.mp4",
+      "source_name": "Mongabay-India",
+      "source_url": "https://india.mongabay.com/2026/12/a-new-jungle-cat-captured-on-camera-spotlights-melanism-in-wildcats/",
+      "photo_credit": "Mongabay-India",
+      "tags": [
+        "TheImpactStory",
+        "Ranthambore",
+        "JungleCat",
+        "WildlifeIndia",
+        "RajasthanForest",
+        "MongabayIndia"
+      ],
+      "instagram_handle": "@theimpactstory",
+      "instagram_profile_url": "https://www.instagram.com/theimpactstory/"
+    },
     {
       "id": "ig-2027-01-02-p1",
       "date": "2027-01-02",

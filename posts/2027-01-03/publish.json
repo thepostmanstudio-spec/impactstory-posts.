@@ -1,0 +1,149 @@
+{
+  "date": "2027-01-03",
+  "timezone": "Asia/Kolkata",
+  "rule": "Publisher checks dynamically every 30 minutes (0,30 * * * *) and posts every item whose slot time is now or earlier today (IST) and status is 'planned' (direct auto-release without manual approval).",
+  "page_lock": {
+    "instagram_user_id": "30356690913932651",
+    "facebook_page_id": "1537359822783407",
+    "youtube_channel_id": "UCp-V4j8HiY2Tos6LEvotAgw"
+  },
+  "items": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "publish_at": "09:00",
+      "category": "top5_csr_wins",
+      "type": "carousel",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s5.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s6.png"
+      ],
+      "caption": "Five inspiring CSR milestones powering India's communities today. From 5,100 new student scholarships backed by @reliancefoundation to a $200M global digital impact fund managed by @sbifoundation, grassroots empowerment is scaling fast. Which of these wins surprised you the most? \n\n#TheImpactStory #CSRIndia #RelianceFoundation #SBIFoundation #SocialImpact #CommunityDevelopment #IndianCSR",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "instagram_location_tag": "Mumbai, Maharashtra",
+      "accounts_to_tag": [
+        "@reliancefoundation",
+        "@sbifoundation",
+        "@tata_trusts",
+        "@wipro.foundation",
+        "@tech_mahindra_foundation"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned",
+      "consent_check_required": true,
+      "consent_approved": true
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "publish_at": "13:00",
+      "category": "feel_good_sunday",
+      "type": "image",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p2.png"
+      ],
+      "caption": "Have you ever witnessed a rare creature returning to its natural home after decades? Wildlife researchers Daniel Miranda and Tribhuwan Singh, working with the Wildlife Institute of India, recorded a male Hodgson's frogmouth in Balpakram National Park, Meghalaya, marking its first documented sighting in the Garo Hills in 75 years! What rare wildlife species do you hope makes a comeback in your state? \n\n#TheImpactStory #WildlifeConservation #Meghalaya #Balpakram #MongabayIndia #Biodiversity #NatureIndia",
+      "city": "Garo Hills",
+      "state": "Meghalaya",
+      "instagram_location_tag": "Balpakram National Park, Meghalaya",
+      "accounts_to_tag": [
+        "@wildlifeinstituteofindia",
+        "@mongabayind",
+        "@unicefindia"
+      ],
+      "media_origin": "source_article",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "publish_at": "16:30",
+      "category": "weekly_recap",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/story_mid.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "publish_at": "19:00",
+      "category": "best_of_week_highlight",
+      "type": "reel",
+      "networks": [
+        "instagram",
+        "facebook",
+        "youtube",
+        "linkedin",
+        "x"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/reel.mp4"
+      ],
+      "cover": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/reel_cover.png",
+      "cover_offset_ms": 1000,
+      "share_to_feed": true,
+      "caption": "1 rare melanistic jungle cat with a stunning all-black coat has been captured on camera traps in Ranthambore National Park, Sawai Madhopur, Rajasthan! Wildlife monitoring teams continue to document incredible biodiversity milestones across the sanctuary. What wildlife wonder inspires you the most? \n\n#TheImpactStory #Ranthambore #JungleCat #WildlifeIndia #RajasthanForest #MongabayIndia #Conservation",
+      "yt_title": "A fully black melanistic jungle cat has just been captured on camera traps in Ranthambore! #Shorts",
+      "city": "Sawai Madhopur",
+      "state": "Rajasthan",
+      "instagram_location_tag": "Ranthambore National Park, Rajasthan",
+      "accounts_to_tag": [
+        "@mongabayind"
+      ],
+      "media_origin": "source_article",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "publish_at": "20:30",
+      "category": "reel_promo",
+      "type": "story",
+      "networks": [
+        "instagram",
+        "facebook"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/story.png"
+      ],
+      "caption": "",
+      "ai_generated": false,
+      "is_repost": false,
+      "status": "planned"
+    }
+  ]
+}

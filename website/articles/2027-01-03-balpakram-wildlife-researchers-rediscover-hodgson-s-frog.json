@@ -1,0 +1,55 @@
+{
+  "id": "2027-01-03-balpakram-wildlife-researchers-rediscover-hodgson-s-frog",
+  "slug": "balpakram-wildlife-researchers-rediscover-hodgson-s-frog",
+  "type": "web_article",
+  "published_date": "2027-01-03",
+  "featured": false,
+  "category_key": "PRO_PLANET",
+  "category_label": "PRO PLANET",
+  "category_color": "#166534",
+  "cta": "Share this with someone who cares about a greener India.",
+  "headline": "Balpakram Wildlife Researchers Rediscover Hodgson's Frogmouth",
+  "subheadline": "Researchers Daniel Miranda and Tribhuwan Singh recorded the elusive nocturnal bird in Meghalaya's Garo Hills after 75 years.",
+  "city": "Garo Hills",
+  "state": "Meghalaya",
+  "location": "Garo Hills, Meghalaya",
+  "author": "Impact Story Editorial Desk",
+  "read_time_minutes": 2,
+  "hero_image": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/website/media/2027-01-03/balpakram-wildlife-researchers-rediscover-hodgson-s-frog_hero.jpg",
+  "photo_credit": "Mongabay-India / Wildlife Institute of India",
+  "lead_paragraph": "In Garo Hills, Meghalaya, Daniel Miranda and Tribhuwan Singh — supported by Wildlife Institute of India — are demonstrating how focused grassroots execution creates measurable, lasting change. Researchers Daniel Miranda and Tribhuwan Singh recorded the elusive nocturnal bird in Meghalaya's Garo Hills after 75 years.",
+  "key_highlights": [
+    "A male Hodgson's frogmouth was recorded in Balpakram National Park, Meghalaya.",
+    "The rare nocturnal bird had not been documented in the region for 75 years.",
+    "Researchers Daniel Miranda and Tribhuwan Singh made the discovery while surveying small carnivores.",
+    "The survey was conducted in collaboration with the Wildlife Institute of India, Dehradun."
+  ],
+  "sections": [
+    {
+      "heading": "The Reality on the Ground",
+      "body": "A male Hodgson's frogmouth was recorded in Balpakram National Park, Meghalaya."
+    },
+    {
+      "heading": "How the Initiative Works",
+      "body": "The rare nocturnal bird had not been documented in the region for 75 years."
+    },
+    {
+      "heading": "Verified Impact & Why It Matters",
+      "body": "Researchers Daniel Miranda and Tribhuwan Singh made the discovery while surveying small carnivores. The survey was conducted in collaboration with the Wildlife Institute of India, Dehradun."
+    }
+  ],
+  "impact_metrics": [],
+  "primary_sources": [
+    {
+      "name": "Mongabay-India",
+      "url": "https://india.mongabay.com/2027/01/elusive-bird-hodgsons-frogmouth-recorded-after-75-years/"
+    }
+  ],
+  "tags": [
+    "Pro Planet",
+    "Garo Hills",
+    "Meghalaya",
+    "Wildlife Institute of India"
+  ],
+  "verified_independent_source": true
+}

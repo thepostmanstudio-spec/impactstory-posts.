@@ -1,0 +1,298 @@
+{
+  "date": "2027-01-03",
+  "weekday": "Sunday",
+  "language": "english",
+  "layout": "1080x1350 plain white editorial",
+  "series": "Top 5 CSR Wins Carousel",
+  "slot_matrix": [
+    {
+      "id": "p1",
+      "slot": "09:00",
+      "title": "6-Slide Top 5 CSR Wins Carousel",
+      "category": "top5_csr_wins",
+      "voice_style": "short_punchy"
+    },
+    {
+      "id": "p2",
+      "slot": "13:00",
+      "title": "Community Impact Card",
+      "category": "feel_good_sunday",
+      "voice_style": "relatable_question"
+    },
+    {
+      "id": "story_mid",
+      "slot": "16:30",
+      "title": "Weekly Recap Story",
+      "category": "weekly_recap",
+      "voice_style": ""
+    },
+    {
+      "id": "reel",
+      "slot": "19:00",
+      "title": "Best-of-Week Highlight Reel",
+      "category": "best_of_week_highlight",
+      "voice_style": "surprising_number"
+    },
+    {
+      "id": "story",
+      "slot": "20:30",
+      "title": "NEW REEL Story",
+      "category": "reel_promo",
+      "voice_style": ""
+    }
+  ],
+  "posting": "auto-publish dynamically every 30m at 09:00 / 13:00 / 16:30 / 19:00 / 20:30 IST unless held (see publish.json)",
+  "status": "kit ready",
+  "posts": [
+    {
+      "id": "p1",
+      "time": "09:00",
+      "status": "planned",
+      "format": "carousel",
+      "category": "top5_csr_wins",
+      "voice_style": "short_punchy",
+      "pillar": "6-slide Sunday roundup (Cover + 5 individual CSR win slides) celebrating 5 verified Indian corporate/NGO impact wins and tagging 5 brands",
+      "tag": "TOP 5 CSR WINS",
+      "headline": "Top 5 Corporate Social Responsibility Wins Powering India Today",
+      "body": "Celebrating 5 verified Indian corporate and NGO impact milestones driving grassroots change across the nation.",
+      "person": "Indian Communities and Students",
+      "supporter": "Reliance Foundation, Tata Trusts, SBI Foundation, Samsung India, and Wipro Foundation",
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "place": "Mumbai, Maharashtra",
+      "instagram_location_tag": "Mumbai, Maharashtra",
+      "accounts_to_tag": [
+        "@reliancefoundation",
+        "@sbifoundation",
+        "@tata_trusts",
+        "@wipro.foundation",
+        "@tech_mahindra_foundation"
+      ],
+      "programme": "Top 5 Indian CSR Wins Sunday Roundup",
+      "facts": [
+        "Reliance Foundation selected 5,100 students for undergraduate and postgraduate scholarships on Dhirubhai Ambani's 94th birth anniversary.",
+        "SBI Funds managed a $200 million Social Impact Fund for Global South Digital Public Infrastructure.",
+        "Samsung India empowered communities through its comprehensive 2026 digital skilling and education initiatives across India.",
+        "India's sports CSR spending surged to new highs, focusing on grassroots athlete training and outcome-driven community programs.",
+        "Corporate social responsibility investments nationwide crossed major benchmarks in education, healthcare, and sustainability."
+      ],
+      "organization_handles": [
+        "@reliancefoundation",
+        "@sbifoundation",
+        "@tata_trusts",
+        "@wipro.foundation",
+        "@tech_mahindra_foundation"
+      ],
+      "photo_credit": "Reliance Foundation / Courtesy",
+      "source": "Moneycontrol & India Today",
+      "source_urls": [
+        "https://news.google.com/rss/articles/CBMi8AFBVV95cUxPUFcxWG5hWlFJekktN3JLWEZ3WEZibWF0dGl3ZFdHSWVCSVh1cTdoVUphS2RhUFl5MVJHQnVRZFBSVmtmYlhGTFlRajN0VlI4Z3AyX1Rwb3o2c2psVHNSWV83dlZaM0kyV1lDakZXczI3WHlXdnZSUjcwT2Q4czhoeTA2U250RHR1elpPNllVYmtULVkwUFFKTXBodlBkUTIxbG8telhBVWY4UjA1MDdFbndkM2VlUDhTT0l3N0VkY3VFMTdKalJZZm5ocjFYMmhhU1ZCamQtdGtoU1FGVTkzUjB6eUU1OEZvdktDVElzb1I?oc=5",
+        "https://news.google.com/rss/articles/CBMitwFBVV95cUxPbXZxWG51c0dqTGNEY3MtczVrZm1wRXRaUjdHcWNtR2FJMzZpbUMwS1RUVTVLZk9RYllnMmlaUk5KNlRHR2owZWpjdUJkb1VkOFdteEpZQ2Y3NTVidktJY3ZtMDZ4MEtRMWwtdXpHbXFKQS1naE1aZW5jWnhKQkdrdVc5Wl9LalVaeHlScHBOQXFPWlNJa3NvWTREcWlOX1RDdFdqUEhoVENjZ2FOVHZUSkRjNFZYcXPSAbwBQVVfeXFMT1pCOUhaUlJYZWNBSDJHOVlwdUpfeV9kWjVSQkpILUdDQ0FCRlNmS3lOelJ2TnF4WWM0ZUdNS3BQOG5saFRxekRyYU9zS08yUDRHbkttNHp6V3BldE5DdVBibXMzZUJLR0htMnJLQWh5eDdHM05pSkwtbld0em1GUjQ0V3M3OXZvYW9lbjJkd0dZREpfeXNPdzUyRVNhTVB5UWJoZDBtaWctV2FEMkVfa1NhTHFlYnl5bHYtc3k?oc=5"
+      ],
+      "media_origin": "wikimedia_real_photo",
+      "consent_check_required": true,
+      "hold_reason": "",
+      "single_source_warning": false,
+      "caption": "Five inspiring CSR milestones powering India's communities today. From 5,100 new student scholarships backed by @reliancefoundation to a $200M global digital impact fund managed by @sbifoundation, grassroots empowerment is scaling fast. Which of these wins surprised you the most? \n\n#TheImpactStory #CSRIndia #RelianceFoundation #SBIFoundation #SocialImpact #CommunityDevelopment #IndianCSR",
+      "files": [
+        "p1_s1.png",
+        "p1_s2.png",
+        "p1_s3.png",
+        "p1_s4.png",
+        "p1_s5.png",
+        "p1_s6.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s1.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s2.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s3.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s4.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s5.png",
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p1_s6.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Wikimedia Commons (File:5 Rocks On Top Of Each.jpg)",
+          "id": "wm_72773344",
+          "url": "https://commons.wikimedia.org/wiki/File:5_Rocks_On_Top_Of_Each.jpg",
+          "representative": false
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "time": "13:00",
+      "status": "planned",
+      "format": "poster",
+      "category": "feel_good_sunday",
+      "voice_style": "relatable_question",
+      "pillar": "Warm Sunday Indian CSR, NGO, or real community impact story built around a real person/community in a specific City & State (company/NGO as supporter)",
+      "tag": "COMMUNITY IMPACT",
+      "headline": "Balpakram Wildlife Researchers Rediscover Hodgson's Frogmouth",
+      "body": "Researchers Daniel Miranda and Tribhuwan Singh recorded the elusive nocturnal bird in Meghalaya's Garo Hills after 75 years.",
+      "person": "Daniel Miranda and Tribhuwan Singh",
+      "supporter": "Wildlife Institute of India",
+      "city": "Garo Hills",
+      "state": "Meghalaya",
+      "place": "Garo Hills, Meghalaya",
+      "instagram_location_tag": "Balpakram National Park, Meghalaya",
+      "accounts_to_tag": [
+        "@wildlifeinstituteofindia",
+        "@mongabayind",
+        "@unicefindia"
+      ],
+      "programme": "Wildlife Biodiversity Survey and Conservation Initiative",
+      "facts": [
+        "A male Hodgson's frogmouth was recorded in Balpakram National Park, Meghalaya.",
+        "The rare nocturnal bird had not been documented in the region for 75 years.",
+        "Researchers Daniel Miranda and Tribhuwan Singh made the discovery while surveying small carnivores.",
+        "The survey was conducted in collaboration with the Wildlife Institute of India, Dehradun."
+      ],
+      "organization_handles": [
+        "@unicefindia"
+      ],
+      "photo_credit": "Mongabay-India / Wildlife Institute of India",
+      "source": "Mongabay-India",
+      "source_urls": [
+        "https://india.mongabay.com/2027/01/elusive-bird-hodgsons-frogmouth-recorded-after-75-years/"
+      ],
+      "media_origin": "source_article",
+      "consent_check_required": false,
+      "hold_reason": "",
+      "caption": "Have you ever witnessed a rare creature returning to its natural home after decades? Wildlife researchers Daniel Miranda and Tribhuwan Singh, working with the Wildlife Institute of India, recorded a male Hodgson's frogmouth in Balpakram National Park, Meghalaya, marking its first documented sighting in the Garo Hills in 75 years! What rare wildlife species do you hope makes a comeback in your state? \n\n#TheImpactStory #WildlifeConservation #Meghalaya #Balpakram #MongabayIndia #Biodiversity #NatureIndia",
+      "files": [
+        "p2.png"
+      ],
+      "media": [
+        "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/p2.png"
+      ],
+      "photos": [
+        {
+          "page": 1,
+          "source": "Mongabay-India / Wildlife Institute of India",
+          "id": "original_web",
+          "url": "https://imgs.mongabay.com/wp-content/uploads/sites/30/2026/12/30172305/another-glimpse-of-a-Hodgson_sFrogmouth.jpg",
+          "representative": false
+        }
+      ]
+    }
+  ],
+  "afternoon_story": {
+    "id": "story_mid",
+    "time": "16:30",
+    "category": "weekly_recap",
+    "story_kind": "recap",
+    "file": "story_mid.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/story_mid.png",
+    "headline": "This Week's Brightest Indian Impact Milestones",
+    "options": [
+      "1. 5,100 Students Receive Scholarships in Mumbai",
+      "2. Rare Bird Rediscovered in Meghalaya After 75 Years",
+      "3. Ranthambore Camera Traps Reveal Melanistic Jungle Cat"
+    ]
+  },
+  "reel_today": {
+    "time": "19:00",
+    "status": "planned",
+    "category": "best_of_week_highlight",
+    "voice_style": "surprising_number",
+    "file": "reel.mp4",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/reel.mp4",
+    "cover": "reel_cover.png",
+    "duration_s": 28.0,
+    "engine": "automation/reel_renderer.py",
+    "layout_id": "floating_cinema_pip",
+    "segment": "PRO_PLANET",
+    "include_logo_outro": false,
+    "topic": "Melanistic Jungle Cat Sighting in Ranthambore",
+    "person": "Ranthambore Wildlife Monitoring Team",
+    "supporter": "Rajasthan Forest Department & Wildlife Conservationists",
+    "city": "Sawai Madhopur",
+    "state": "Rajasthan",
+    "instagram_location_tag": "Ranthambore National Park, Rajasthan",
+    "accounts_to_tag": [
+      "@mongabayind"
+    ],
+    "hook": "A fully black melanistic jungle cat has just been captured on camera traps in Ranthambore!",
+    "beats": {
+      "problem": "Small wildcats often remain undocumented, making tracking rare genetic variations like melanism extremely difficult in dry deciduous forests.",
+      "turning_point": "Dedicated wildlife monitoring teams deployed advanced camera-trapping units across Ranthambore National Park in Sawai Madhopur, Rajasthan.",
+      "result": "Cameras captured a stunning melanistic jungle cat, adding to long-term biodiversity documentation first highlighted by landmark 2016 studies.",
+      "question": "What wildlife wonder inspires you the most?"
+    },
+    "facts": [
+      "A melanistic jungle cat with a fully black coat was captured on camera in Rajasthan's Ranthambore National Park.",
+      "The sighting occurred on December 15, 2026, highlighting rare genetic colour variations in small wildcats.",
+      "A previous camera trapping study in 2016 had documented similar unusual small wildcats in the park.",
+      "Sawai Madhopur forest teams continue rigorous biodiversity monitoring across Ranthambore."
+    ],
+    "organization_handles": [],
+    "source": "Mongabay-India",
+    "source_urls": [
+      "https://india.mongabay.com/2026/12/a-new-jungle-cat-captured-on-camera-spotlights-melanism-in-wildcats/"
+    ],
+    "media_origin": "source_article",
+    "consent_check_required": false,
+    "hold_reason": "",
+    "voiceover": {
+      "voice": "Ruhaan - Soft (as3rPQuJO7zbm6EL5msD)",
+      "why": "Calm, educational voice perfectly suited for a fascinating wildlife conservation update.",
+      "picked": "Picked take 1 of 2 (26.7 s, 55 timed words).",
+      "file": "media/2027-01-03/vo1_ruhaan_soft.mp3",
+      "script": "A fully black melanistic jungle cat has been captured on camera traps in Ranthambore. Tracking rare coat variations in small wildcats is notoriously difficult. Dedicated wildlife monitoring teams deployed advanced camera traps across Sawai Madhopur in Rajasthan. The cameras captured the rare wildcat, building on ongoing conservation monitoring. What wildlife wonder inspires you the most?"
+    },
+    "music_bed_id": "proud_anthem",
+    "music": "Proud driving D-major power-piano stabs + kick/clap + strings (112 bpm)",
+    "footage": [
+      "Mongabay-India / Ranthambore Forest Officials",
+      "Mongabay-India / Ranthambore Forest Officials",
+      "Mongabay-India / Ranthambore Forest Officials",
+      "Mongabay-India / Ranthambore Forest Officials",
+      "Mongabay-India / Ranthambore Forest Officials",
+      "Mongabay-India / Ranthambore Forest Officials"
+    ],
+    "caption": "1 rare melanistic jungle cat with a stunning all-black coat has been captured on camera traps in Ranthambore National Park, Sawai Madhopur, Rajasthan! Wildlife monitoring teams continue to document incredible biodiversity milestones across the sanctuary. What wildlife wonder inspires you the most? \n\n#TheImpactStory #Ranthambore #JungleCat #WildlifeIndia #RajasthanForest #MongabayIndia #Conservation"
+  },
+  "story": {
+    "time": "20:30",
+    "status": "planned",
+    "category": "reel_promo",
+    "file": "story.png",
+    "media": "https://raw.githubusercontent.com/thepostmanstudio-spec/impactstory-posts./main/posts/2027-01-03/story.png",
+    "what": "Reel cover framed cleanly on plain white Story card"
+  },
+  "qc": {
+    "p1": {
+      "width": 1080,
+      "height": 1350,
+      "slides": 6,
+      "type": "carousel"
+    },
+    "p2": {
+      "width": 1080,
+      "height": 1350,
+      "type": "image"
+    },
+    "story_mid": {
+      "width": 1080,
+      "height": 1920,
+      "kind": "recap"
+    },
+    "story": {
+      "width": 1080,
+      "height": 1920
+    },
+    "reel": {
+      "duration_s": 28.0,
+      "video_duration_s": 28.0,
+      "audio_duration_s": 27.97,
+      "audio_sync_ok": true,
+      "size_mb": 5.82,
+      "width": 1080,
+      "height": 1920,
+      "fps": "30/1",
+      "has_audio": true
+    }
+  }
+}
