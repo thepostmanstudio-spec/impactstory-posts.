@@ -32,7 +32,28 @@
       "media_origin": "wikimedia_real_photo",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned"
+      "status": "published",
+      "qa_gate": {
+        "passed": true,
+        "segment": "GROUND_REPORT",
+        "ocr_engine": "tesseract-ocr",
+        "issues": []
+      },
+      "post_ids": {
+        "instagram": "18596695027077949",
+        "facebook": "1537359822783407_122116569045569746",
+        "youtube": "skipped",
+        "linkedin": "buffer_6b386fb47dc5efb273971743",
+        "x": "buffer_6b386fbf85d68a419c90b014"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/p/DhrawbyoUNM/",
+        "facebook": "https://www.facebook.com/1537359822783407_122116569045569746",
+        "youtube": "image (YouTube Shorts-only via Data API v3)",
+        "linkedin": "https://www.linkedin.com/company/theimpactstory/",
+        "x": "https://x.com/impactstoryin"
+      },
+      "published_at": "2027-01-02T09:02:16+05:30"
     },
     {
       "id": "p2",
