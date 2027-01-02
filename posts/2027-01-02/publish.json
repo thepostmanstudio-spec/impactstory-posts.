@@ -157,7 +157,22 @@
       "media_origin": "source_article",
       "ai_generated": false,
       "is_repost": false,
-      "status": "planned"
+      "status": "published",
+      "post_ids": {
+        "instagram": "18125829151961107",
+        "facebook": "1077964158677933",
+        "youtube": "pnCaiasZtpE",
+        "linkedin": "buffer_6b38fbde7dc5efb273d2a636",
+        "x": "buffer_6b38fbec7dc5efb273d2bdf4"
+      },
+      "permalinks": {
+        "instagram": "https://www.instagram.com/reel/DhsfIpSB6e3/",
+        "facebook": "https://www.facebook.com/reel/1077964158677933/",
+        "youtube": "https://www.youtube.com/shorts/pnCaiasZtpE",
+        "linkedin": "https://www.linkedin.com/company/theimpactstory/",
+        "x": "https://x.com/impactstoryin"
+      },
+      "published_at": "2027-01-02T19:00:25+05:30"
     },
     {
       "id": "story",
