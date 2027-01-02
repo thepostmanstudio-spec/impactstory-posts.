@@ -962,7 +962,7 @@ def render_carousel_deck(
     style: SeriesStyle,
     out_dir: str | Path,
     tag: str | None = None,
-    cta_headline: str = "Aap is pehal ke baare mein kya sochte hain?",
+    cta_headline: str = "What do you think about this initiative?",
     focus_x: float = 0.5,
     focus_y: float = 0.35,
     include_cta_slide: bool = True,
@@ -1046,7 +1046,7 @@ def render_carousel_deck(
     render_editorial_v2_cta_slide(
         segment_key=seg_key,
         headline=cta_headline,
-        subline="Apne district ya NGO ki aisi hi grassroots story comments mein zaroor batayein.",
+        subline="Share a grassroots story from your district or NGO in the comments.",
         cta_text="Save & Share This Story",
         source_line=src_foot,
         out_path=plast,
@@ -1173,7 +1173,7 @@ def render_interactive_story(
 
     clean_opts = [_strip_markup(str(o)) for o in (options or []) if _strip_markup(str(o))][:4]
     if story_kind == "question" and not clean_opts:
-        clean_opts = ["Reply karke apni story ya naam batayein"]
+        clean_opts = ["Reply with your story or nominate someone"]
 
     kind_prefixes = {
         "poll": ["A", "B", "C", "D"],
